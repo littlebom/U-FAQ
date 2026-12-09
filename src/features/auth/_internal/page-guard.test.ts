@@ -13,7 +13,7 @@ vi.mock("./session", () => ({ getCurrentUser: mocks.getCurrentUser }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect, forbidden: mocks.forbidden }));
 vi.mock("@/shared/lib/i18n/server", () => ({ getCookieLocale: vi.fn(async () => "en") }));
 
-import { requireStaffPage } from "./page-guard";
+import { requireAdminPage, requireStaffPage } from "./page-guard";
 
 const user = (role: "USER" | "STAFF" | "ADMIN") => ({ id: "u1", name: "N", email: "n@example.com", role, locale: "th" as const });
 
@@ -37,5 +37,24 @@ describe("requireStaffPage", () => {
   it("answers forbidden to a signed-in USER", async () => {
     mocks.getCurrentUser.mockResolvedValue(user("USER"));
     await expect(requireStaffPage("/admin")).rejects.toThrow("FORBIDDEN");
+  });
+});
+
+describe("requireAdminPage", () => {
+  it("returns the user for an ADMIN", async () => {
+    mocks.getCurrentUser.mockResolvedValue(user("ADMIN"));
+    await expect(requireAdminPage("/admin/users")).resolves.toMatchObject({ role: "ADMIN" });
+  });
+
+  it("answers forbidden to STAFF and to a USER", async () => {
+    mocks.getCurrentUser.mockResolvedValue(user("STAFF"));
+    await expect(requireAdminPage("/admin/users")).rejects.toThrow("FORBIDDEN");
+    mocks.getCurrentUser.mockResolvedValue(user("USER"));
+    await expect(requireAdminPage("/admin/users")).rejects.toThrow("FORBIDDEN");
+  });
+
+  it("sends an anonymous visitor to the login page, with the page to return to", async () => {
+    mocks.getCurrentUser.mockResolvedValue(null);
+    await expect(requireAdminPage("/admin/settings")).rejects.toThrow("REDIRECT /en/login?callbackURL=%2Fadmin%2Fsettings");
   });
 });
