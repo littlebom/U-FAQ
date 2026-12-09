@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import { loginErrorKey, safeCallbackPath } from "./login-helpers";
+
+describe("safeCallbackPath", () => {
+  it("keeps an internal path", () => {
+    expect(safeCallbackPath("/admin", "th")).toBe("/admin");
+    expect(safeCallbackPath("/en/account?tab=x", "th")).toBe("/en/account?tab=x");
+  });
+
+  it("refuses external, protocol-relative and missing targets, falling back to the account page", () => {
+    expect(safeCallbackPath("https://evil.example/x", "en")).toBe("/en/account");
+    expect(safeCallbackPath("//evil.example", "en")).toBe("/en/account");
+    expect(safeCallbackPath("/\\evil.example", "en")).toBe("/en/account");
+    expect(safeCallbackPath(undefined, "th")).toBe("/th/account");
+  });
+});
+
+describe("loginErrorKey", () => {
+  it("maps better-auth's error codes to messages, case-insensitively", () => {
+    expect(loginErrorKey("INVALID_TOKEN")).toBe("auth.error.linkInvalid");
+    expect(loginErrorKey("expired_token")).toBe("auth.error.linkInvalid");
+    expect(loginErrorKey("ACCOUNT_DISABLED")).toBe("auth.error.disabled");
+    expect(loginErrorKey("failed_to_create_session")).toBe("auth.error.disabled");
+    expect(loginErrorKey("unable_to_create_session")).toBe("auth.error.disabled");
+    expect(loginErrorKey("account_not_linked")).toBe("auth.error.notLinked");
+    expect(loginErrorKey("email_not_found")).toBe("auth.error.noEmail");
+    expect(loginErrorKey("EMAIL_UNAVAILABLE")).toBe("auth.error.unavailable");
+    expect(loginErrorKey("something_new")).toBe("auth.error.generic");
+  });
+});

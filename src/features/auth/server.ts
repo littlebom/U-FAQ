@@ -9,3 +9,4 @@ export { authorize, STAFF_ROLES, type Authorization, type CurrentUser } from "./
 export { getCurrentUser, requireRole } from "./_internal/session";
 export { profileInput, updateProfile, type ProfileInput } from "./_internal/account.service";
 export { createAdmin } from "./_internal/admin-create";
+export { loginErrorKey, safeCallbackPath } from "./_internal/login-helpers";
