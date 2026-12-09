@@ -16,9 +16,12 @@ async function main() {
   const { runShutdownHooks } = await import("@/shared/lib/infra/shutdown");
   const { startEmailWorker } = await import("@/shared/lib/email/email.queue");
   const { startMagicLinkWorker } = await import("@/features/auth/server");
+  const { startIndexSweep, startIndexWorker } = await import("@/features/search/worker");
 
   startEmailWorker();
   startMagicLinkWorker();
+  startIndexWorker();
+  startIndexSweep();
   logger.info("worker ready", { component: "worker" });
 
   let stopping = false;

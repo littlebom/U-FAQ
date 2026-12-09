@@ -21,6 +21,7 @@
     "mail:test": "tsx --conditions=react-server scripts/mail-test.ts",
     "sync:liyon": "tsx scripts/sync-liyon-theme.ts",
     "admin:create": "tsx --conditions=react-server scripts/admin-create.ts",
+    "index:rebuild": "tsx --conditions=react-server scripts/index-rebuild.ts",
     "postinstall": "prisma generate",
     "services:local": "sh scripts/local-services.sh"
   },

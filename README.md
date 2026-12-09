@@ -84,6 +84,18 @@ Search embeddings (and, from plan 1E, translation drafts) go through one provide
 
 Production refuses to start without `AI_PROVIDER`, and refuses `fake`. Every call is counted in the `ai_usage` table. Vectors from different providers cannot be compared, so after changing `AI_PROVIDER`, run `npm run index:rebuild` (see "Search index").
 
+## Search index
+
+Publishing a translation, editing a published one, moving an article to another category, or renaming or deleting a category marks the affected translations `PENDING` and queues `index-translation` jobs. The worker (`npm run worker`) runs them:
+
+1. It splits the text at `h2`/`h3` into chunks of at most 2,000 characters.
+2. It embeds only the chunks whose text changed.
+3. It sets the translation `READY`.
+
+A job that still fails after its 3 attempts sets the translation `FAILED`; its old chunks stay searchable. Every 10 minutes, and when the worker starts, `sweep-pending-index` queues anything that has stayed `PENDING` for over 5 minutes, for example after Redis was down. Staff can re-index one article from the article list.
+
+`npm run index:rebuild` deletes every chunk and queues every published translation again. Run it after changing `AI_PROVIDER`.
+
 ## Running in containers
 
 ```bash
