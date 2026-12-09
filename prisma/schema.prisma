@@ -91,6 +91,7 @@ model Article {
 
   @@index([categoryId])
   @@index([type])
+  @@index([createdById])
   @@map("articles")
 }
 
@@ -121,6 +122,7 @@ model ArticleTranslation {
   @@unique([locale, slug])
   @@index([locale, status])
   @@index([status, indexStatus])
+  @@index([updatedById])
   @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "article_translations_title_trgm")
   @@index([excerpt(ops: raw("gin_trgm_ops"))], type: Gin, map: "article_translations_excerpt_trgm")
   @@index([contentText(ops: raw("gin_trgm_ops"))], type: Gin, map: "article_translations_content_text_trgm")
