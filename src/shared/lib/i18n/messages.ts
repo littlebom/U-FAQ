@@ -1,0 +1,15 @@
+import type { Locale } from "./config";
+import { MESSAGES as core } from "./messages/core";
+
+/**
+ * UI message dictionary (Thai / English): the one source of system UI strings. Not for content (articles, categories),
+ * which lives in the database per language.
+ *
+ * One slice per area under ./messages/. Keys are globally unique: prefix every key with its area, because a duplicate
+ * key across slices would silently last-win here.
+ */
+export type Message = Record<Locale, string>;
+
+export const UI_MESSAGES: Record<string, Message> = {
+  ...core,
+};
