@@ -19,6 +19,7 @@
     "worker": "tsx --conditions=react-server worker.ts",
     "mail:test": "tsx --conditions=react-server scripts/mail-test.ts",
     "sync:liyon": "tsx scripts/sync-liyon-theme.ts",
+    "admin:create": "tsx --conditions=react-server scripts/admin-create.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

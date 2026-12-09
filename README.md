@@ -14,6 +14,7 @@ cp .env.example .env
 npm install
 npm run db:up
 npm run db:migrate
+ADMIN_PASSWORD='choose-a-long-password' npm run admin:create -- --email you@example.com --name "Your Name"
 npm run dev
 ```
 
@@ -33,6 +34,8 @@ npm run worker
 | `npm run test:db` | Tests against the throwaway database, Redis and Mailpit (needs `npm run db:up`) |
 | `npm run db:migrate` | Apply migrations to the database in `DATABASE_URL` |
 | `npm run mail:test -- you@example.com` | Send a test email through SMTP |
+| `npm run admin:create -- --email <email>` | Create an ADMIN (or reset one's password). Password from `ADMIN_PASSWORD` |
+| `npm run sync:liyon` | Copy the Liyon theme CSS from `/Users/jira/Liyon-Theme` (never edit the copies) |
 
 ## Changing the schema
 
@@ -42,6 +45,13 @@ npm run worker
 4. `npm run db:migrate`, then `npm run test:db`.
 
 Never run `prisma migrate dev` without `--create-only`: on drift it resets the database.
+
+## Signing in
+
+- Staff and admins: Microsoft 365, when `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID` and `ENTRA_CLIENT_SECRET` are set.
+  Register the redirect URI `<APP_URL>/api/auth/callback/microsoft` in Entra ID. An admin adds staff by email first.
+- General users: Microsoft 365 or an email link (read it in Mailpit during development).
+- The backup admin: email and password, made by `npm run admin:create`.
 
 ## Running in containers
 
