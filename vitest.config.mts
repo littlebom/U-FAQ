@@ -10,6 +10,7 @@ export default defineConfig({
     exclude: ["node_modules", ".next", "src/generated", ...(dbRun ? [] : ["**/*.db.test.ts"])],
     setupFiles: ["./vitest.setup.ts", ...(dbRun ? ["./tests/db/env.ts"] : [])],
     fileParallelism: !dbRun,
+    ...(dbRun ? { testTimeout: 30_000, hookTimeout: 30_000 } : {}),
   },
   resolve: {
     alias: {
