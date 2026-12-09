@@ -22,7 +22,7 @@ export async function signedIn(role: "USER" | "STAFF" | "ADMIN"): Promise<{ cook
 
 /** A request to an API route. Requests that change data carry the app's own Origin unless `origin` says otherwise (null: none). */
 export function apiRequest(
-  method: "GET" | "POST" | "PATCH" | "DELETE",
+  method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE",
   path: string,
   opts: { cookie?: string; body?: unknown; rawBody?: string; origin?: string | null } = {},
 ): Request {
