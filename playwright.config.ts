@@ -4,7 +4,7 @@ const PORT = 3011;
 
 /** One environment for the E2E web server and worker: the throwaway database, Redis db 14, Mailpit. Never the dev data. */
 export const E2E_ENV: Record<string, string> = {
-  DATABASE_URL: "postgresql://ufaq:ufaq@localhost:5432/ufaq_test",
+  DATABASE_URL: process.env.UFAQ_TEST_DATABASE_URL ?? "postgresql://ufaq:ufaq@localhost:5432/ufaq_test",
   REDIS_URL: "redis://127.0.0.1:6380/14",
   APP_URL: `http://localhost:${PORT}`,
   BETTER_AUTH_SECRET: "e2e-only-secret-0123456789abcdef0123456",

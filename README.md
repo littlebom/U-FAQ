@@ -28,7 +28,7 @@ ADMIN_PASSWORD='choose-a-long-password' npm run admin:create -- --email you@exam
 npm run dev
 ```
 
-Open http://localhost:3010 (`npm run dev -- -p 3010`). Mail sent in development is at http://localhost:8026.
+Open http://localhost:3010 (`npm run dev` serves port 3010; 3000 is left to other projects). Mail sent in development is at http://localhost:8026.
 
 Run the worker in a second terminal:
 
@@ -114,5 +114,8 @@ stops the app at start.
 
 PostgreSQL 5432 (the machine's own server), Redis 6380 and Mailpit SMTP 1026 / UI 8026 (both started by
 `npm run services:local`; Redis gets its own instance so queues never share the default 6379 with other projects), web
-3010, E2E 3011. `npm run db:up` starts the same services in Docker instead, with PostgreSQL on 5433: then set
-`DATABASE_URL`, and `UFAQ_TEST_DATABASE_URL` for `npm run test:db`, to port 5433.
+3010, E2E 3011.
+
+Docker is optional in development. `npm run db:up` starts the same services in Docker instead, with PostgreSQL on 5433:
+then set `DATABASE_URL` to port 5433, and `UFAQ_TEST_DATABASE_URL` (read by both `npm run test:db` and
+`npm run test:e2e`) to the `ufaq_test` database on port 5433.
