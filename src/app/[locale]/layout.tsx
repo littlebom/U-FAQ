@@ -1,18 +1,11 @@
 import type { Metadata } from "next";
-import { Inter, Sarabun } from "next/font/google";
 import { notFound } from "next/navigation";
 import "../globals.css";
 import { LOCALES, isLocale } from "@/shared/lib/i18n/config";
 import { I18nProvider } from "@/shared/lib/i18n/client";
 import { translate } from "@/shared/lib/i18n/translate";
-
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
-const sarabun = Sarabun({
-  variable: "--font-sarabun",
-  subsets: ["thai", "latin"],
-  weight: ["300", "400", "500", "600", "700"],
-  display: "swap",
-});
+import { fontVariables } from "@/shared/lib/fonts";
+import { ThemeProvider } from "@/shared/components/theme-provider";
 
 type Props = { children: React.ReactNode; params: Promise<{ locale: string }> };
 
@@ -35,9 +28,11 @@ export default async function LocaleLayout({ children, params }: Props) {
   if (!isLocale(locale)) notFound();
 
   return (
-    <html lang={locale}>
-      <body className={`${inter.variable} ${sarabun.variable} font-sans antialiased`}>
-        <I18nProvider locale={locale}>{children}</I18nProvider>
+    <html lang={locale} data-palette="chula-pink" suppressHydrationWarning>
+      <body className={`${fontVariables} font-sans antialiased`}>
+        <ThemeProvider>
+          <I18nProvider locale={locale}>{children}</I18nProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

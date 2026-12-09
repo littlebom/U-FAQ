@@ -18,3 +18,7 @@ process.env.SMTP_USER = "";
 process.env.SMTP_PASS = "";
 process.env.MAIL_FROM = "U-FAQ Test <test@localhost>";
 process.env.APP_URL ??= "http://localhost:3000";
+process.env.BETTER_AUTH_SECRET = "test-only-secret-0123456789abcdef0123";
+process.env.ENTRA_TENANT_ID = "";
+process.env.ENTRA_CLIENT_ID = "";
+process.env.ENTRA_CLIENT_SECRET = "";

@@ -16,18 +16,23 @@
     "db:up": "docker compose up -d --wait",
     "db:migrate": "prisma migrate deploy",
     "test:db": "sh scripts/test-db.sh",
+    "test:e2e": "playwright test",
     "worker": "tsx --conditions=react-server worker.ts",
     "mail:test": "tsx --conditions=react-server scripts/mail-test.ts",
+    "sync:liyon": "tsx scripts/sync-liyon-theme.ts",
+    "admin:create": "tsx --conditions=react-server scripts/admin-create.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {
     "@next/env": "16.1.6",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "better-auth": "1.7.14",
     "bullmq": "^5.71.0",
     "clsx": "^2.1.1",
     "ioredis": "^5.10.1",
     "next": "16.4.6",
+    "next-themes": "^0.4.6",
     "nodemailer": "^10.6.5",
     "prisma": "^7.10.1",
     "react": "19.2.8",
@@ -38,6 +43,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^22.20.7",
     "@types/nodemailer": "^7.0.12",

@@ -14,6 +14,7 @@ cp .env.example .env
 npm install
 npm run db:up
 npm run db:migrate
+ADMIN_PASSWORD='choose-a-long-password' npm run admin:create -- --email you@example.com --name "Your Name"
 npm run dev
 ```
 
@@ -31,8 +32,11 @@ npm run worker
 |---|---|
 | `npm run check` | Type-check, lint and unit tests |
 | `npm run test:db` | Tests against the throwaway database, Redis and Mailpit (needs `npm run db:up`) |
+| `npm run test:e2e` | Browser tests on port 3011 against the throwaway database (needs `npm run db:up` and Google Chrome) |
 | `npm run db:migrate` | Apply migrations to the database in `DATABASE_URL` |
 | `npm run mail:test -- you@example.com` | Send a test email through SMTP |
+| `npm run admin:create -- --email <email>` | Create an ADMIN (or reset one's password). Password from `ADMIN_PASSWORD` |
+| `npm run sync:liyon` | Copy the Liyon theme CSS from `/Users/jira/Liyon-Theme` (never edit the copies) |
 
 ## Changing the schema
 
@@ -43,6 +47,13 @@ npm run worker
 
 Never run `prisma migrate dev` without `--create-only`: on drift it resets the database.
 
+## Signing in
+
+- Staff and admins: Microsoft 365, when `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID` and `ENTRA_CLIENT_SECRET` are set.
+  Register the redirect URI `<APP_URL>/api/auth/callback/microsoft` in Entra ID. An admin adds staff by email first.
+- General users: Microsoft 365 or an email link (read it in Mailpit during development).
+- The backup admin: email and password, made by `npm run admin:create`.
+
 ## Running in containers
 
 ```bash
@@ -50,6 +61,33 @@ docker compose --profile app up -d --build --wait
 ```
 
 To send real mail from the containers, set `CONTAINER_SMTP_HOST`, `CONTAINER_SMTP_PORT`, `CONTAINER_SMTP_USER` and `CONTAINER_SMTP_PASS`.
+
+Create the backup admin (or reset its password) inside the running web container:
+
+```bash
+docker compose --profile app exec -e ADMIN_PASSWORD='…' web npm run admin:create -- --email you@example.com
+```
+
+`npm run mail:test` runs the same way.
+
+## Production: client IP and rate limits
+
+Sign-in, email-link and password endpoints are rate-limited per client IP. The app only sees request headers, and Next.js
+keeps an `X-Forwarded-For` header the client sent itself, so **the app must not be reachable directly from the internet**:
+put it behind a reverse proxy that is the only way in (publish port 3000 on 127.0.0.1 or an internal network only), and
+tell the app where that proxy writes the client address. Pick one:
+
+- **The proxy overwrites one header (recommended).** nginx: `proxy_set_header X-Real-IP $remote_addr;`, then set
+  `CLIENT_IP_HEADER=x-real-ip`. The header must be one the proxy always sets, replacing whatever the client sent.
+- **The proxy appends to `X-Forwarded-For`** (nginx `$proxy_add_x_forwarded_for`, most load balancers and CDNs). Set
+  `TRUSTED_PROXIES` to the addresses or CIDR ranges of your own proxies, e.g. `TRUSTED_PROXIES=172.18.0.0/16,203.0.113.10`.
+  The rate limiter then walks the chain from the right, skips those proxies and uses the first other address, so a
+  value the client put at the left is ignored. List only your proxies, not a range that also holds clients.
+
+With neither set, only a single-value `X-Forwarded-For` is used (a multi-value chain falls back to one shared bucket per
+endpoint, which is stricter, not looser). That is correct only behind a proxy that replaces `X-Forwarded-For` with the
+client address (`proxy_set_header X-Forwarded-For $remote_addr;`). An invalid `CLIENT_IP_HEADER` or `TRUSTED_PROXIES`
+stops the app at start.
 
 ## Ports in development
 

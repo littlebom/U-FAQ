@@ -1,5 +1,9 @@
 import type { Locale } from "./config";
 import { MESSAGES as core } from "./messages/core";
+import { MESSAGES as email } from "./messages/email";
+import { MESSAGES as auth } from "./messages/auth";
+import { MESSAGES as account } from "./messages/account";
+import { MESSAGES as admin } from "./messages/admin";
 
 /**
  * UI message dictionary (Thai / English): the one source of system UI strings. Not for content (articles, categories),
@@ -12,4 +16,8 @@ export type Message = Record<Locale, string>;
 
 export const UI_MESSAGES: Record<string, Message> = {
   ...core,
+  ...email,
+  ...auth,
+  ...account,
+  ...admin,
 };

@@ -16,6 +16,10 @@ COPY --from=deps /app/src/generated ./src/generated
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
+# `next build` loads route modules, and auth.ts checks its settings on load. These build-only values never reach the
+# runner stage: there the real values come from the environment.
+ENV BETTER_AUTH_SECRET=build-only-placeholder-not-used-at-runtime
+ENV APP_URL=http://localhost:3000
 RUN npm run build
 
 FROM node:22-alpine AS runner
@@ -29,6 +33,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next ./.next
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/src ./src
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
+# `npm run admin:create` and `npm run mail:test` run from here: docker compose --profile app exec web npm run ...
+COPY --from=builder --chown=nextjs:nodejs /app/scripts ./scripts
 COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts /app/package.json /app/next.config.ts /app/tsconfig.json /app/worker.ts ./
 USER nextjs
 EXPOSE 3000
