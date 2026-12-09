@@ -13,6 +13,7 @@ export const ADMIN_NAV: ReadonlyArray<AdminNavItem> = [
   { href: "/admin/articles", key: "admin.nav.articles" },
   { href: "/admin/categories", key: "admin.nav.categories" },
   { href: "/admin/users", key: "admin.nav.users", adminOnly: true },
+  { href: "/admin/settings", key: "admin.nav.settings", adminOnly: true },
 ];
 
 /** The entries this role sees. */

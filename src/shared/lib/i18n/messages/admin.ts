@@ -14,6 +14,7 @@ export const MESSAGES: Record<string, Message> = {
   "admin.nav.categories": { th: "หมวดหมู่", en: "Categories" },
   "admin.nav.articles": { th: "บทความ", en: "Articles" },
   "admin.nav.users": { th: "ผู้ใช้", en: "Users" },
+  "admin.nav.settings": { th: "ตั้งค่า", en: "Settings" },
   "admin.tools.label": { th: "บัญชีและภาษา", en: "Account and language" },
   "admin.forbidden.title": { th: "ไม่มีสิทธิ์เข้าหน้านี้", en: "You cannot open this page" },
   "admin.forbidden.body": {

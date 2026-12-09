@@ -26,4 +26,11 @@ export const MESSAGES: Record<string, Message> = {
     th: "หน้านี้อาจถูกย้าย ถูกลบ หรือยังไม่เผยแพร่",
     en: "It may have been moved, removed, or not published yet.",
   },
+  "portal.privacy.title": { th: "นโยบายความเป็นส่วนตัว", en: "Privacy policy" },
+  "portal.privacy.empty": { th: "ยังไม่มีนโยบายความเป็นส่วนตัวที่เผยแพร่", en: "No privacy policy has been published yet." },
+  "portal.privacy.thaiOnly": {
+    th: "นโยบายนี้ยังไม่มีฉบับภาษาอังกฤษ จึงแสดงฉบับภาษาไทย",
+    en: "This policy is not available in English yet. The Thai version is shown.",
+  },
+  "portal.privacy.contact": { th: "มีคำถามเกี่ยวกับนโยบายนี้ ติดต่อ", en: "Questions about this policy? Contact" },
 };
