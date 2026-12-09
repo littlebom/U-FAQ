@@ -1,0 +1,10 @@
+node_modules
+.next
+src/generated
+.env
+.env.*
+!.env.example
+next-env.d.ts
+tsconfig.tsbuildinfo
+coverage
+test-results
