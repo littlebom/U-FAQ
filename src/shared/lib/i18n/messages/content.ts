@@ -17,6 +17,11 @@ export const MESSAGES: Record<string, Message> = {
   "content.error.validation": { th: "ข้อมูลไม่ถูกต้อง กรุณาตรวจสอบแล้วลองใหม่", en: "Some fields are not valid. Check them and try again." },
   "content.error.forbidden": { th: "คุณไม่มีสิทธิ์ทำรายการนี้ กรุณาเข้าสู่ระบบใหม่", en: "You cannot do this. Sign in again." },
   "content.error.notFound": { th: "ไม่พบรายการนี้แล้ว กรุณาโหลดหน้าใหม่", en: "This item no longer exists. Reload the page." },
+  "content.error.saveConflict": {
+    th: "บันทึกชนกับการแก้ไขอื่นที่เกิดขึ้นพร้อมกัน กรุณาบันทึกอีกครั้ง",
+    en: "Someone else saved at the same moment. Save again.",
+  },
+  "content.error.badRequest": { th: "คำขอไม่ถูกต้อง กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง", en: "The request was not valid. Reload the page and try again." },
   "content.error.network": { th: "เชื่อมต่อไม่ได้ กรุณาลองใหม่", en: "Could not connect. Try again." },
   "content.error.generic": { th: "บันทึกไม่สำเร็จ กรุณาลองใหม่", en: "Could not save. Try again." },
 
@@ -134,6 +139,10 @@ export const MESSAGES: Record<string, Message> = {
   "editor.quote": { th: "ข้อความอ้างอิง", en: "Quote" },
   "editor.link": { th: "ลิงก์", en: "Link" },
   "editor.linkPrompt": { th: "ที่อยู่ของลิงก์ (เว้นว่างเพื่อลบลิงก์)", en: "Link address (leave empty to remove the link)" },
+  "editor.linkInvalid": {
+    th: "ใช้ได้เฉพาะลิงก์ http(s), mailto, ที่อยู่ในเว็บนี้ (/...) หรือ #หัวข้อ",
+    en: "Only http(s), mailto, paths on this site (/...) and #anchors can be links.",
+  },
   "editor.undo": { th: "เลิกทำ", en: "Undo" },
   "editor.redo": { th: "ทำซ้ำ", en: "Redo" },
 };

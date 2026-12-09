@@ -7,6 +7,7 @@ export const MESSAGES: Record<string, Message> = {
   "portal.noCategories": { th: "ยังไม่มีหมวดหมู่", en: "No categories yet" },
   "portal.popular": { th: "บทความที่มีผู้อ่านมาก", en: "Most read" },
   "portal.count": { th: "{count} บทความ", en: "{count} articles" },
+  "portal.countOne": { th: "{count} บทความ", en: "{count} article" },
   "portal.empty": { th: "ยังไม่มีบทความในหมวดนี้", en: "No articles in this category yet" },
   "portal.type.FAQ": { th: "คำถามที่พบบ่อย", en: "Frequently asked questions" },
   "portal.type.GUIDE": { th: "คู่มือ", en: "Guides" },

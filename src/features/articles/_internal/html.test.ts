@@ -70,4 +70,12 @@ describe("prepareArticle", () => {
   it("sanitizes again, whatever is stored", () => {
     expect(prepareArticle('<h2 onclick="x()">a</h2><script>alert(1)</script>').html).toBe('<h2 id="sec-1">a</h2>');
   });
+
+  it("never adds a heading id inside an attribute: heading markup in an href stays escaped text", () => {
+    const { html, toc } = prepareArticle('<a href="/x<h2><img src=x onerror=alert(1)></h2>">x</a>');
+    expect(toc).toEqual([]);
+    expect(html).not.toMatch(/<img|<h2|id=/i);
+    // `onerror` survives only as escaped text inside the href (no literal < or > in it), never as an attribute.
+    expect(html).toBe('<a href="/x&lt;h2&gt;&lt;img src=x onerror=alert(1)&gt;&lt;/h2&gt;" rel="noopener noreferrer">x</a>');
+  });
 });

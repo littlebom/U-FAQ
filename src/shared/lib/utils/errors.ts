@@ -39,6 +39,13 @@ function isMalformedId(error: unknown): boolean {
   return String(e.name).startsWith("PrismaClient") && String(e.message).includes("22P02");
 }
 
+/** Prisma P2025: the row an update or delete needed is gone (deleted meanwhile) — "no such row", like a 404. */
+function isRecordNotFound(error: unknown): boolean {
+  if (error === null || typeof error !== "object") return false;
+  const e = error as { name?: unknown; code?: unknown };
+  return e.name === "PrismaClientKnownRequestError" && e.code === "P2025";
+}
+
 export function handleApiError(error: unknown): NextResponse {
   if (isZodError(error)) {
     return fail(
@@ -53,7 +60,7 @@ export function handleApiError(error: unknown): NextResponse {
     return fail(error.code, error.message, error.statusCode, error.details);
   }
 
-  if (isMalformedId(error)) {
+  if (isMalformedId(error) || isRecordNotFound(error)) {
     return fail("NOT_FOUND", "ไม่พบข้อมูล", 404);
   }
 

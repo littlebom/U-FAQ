@@ -39,6 +39,8 @@ const ERROR_KEYS: Record<string, string> = {
   UNAUTHORIZED: "content.error.forbidden",
   FORBIDDEN: "content.error.forbidden",
   NOT_FOUND: "content.error.notFound",
+  SAVE_CONFLICT: "content.error.saveConflict",
+  BAD_REQUEST: "content.error.badRequest",
   NETWORK: "content.error.network",
 };
 

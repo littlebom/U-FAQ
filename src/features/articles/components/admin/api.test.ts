@@ -54,6 +54,8 @@ describe("errorKey", () => {
     expect(errorKey(new ApiCallError("SLUG_TAKEN", 409))).toBe("content.error.slugTaken");
     expect(errorKey(new ApiCallError("EN_NEEDS_TH_PUBLISHED", 422))).toBe("content.error.enNeedsTh");
     expect(errorKey(new ApiCallError("UNAUTHORIZED", 401))).toBe("content.error.forbidden");
+    expect(errorKey(new ApiCallError("SAVE_CONFLICT", 409))).toBe("content.error.saveConflict");
+    expect(errorKey(new ApiCallError("BAD_REQUEST", 400))).toBe("content.error.badRequest");
     expect(errorKey(new ApiCallError("SOMETHING_NEW", 500))).toBe("content.error.generic");
     expect(errorKey(new Error("boom"))).toBe("content.error.generic");
   });

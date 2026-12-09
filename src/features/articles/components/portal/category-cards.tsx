@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Locale } from "@/shared/lib/i18n/config";
 import { translate } from "@/shared/lib/i18n/translate";
 import { categoryPath } from "../../_internal/paths";
+import { articleCount } from "../../_internal/portal-view";
 import type { PublicCategory } from "../../_internal/types";
 
 /** The category cards of the Portal home (Liyon .help-cats). The icon is staff's short text, else the first letter of the name. */
@@ -17,7 +18,7 @@ export function CategoryCards({ locale, categories }: { locale: Locale; categori
             </span>
             <h3>{category.name}</h3>
             {category.description ? <p>{category.description}</p> : null}
-            <span className="n">{translate(locale, "portal.count", { count: category.articleCount })}</span>
+            <span className="n">{articleCount(locale, category.articleCount)}</span>
           </Link>
         </li>
       ))}

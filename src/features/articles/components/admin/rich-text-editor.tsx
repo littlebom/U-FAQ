@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { FOCUS_RING } from "@/shared/components/ui";
 import { useT } from "@/shared/lib/i18n/client";
+import { normalizeLinkHref } from "./link-href";
 
 interface Tool {
   key: string;
@@ -76,9 +77,14 @@ export function RichTextEditor({
     const current = (editor.getAttributes("link").href as string | undefined) ?? "";
     const href = window.prompt(t("editor.linkPrompt"), current);
     if (href === null) return;
+    const normalized = normalizeLinkHref(href);
+    if (normalized === null) {
+      window.alert(t("editor.linkInvalid"));
+      return;
+    }
     const chain = editor.chain().focus().extendMarkRange("link");
-    if (href.trim() === "") chain.unsetLink().run();
-    else chain.setLink({ href: href.trim() }).run();
+    if (normalized === "") chain.unsetLink().run();
+    else chain.setLink({ href: normalized }).run();
   };
 
   const tools: Tool[] = [

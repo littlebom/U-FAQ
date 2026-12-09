@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupByType, hreflangPaths } from "./portal-view";
+import { articleCount, groupByType, hreflangPaths } from "./portal-view";
 import type { PublicArticleLink } from "./types";
 
 const link = (id: string, type: "FAQ" | "GUIDE"): PublicArticleLink => ({
@@ -38,5 +38,18 @@ describe("hreflangPaths", () => {
   it("returns null when only one language is published", () => {
     expect(hreflangPaths({ th: "only-thai" })).toBeNull();
     expect(hreflangPaths({})).toBeNull();
+  });
+});
+
+describe("articleCount", () => {
+  it("uses the singular in English for one article only", () => {
+    expect(articleCount("en", 1)).toBe("1 article");
+    expect(articleCount("en", 0)).toBe("0 articles");
+    expect(articleCount("en", 2)).toBe("2 articles");
+  });
+
+  it("has one form in Thai", () => {
+    expect(articleCount("th", 1)).toBe("1 บทความ");
+    expect(articleCount("th", 5)).toBe("5 บทความ");
   });
 });

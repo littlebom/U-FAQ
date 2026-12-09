@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ExternalLink } from "lucide-react";
@@ -19,7 +20,15 @@ import { articlePath } from "../../_internal/paths";
 import type { AdminArticle, ArticleStatus, ArticleType } from "../../_internal/types";
 import { adminFetch, errorKey } from "./api";
 import { SelectField, TextAreaField, TextField } from "./fields";
-import { RichTextEditor } from "./rich-text-editor";
+
+/**
+ * TipTap is large and only this form needs it: the editor is its own chunk, loaded in the browser when the form shows,
+ * so /admin/categories and /admin/articles (which import the feature's barrel) do not ship it.
+ */
+const RichTextEditor = dynamic(() => import("./rich-text-editor").then((m) => m.RichTextEditor), {
+  ssr: false,
+  loading: () => <div className="min-h-[320px] rounded-[12px] bg-soft" aria-hidden />,
+});
 
 const API = "/api/v1/admin/articles";
 

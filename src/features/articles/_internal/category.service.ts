@@ -27,9 +27,13 @@ function toAdminCategory(row: Row): AdminCategory {
   };
 }
 
+function prismaCode(error: unknown): unknown {
+  return typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
+}
+
 /** Prisma P2002: a unique constraint failed. */
 function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2002";
+  return prismaCode(error) === "P2002";
 }
 
 export async function listCategories(): Promise<AdminCategory[]> {
@@ -86,34 +90,42 @@ export async function updateCategory(id: string, input: UpdateCategoryInput): Pr
     (input.th !== undefined && input.th.name !== nameOf("th")) ||
     (input.en !== undefined && (input.en?.name ?? null) !== nameOf("en"));
 
-  const row = await prisma.$transaction(async (tx) => {
-    if (input.th) {
-      await tx.categoryTranslation.upsert({
-        where: { categoryId_locale: { categoryId: id, locale: "th" } },
-        create: { categoryId: id, locale: "th", ...input.th },
-        update: input.th,
+  // The category can be deleted between findExisting and the transaction: a translation then points at no category
+  // (P2003) or the update finds no row (P2025). Both are "no such category".
+  try {
+    const row = await prisma.$transaction(async (tx) => {
+      if (input.th) {
+        await tx.categoryTranslation.upsert({
+          where: { categoryId_locale: { categoryId: id, locale: "th" } },
+          create: { categoryId: id, locale: "th", ...input.th },
+          update: input.th,
+        });
+      }
+      if (input.en === null) {
+        await tx.categoryTranslation.deleteMany({ where: { categoryId: id, locale: "en" } });
+      } else if (input.en) {
+        await tx.categoryTranslation.upsert({
+          where: { categoryId_locale: { categoryId: id, locale: "en" } },
+          create: { categoryId: id, locale: "en", ...input.en },
+          update: input.en,
+        });
+      }
+      if (renamed) await queueReindex(tx, id);
+      return tx.category.update({
+        where: { id },
+        data: {
+          ...(input.icon !== undefined ? { icon: input.icon } : {}),
+          ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+        },
+        include: INCLUDE,
       });
-    }
-    if (input.en === null) {
-      await tx.categoryTranslation.deleteMany({ where: { categoryId: id, locale: "en" } });
-    } else if (input.en) {
-      await tx.categoryTranslation.upsert({
-        where: { categoryId_locale: { categoryId: id, locale: "en" } },
-        create: { categoryId: id, locale: "en", ...input.en },
-        update: input.en,
-      });
-    }
-    if (renamed) await queueReindex(tx, id);
-    return tx.category.update({
-      where: { id },
-      data: {
-        ...(input.icon !== undefined ? { icon: input.icon } : {}),
-        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-      },
-      include: INCLUDE,
     });
-  });
-  return toAdminCategory(row);
+    return toAdminCategory(row);
+  } catch (error) {
+    const code = prismaCode(error);
+    if (code === "P2003" || code === "P2025") throw errors.notFound("ไม่พบหมวดหมู่");
+    throw error;
+  }
 }
 
 /**
