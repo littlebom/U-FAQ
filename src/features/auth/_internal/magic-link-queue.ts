@@ -12,7 +12,7 @@ export interface MagicLinkJob {
 
 const errFields = (err: unknown): Record<string, unknown> => ({ err: err instanceof Error ? err.name : typeof err });
 
-/** finished jobs (they hold `{ email, url }`) live no longer than the link they carry */
+/** failed jobs (they hold `{ email, url }`) live no longer than the link they carry */
 const KEEP_SECONDS = MAGIC_LINK_MINUTES * 60;
 
 const magicLinkQueue = defineQueue<MagicLinkJob>({
@@ -20,9 +20,9 @@ const magicLinkQueue = defineQueue<MagicLinkJob>({
   defaultJobOptions: {
     attempts: 3,
     backoff: { type: "exponential", delay: 5_000 },
-    // the job data carries a sign-in token: keep finished jobs no longer than a link lives. BullMQ evicts aged jobs when a
-    // later job of the same kind finishes (no timer), so failed ones are also capped at 50.
-    removeOnComplete: { age: KEEP_SECONDS },
+    // the job data carries a sign-in token: drop completed jobs at once, and keep failed ones (for debugging) no longer than
+    // a link lives. BullMQ evicts aged jobs when a later job of the same kind finishes (no timer), so they are also capped at 50.
+    removeOnComplete: true,
     removeOnFail: { age: KEEP_SECONDS, count: 50 },
   },
 });
