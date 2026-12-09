@@ -15,3 +15,4 @@ export type {
 } from "./_internal/types";
 export { articlePath, categoryPath, decodeSlug } from "./_internal/paths";
 export { CATEGORY_SLUG, slugifyLatin } from "./_internal/category-slug";
+export { CategoryManager } from "./components/admin/category-manager";

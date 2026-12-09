@@ -1,6 +1,7 @@
-import { execSync, spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, execSync, spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
 import { E2E_ENV } from "../playwright.config";
+import { E2E_ADMIN } from "./staff";
 
 const STOP_TIMEOUT_MS = 10_000;
 
@@ -45,9 +46,14 @@ async function stopWorker(worker: ChildProcess): Promise<void> {
 export default async function globalSetup(): Promise<() => Promise<void>> {
   const env = { ...process.env, ...E2E_ENV };
   execSync("npx prisma migrate deploy", { env, stdio: "inherit" });
-
   // The same command as `npm run worker`, without npm in between, in its own process group so the whole tree can be signalled.
   const tsx = path.join(process.cwd(), "node_modules", ".bin", "tsx");
+  // The staff account of the run (e2e/staff.ts). The script creates the ADMIN or resets its password, so reruns are fine.
+  execFileSync(tsx, ["--conditions=react-server", "scripts/admin-create.ts", "--email", E2E_ADMIN.email, "--name", E2E_ADMIN.name], {
+    env: { ...env, ADMIN_PASSWORD: E2E_ADMIN.password },
+    stdio: "inherit",
+  });
+
   const worker = spawn(tsx, ["--conditions=react-server", "worker.ts"], {
     env,
     stdio: ["ignore", "pipe", "inherit"],
