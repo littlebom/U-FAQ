@@ -1,6 +1,6 @@
 # U-FAQ handoff
 
-This file lets a new Claude Code session or account carry on without the earlier conversation. It was written on 2026-12-09, after plan 1D was merged into `main`. Read it first, then the spec.
+This file lets a new Claude Code session or account carry on without the earlier conversation. It was written on 2026-12-09, after plan 1E was merged into `main`. Read it first, then the spec.
 
 ## What U-FAQ is
 
@@ -15,7 +15,7 @@ The UI uses the Liyon theme with the Chula pink palette `chula-pink` (#DA5F8E). 
 |---|---|
 | Spec (binding authority, in Thai) | `docs/superpowers/specs/2026-12-09-u-faq-1-foundation-design.md`. Build order is §13; open external facts to confirm are §15. |
 | Overview | `docs/superpowers/specs/2026-12-09-u-faq-overview.md` |
-| Plans, done and merged | `docs/superpowers/plans/2026-12-09-u-faq-1a-skeleton.md`, `…-1b-auth-theme.md`, `…-1c-categories-articles.md`, `…-1d-index-search.md` |
+| Plans, done and merged | `docs/superpowers/plans/2026-12-09-u-faq-1a-skeleton.md`, `…-1b-auth-theme.md`, `…-1c-categories-articles.md`, `…-1d-index-search.md`, `…-1e-translation-drafts.md` |
 | Lessons carried from 1B to 1C (still useful) | `docs/superpowers/plans/1c-carry-over.md` |
 | Setup and commands | `README.md` |
 
@@ -27,10 +27,10 @@ The UI uses the Liyon theme with the Chula pink palette `chula-pink` (#DA5F8E). 
 | 1B auth and theme: Liyon + chula-pink, better-auth (Microsoft 365, email link, ADMIN password), `requireRole`, `admin:create`, login and account pages | merged |
 | 1C categories and articles: admin pages and APIs, TipTap editor, bilingual Portal, public API, no search | merged (81a3451) |
 | 1D index and search: AI provider (Gemini/fake), chunker, index jobs and sweep, admin index status and re-index, hybrid search, public search API with a per-IP limit, Portal search page | merged |
-| **1E AI translation drafts** | **next** |
-| 1F users and settings (`/admin/users`, `/admin/settings`, policy page) plus deferred production hardening | later |
+| 1E AI translation drafts: translator (segments, markup checks), `translate-draft` job and worker, draft storage with `aiDrafted`, admin API, draft button in the article form, E2E path 1 complete | merged |
+| **1F users and settings (`/admin/users`, `/admin/settings`, policy page) plus deferred production hardening** | **next** |
 
-Tests on `main`: 239 unit (`npm run check`), 102 db (`npm run test:db`), 11 E2E (`npm run test:e2e`). The production build passes.
+Tests on `main`: 270 unit (`npm run check`), 122 db (`npm run test:db`), 14 E2E (`npm run test:e2e`). The production build passes.
 
 ## How the work was run
 
@@ -53,6 +53,7 @@ The user asked that plans be written with Fable and development be done with Opu
   - `npm run dev` serves U-FAQ on 3010, and `.env` has `APP_URL=http://localhost:3010`. Mutations from any other origin get 403.
   - E2E uses 3011.
   - `next build` runs only with `NEXT_DIST_DIR=.next-e2e`, so it doesn't overwrite the running dev server's `.next`.
+  - E2E's `next dev` uses that same `.next-e2e`. After a `next build`, move `.next-e2e` aside (or delete only that folder) before `npm run test:e2e`; a leftover production build makes the E2E pages reload in a loop.
 - **No Docker in development.**
   - Run `npm run services:local` after every reboot. It starts U-FAQ's own Redis on 127.0.0.1:6380 and Mailpit on 127.0.0.1:1026/8026.
   - PostgreSQL is the Homebrew server on 5432 (pgvector 0.8.2), with role `ufaq`/`ufaq` and databases `ufaq` and `ufaq_test`.
@@ -87,13 +88,15 @@ The user asked that plans be written with Fable and development be done with Opu
 
 Open http://localhost:3010/admin and choose "ผู้ดูแลระบบ: เข้าสู่ระบบด้วยรหัสผ่าน". The dev ADMIN account and its password are in `docs/superpowers/plans/1c-carry-over.md`. `npm run admin:create` creates an ADMIN or resets one's password (see README).
 
-## What 1D left for the next plans
+## What 1D and 1E left for the next plans
 
-Pieces 1E builds on:
-- **AI provider:** `getAi()` from `@/shared/lib/ai/provider` gives `embed(texts, kind)` and `generateText({ system, prompt })`. Every call writes an `ai_usage` row; `generateText` is recorded as `TRANSLATE`. Db tests swap the provider with `setAiProviderForTests`. `AI_PROVIDER=fake` (the default outside production) needs no network; production refuses `fake` and requires `AI_PROVIDER`.
-- **Queue pattern:** `src/features/search/_internal/index-queue.ts` shows `defineQueue` / `defineSchedule` use, job ids with skip-if-busy, and marking FAILED after the last attempt.
-- **Worker entry:** `worker.ts` imports `@/features/search/worker`, a small public module, so the worker never loads Portal components. Keep that shape for new jobs.
-- **Indexing flow:** a translation is indexed only when it is published, so an AI English draft is not searchable until staff publish it.
+Pieces later plans build on:
+- **AI provider:** `getAi()` from `@/shared/lib/ai/provider` gives `embed(texts, kind)` and `generateText({ system, prompt })`. Every call writes an `ai_usage` row; `generateText` is recorded as `TRANSLATE`. Db tests swap the provider with `setAiProviderForTests`. `AI_PROVIDER=fake` (the default outside production) needs no network and answers `[fake] <prompt>` (it fails on `[[fail]]`); production refuses `fake`. Gemini calls time out after 60 s, and an answer that stopped early or has no text throws `AiAnswerError`.
+- **Queue pattern:** `src/features/search/_internal/index-queue.ts` and `src/features/translation/_internal/translate-queue.ts` show `defineQueue` use, one job id per row with skip-if-busy, finished jobs kept by age, and a job state read back for the UI (`GET /api/v1/admin/articles/[id]/translation-draft`, polled by the form every 2 s, the form's wait capped at 5 minutes).
+- **Job errors:** whatever a job throws to BullMQ goes through `safeMessage` (`translate-queue.ts`), so no article text reaches Redis; only the plan's own named errors keep their message.
+- **Worker entry:** `worker.ts` imports small public modules (`@/features/search/worker`, `@/features/translation/worker`), so the worker never loads Portal components. Keep that shape for new jobs.
+- **Drafts:** `@/features/articles/draft` is the only way the translation feature touches articles. An AI draft is an English DRAFT with `aiDrafted = true`; it is not indexed until published.
+- **Two saves to publish an AI draft (user decision, 2026-12-09):** staff save the reviewed draft once (any form save clears `aiDrafted`), then publish. Publishing while `aiDrafted` is true answers 422 `AI_DRAFT_NEEDS_REVIEW`; this also stops a stale form from overwriting a fresh draft.
 - **Switching provider:** after changing `AI_PROVIDER`, run `npm run index:rebuild` with the worker running.
 
 Environment facts found during 1D:
@@ -112,6 +115,19 @@ Search backlog (from the 1D reviews):
 - The rate limiter's `INCR` then `EXPIRE` is not atomic; the `127.0.0.1` fallback applies to any non-production `NODE_ENV`.
 - `listPublicArticles` still doesn't clamp a negative `limit` (no API exposes it yet).
 - If the worker ever calls isomorphic-dompurify's `clearWindow()`, tie the `hooked` flag in `src/features/articles/_internal/html.ts` to the purify instance.
+
+Translation backlog (from the 1E plan and reviews):
+- If Redis accepts a request after the 3 s timeout, the job still runs although the person was told to try again; its write is still limited by `enVersion`.
+- `enVersion` is read by the server when the POST arrives, not from the version the person confirmed; sending `saved.en.updatedAt` and answering 409 would close that gap.
+- The admin article table does not mark AI drafts.
+- `updateArticle` reads the current English before its transaction; a draft creating English in that gap makes the staff save answer 409 `SAVE_CONFLICT` (save again).
+- A single top-level block over the 6,000-character budget is sent whole; a title over 500 characters is cut silently; nothing checks the answer is English (the review save is the check).
+- A provider error mid-article makes the job's next attempt redo every piece.
+- Every final failure shows the reason `MODEL`, also a Thai text that kept changing or a database error.
+- The form: when a finished draft's re-fetch fails it shows the MODEL text although the draft was written; `setDirty(false)` after a save clears edits typed while the save was in flight; the button's timer and pick-up logic has no component test (no jsdom harness); the 5-minute wait restarts on each reload.
+- Db tests do not run the retry path (`attempts: 1` only); storage tests miss a null excerpt, the 500-character title cut and the published-plus-stale order.
+- `art.draft.needThai` and `content.error.thContentRequired` hold the same text.
+- `segments.ts` lists only `br`/`hr` as void tags, because the sanitizer admits no other; add any new void tag there if the allow-list grows.
 
 ## Deferred to 1F (users, settings, production)
 
@@ -146,10 +162,10 @@ From the 1C review:
 
 - The Chula logo as SVG. `BrandMark` is a text wordmark until then.
 - `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID` and `ENTRA_CLIENT_SECRET` from Chula IT. The Microsoft 365 button stays hidden until all three are set, and the tenant must be a GUID.
-- `GEMINI_API_KEY` (and confirmation of the text model, default `gemini-4-hydrogen`) to switch `AI_PROVIDER` to `gemini`. The user types the key in; never echo it.
+- `GEMINI_API_KEY` (and confirmation of the text model, default `gemini-4-hydrogen`) to switch `AI_PROVIDER` to `gemini`. The user types the key in; never echo it. With it, try one real draft of a long article and read the English: the prompts in `src/features/translation/_internal/prompt.ts` have only run against the fake and test providers.
 
 ## Starting in a new session
 
 ```text
-Read docs/superpowers/HANDOFF.md, then write plan 1E (AI translation drafts) with the writing-plans skill.
+Read docs/superpowers/HANDOFF.md. If docs/superpowers/plans/2026-12-09-u-faq-1f-users-settings.md is on main, execute it with subagent-driven-development; otherwise write plan 1F (users and settings) with the writing-plans skill.
 ```
