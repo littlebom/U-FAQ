@@ -23,7 +23,7 @@ describe("localeFromCallbackURL", () => {
     expect(localeFromCallbackURL(link("/th"))).toBe("th");
   });
 
-  it("falls back to Thai for an absolute callback, an unknown segment, or no callback", () => {
+  it("reads an absolute callback too, and falls back to Thai for an unknown segment or no callback", () => {
     expect(localeFromCallbackURL(link("http://localhost:3000/en/account"))).toBe("en");
     expect(localeFromCallbackURL(link("/admin"))).toBe("th");
     expect(localeFromCallbackURL("http://localhost:3000/api/auth/magic-link/verify?token=abc")).toBe("th");

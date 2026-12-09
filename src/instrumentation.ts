@@ -5,6 +5,6 @@ export async function register() {
 
   const { validateEnv } = await import("@/shared/lib/env");
   validateEnv();
-  const { validateAuthEnv } = await import("@/features/auth/server");
+  const { validateAuthEnv } = await import("@/features/auth/env");
   validateAuthEnv();
 }

@@ -4,19 +4,20 @@ import { APIError } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { magicLink } from "better-auth/plugins";
-import { logger } from "@/shared/lib/infra/logger";
 import { prisma } from "@/shared/lib/infra/prisma";
 import { QueueUnavailableError } from "@/shared/lib/infra/queue/define-queue";
 import { readAuthEnv } from "./auth-env";
-import { deliverMagicLink, MAGIC_LINK_MINUTES } from "./magic-link-mail";
-import { magicLinkAllowed, mapMicrosoftProfile, wouldRemoveLastAdmin } from "./policies";
+import { MAGIC_LINK_MINUTES } from "./magic-link-mail";
+import { enqueueMagicLink } from "./magic-link-queue";
+import { mapMicrosoftProfile, wouldRemoveLastAdmin } from "./policies";
 
 const env = readAuthEnv(process.env);
 
 /**
  * The better-auth instance (spec §5). The numbered decisions are in docs/superpowers/plans/2026-12-09-u-faq-1b-auth-theme.md.
  * - Microsoft 365 (Entra ID, Chula's tenant only) when ENTRA_* are set; accounts link to pre-created staff rows by email.
- * - Email links for USER accounts only; staff and admin addresses get the same answer but no email.
+ * - Email links for USER accounts only. Every request is queued without a lookup; the worker decides, so staff and admin
+ *   addresses get the same answer, in the same time, even while Redis is down.
  * - Email + password only for accounts made by `npm run admin:create`: sign-up is off.
  */
 export const auth = betterAuth({
@@ -75,16 +76,8 @@ export const auth = betterAuth({
     magicLink({
       expiresIn: MAGIC_LINK_MINUTES * 60,
       sendMagicLink: async ({ email, url }) => {
-        const user = await prisma.user.findUnique({
-          where: { email: email.toLowerCase() },
-          select: { role: true, isActive: true },
-        });
-        if (!magicLinkAllowed(user)) {
-          logger.info("magic link not sent: the account is not eligible", { component: "auth" });
-          return;
-        }
         try {
-          await deliverMagicLink({ email, url });
+          await enqueueMagicLink({ email, url });
         } catch (err) {
           if (err instanceof QueueUnavailableError) {
             throw new APIError("SERVICE_UNAVAILABLE", { code: "EMAIL_UNAVAILABLE", message: "Email is temporarily unavailable" });

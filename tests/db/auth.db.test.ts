@@ -10,17 +10,27 @@ vi.mock("@/features/auth/_internal/magic-link-mail", () => ({
   MAGIC_LINK_MINUTES: 15,
   deliverMagicLink: vi.fn(async () => undefined),
 }));
+// The request path only enqueues: capture the job instead of adding it to Redis. The processor stays real.
+vi.mock("@/features/auth/_internal/magic-link-queue", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/auth/_internal/magic-link-queue")>()),
+  enqueueMagicLink: vi.fn(async () => undefined),
+}));
 
 import { auth } from "@/features/auth/server";
 import { deliverMagicLink } from "@/features/auth/_internal/magic-link-mail";
+import { enqueueMagicLink, processMagicLinkJob } from "@/features/auth/_internal/magic-link-queue";
+import { QueueUnavailableError } from "@/shared/lib/infra/queue/define-queue";
 import { prisma } from "@/shared/lib/infra/prisma";
 import { AUTH_TABLES, authRequest, cookiesOf, createCredentialUser } from "./auth-helpers";
 
 const deliver = vi.mocked(deliverMagicLink);
+const enqueue = vi.mocked(enqueueMagicLink);
 
 beforeEach(async () => {
   await prisma.$executeRawUnsafe(`TRUNCATE ${AUTH_TABLES} CASCADE`);
   deliver.mockClear();
+  enqueue.mockReset();
+  enqueue.mockResolvedValue(undefined);
 });
 
 afterAll(async () => {
@@ -31,14 +41,67 @@ async function requestLink(email: string, callbackURL = "/en/account") {
   return auth.handler(authRequest("/sign-in/magic-link", { body: { email, callbackURL, errorCallbackURL: "/en/login" } }));
 }
 
-describe("email sign-in link", () => {
-  it("sends a link to a new address, and the link signs in a new verified USER", async () => {
+async function seedUsers() {
+  await prisma.user.create({ data: { email: "user@example.com", name: "User", emailVerified: true } });
+  await prisma.user.create({ data: { email: "staff@example.com", name: "Staff", role: "STAFF", emailVerified: true } });
+  await prisma.user.create({ data: { email: "admin@example.com", name: "Admin", role: "ADMIN", emailVerified: true } });
+  await prisma.user.create({ data: { email: "off@example.com", name: "Off", isActive: false, emailVerified: true } });
+}
+
+const ALL_KINDS = ["unknown@example.com", "user@example.com", "staff@example.com", "admin@example.com", "off@example.com"];
+
+describe("email sign-in link: the request", () => {
+  it("answers every address the same and queues exactly one job for each, without a lookup", async () => {
+    await seedUsers();
+    for (const email of ALL_KINDS) {
+      enqueue.mockClear();
+      const res = await requestLink(email);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ status: true });
+      expect(enqueue).toHaveBeenCalledTimes(1);
+      expect(enqueue.mock.calls[0][0]).toMatchObject({ email });
+    }
+    expect(deliver).not.toHaveBeenCalled();
+  });
+
+  it("answers a USER and a STAFF address with the same 503 while the queue is down", async () => {
+    await seedUsers();
+    enqueue.mockRejectedValue(new QueueUnavailableError("auth-magic-link"));
+    const user = await requestLink("user@example.com");
+    const staff = await requestLink("staff@example.com");
+    expect(user.status).toBe(503);
+    expect(staff.status).toBe(503);
+    const userBody = await user.json();
+    expect(userBody).toMatchObject({ code: "EMAIL_UNAVAILABLE" });
+    expect(await staff.json()).toEqual(userBody);
+  });
+});
+
+describe("email sign-in link: the worker", () => {
+  const url = "http://localhost:3000/api/auth/magic-link/verify?token=abc&callbackURL=%2Fen%2Faccount";
+
+  it("delivers to an unknown address and to an active USER", async () => {
+    await seedUsers();
+    await processMagicLinkJob({ email: "Unknown@Example.com", url });
+    await processMagicLinkJob({ email: "user@example.com", url });
+    expect(deliver.mock.calls.map(([job]) => job.email)).toEqual(["Unknown@Example.com", "user@example.com"]);
+  });
+
+  it("skips STAFF, ADMIN and inactive accounts", async () => {
+    await seedUsers();
+    for (const email of ["staff@example.com", "Admin@Example.com", "off@example.com"]) {
+      await processMagicLinkJob({ email, url });
+    }
+    expect(deliver).not.toHaveBeenCalled();
+  });
+});
+
+describe("email sign-in link: the link", () => {
+  it("signs in a new verified USER", async () => {
     const res = await requestLink("New.Person@Example.com");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ status: true });
-    expect(deliver).toHaveBeenCalledTimes(1);
 
-    const { url } = deliver.mock.calls[0][0];
+    const { url } = enqueue.mock.calls[0][0];
     const verified = await auth.handler(authRequest(url));
     expect(verified.status).toBe(302);
     expect(verified.headers.get("location")).toMatch(/\/en\/account$/);
@@ -50,25 +113,11 @@ describe("email sign-in link", () => {
 
   it("works once: the second click is refused", async () => {
     await requestLink("once@example.com");
-    const { url } = deliver.mock.calls[0][0];
+    const { url } = enqueue.mock.calls[0][0];
     await auth.handler(authRequest(url));
     const again = await auth.handler(authRequest(url));
     expect(again.status).toBe(302);
-    expect(again.headers.get("location")).toMatch(/error=/);
-  });
-
-  it("answers the same for a STAFF address but sends nothing", async () => {
-    await prisma.user.create({ data: { email: "staff@example.com", name: "Staff", role: "STAFF", emailVerified: true } });
-    const res = await requestLink("staff@example.com");
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ status: true });
-    expect(deliver).not.toHaveBeenCalled();
-  });
-
-  it("sends nothing to an inactive USER", async () => {
-    await prisma.user.create({ data: { email: "off@example.com", name: "Off", isActive: false, emailVerified: true } });
-    await requestLink("off@example.com");
-    expect(deliver).not.toHaveBeenCalled();
+    expect(again.headers.get("location")).toMatch(/error=INVALID_TOKEN/i);
   });
 });
 
@@ -85,6 +134,7 @@ describe("password sign-in", () => {
       authRequest("/sign-in/email", { body: { email: "admin@example.com", password: "a-long-password-1" } }),
     );
     expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ code: "ACCOUNT_DISABLED" });
     expect(await prisma.session.count()).toBe(0);
   });
 
