@@ -56,6 +56,10 @@ services:
       SMTP_USER: ${CONTAINER_SMTP_USER:-}
       SMTP_PASS: ${CONTAINER_SMTP_PASS:-}
       MAIL_FROM: ${MAIL_FROM:-U-FAQ <no-reply@localhost>}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET (32+ characters) in .env}
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:-}
+      ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID:-}
+      ENTRA_CLIENT_SECRET: ${ENTRA_CLIENT_SECRET:-}
     command: sh -c "node_modules/.bin/prisma migrate deploy && node_modules/.bin/next start"
     ports:
       - "${WEB_PORT:-3000}:3000"

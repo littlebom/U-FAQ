@@ -1,0 +1,125 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+// nextCookies() writes cookies through next/headers, which only works inside a Next request scope.
+vi.mock("better-auth/next-js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("better-auth/next-js")>()),
+  nextCookies: () => ({ id: "next-cookies" }),
+}));
+// Capture the link instead of queueing an email.
+vi.mock("@/features/auth/_internal/magic-link-mail", () => ({
+  MAGIC_LINK_MINUTES: 15,
+  deliverMagicLink: vi.fn(async () => undefined),
+}));
+
+import { auth } from "@/features/auth/server";
+import { deliverMagicLink } from "@/features/auth/_internal/magic-link-mail";
+import { prisma } from "@/shared/lib/infra/prisma";
+import { AUTH_TABLES, authRequest, cookiesOf, createCredentialUser } from "./auth-helpers";
+
+const deliver = vi.mocked(deliverMagicLink);
+
+beforeEach(async () => {
+  await prisma.$executeRawUnsafe(`TRUNCATE ${AUTH_TABLES} CASCADE`);
+  deliver.mockClear();
+});
+
+afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+async function requestLink(email: string, callbackURL = "/en/account") {
+  return auth.handler(authRequest("/sign-in/magic-link", { body: { email, callbackURL, errorCallbackURL: "/en/login" } }));
+}
+
+describe("email sign-in link", () => {
+  it("sends a link to a new address, and the link signs in a new verified USER", async () => {
+    const res = await requestLink("New.Person@Example.com");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ status: true });
+    expect(deliver).toHaveBeenCalledTimes(1);
+
+    const { url } = deliver.mock.calls[0][0];
+    const verified = await auth.handler(authRequest(url));
+    expect(verified.status).toBe(302);
+    expect(verified.headers.get("location")).toMatch(/\/en\/account$/);
+    expect(cookiesOf(verified)).toContain("better-auth.session_token=");
+
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: "new.person@example.com" } });
+    expect(user).toMatchObject({ role: "USER", isActive: true, emailVerified: true });
+  });
+
+  it("works once: the second click is refused", async () => {
+    await requestLink("once@example.com");
+    const { url } = deliver.mock.calls[0][0];
+    await auth.handler(authRequest(url));
+    const again = await auth.handler(authRequest(url));
+    expect(again.status).toBe(302);
+    expect(again.headers.get("location")).toMatch(/error=/);
+  });
+
+  it("answers the same for a STAFF address but sends nothing", async () => {
+    await prisma.user.create({ data: { email: "staff@example.com", name: "Staff", role: "STAFF", emailVerified: true } });
+    const res = await requestLink("staff@example.com");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ status: true });
+    expect(deliver).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing to an inactive USER", async () => {
+    await prisma.user.create({ data: { email: "off@example.com", name: "Off", isActive: false, emailVerified: true } });
+    await requestLink("off@example.com");
+    expect(deliver).not.toHaveBeenCalled();
+  });
+});
+
+describe("password sign-in", () => {
+  it("signs in a credential account and refuses it once it is inactive", async () => {
+    const user = await createCredentialUser({ email: "admin@example.com", password: "a-long-password-1", role: "ADMIN" });
+    const ok = await auth.handler(authRequest("/sign-in/email", { body: { email: "admin@example.com", password: "a-long-password-1" } }));
+    expect(ok.status).toBe(200);
+    expect(cookiesOf(ok)).toContain("better-auth.session_token=");
+
+    await prisma.user.update({ where: { id: user.id }, data: { isActive: false } });
+    await prisma.session.deleteMany({});
+    const refused = await auth.handler(
+      authRequest("/sign-in/email", { body: { email: "admin@example.com", password: "a-long-password-1" } }),
+    );
+    expect(refused.status).toBe(403);
+    expect(await prisma.session.count()).toBe(0);
+  });
+
+  it("refuses a wrong password", async () => {
+    await createCredentialUser({ email: "user@example.com", password: "a-long-password-1" });
+    const res = await auth.handler(authRequest("/sign-in/email", { body: { email: "user@example.com", password: "wrong-password-0" } }));
+    expect(res.status).toBe(401);
+  });
+});
+
+describe("delete account", () => {
+  async function signIn(email: string, password: string): Promise<string> {
+    const res = await auth.handler(authRequest("/sign-in/email", { body: { email, password } }));
+    expect(res.status).toBe(200);
+    return cookiesOf(res);
+  }
+
+  it("deletes the account; the person's articles stay, with no author", async () => {
+    const user = await createCredentialUser({ email: "writer@example.com", password: "a-long-password-1", role: "STAFF" });
+    const article = await prisma.article.create({ data: { type: "FAQ", createdById: user.id } });
+    const cookie = await signIn("writer@example.com", "a-long-password-1");
+
+    const res = await auth.handler(authRequest("/delete-user", { body: {}, cookie }));
+    expect(res.status).toBe(200);
+    expect(await prisma.user.count({ where: { id: user.id } })).toBe(0);
+    expect((await prisma.article.findUniqueOrThrow({ where: { id: article.id } })).createdById).toBeNull();
+  });
+
+  it("refuses to delete the last active ADMIN", async () => {
+    const admin = await createCredentialUser({ email: "only@example.com", password: "a-long-password-1", role: "ADMIN" });
+    const cookie = await signIn("only@example.com", "a-long-password-1");
+
+    const res = await auth.handler(authRequest("/delete-user", { body: {}, cookie }));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ code: "LAST_ADMIN" });
+    expect(await prisma.user.count({ where: { id: admin.id } })).toBe(1);
+  });
+});

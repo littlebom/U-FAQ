@@ -16,6 +16,10 @@ COPY --from=deps /app/src/generated ./src/generated
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
+# `next build` loads route modules, and auth.ts checks its settings on load. These build-only values never reach the
+# runner stage: there the real values come from the environment.
+ENV BETTER_AUTH_SECRET=build-only-placeholder-not-used-at-runtime
+ENV APP_URL=http://localhost:3000
 RUN npm run build
 
 FROM node:22-alpine AS runner
