@@ -39,6 +39,44 @@ services:
       - "${MAILPIT_SMTP_PORT:-1026}:1025"
       - "${MAILPIT_UI_PORT:-8026}:8025"
 
+  # `docker compose --profile app up -d --build` runs the app in containers. Plain `docker compose up -d`
+  # starts only db, redis and mailpit, for `npm run dev` on the host.
+  web:
+    profiles: ["app"]
+    build: .
+    restart: unless-stopped
+    environment: &app-env
+      DATABASE_URL: postgresql://ufaq:${POSTGRES_PASSWORD:-ufaq}@db:5432/ufaq
+      REDIS_URL: redis://redis:6379
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      # CONTAINER_* names on purpose: compose also reads the repository .env, whose SMTP_HOST / SMTP_PORT
+      # (localhost, 1026) are right for the host and wrong inside the compose network.
+      SMTP_HOST: ${CONTAINER_SMTP_HOST:-mailpit}
+      SMTP_PORT: ${CONTAINER_SMTP_PORT:-1025}
+      SMTP_USER: ${CONTAINER_SMTP_USER:-}
+      SMTP_PASS: ${CONTAINER_SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-U-FAQ <no-reply@localhost>}
+    command: sh -c "node_modules/.bin/prisma migrate deploy && node_modules/.bin/next start"
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    profiles: ["app"]
+    build: .
+    restart: unless-stopped
+    environment: *app-env
+    command: node_modules/.bin/tsx --conditions=react-server worker.ts
+    depends_on:
+      web: { condition: service_healthy }
+
 volumes:
   db_data:
   redis_data:
