@@ -1,0 +1,169 @@
+"use client";
+
+import Link from "next/link";
+import { useState, type FormEvent } from "react";
+import { AuthCard } from "@/shared/components/auth-card";
+import { LOCALES, type Locale } from "@/shared/lib/i18n/config";
+import { useT } from "@/shared/lib/i18n/client";
+import { authClient } from "../auth-client";
+
+export interface AccountPanelUser {
+  name: string;
+  email: string;
+  role: "USER" | "STAFF" | "ADMIN";
+  locale: Locale;
+}
+
+const FIELD =
+  "h-11 w-full rounded-[10px] border border-transparent bg-soft px-3.5 text-[15px] text-ink outline-none focus:border-brand focus:bg-surface";
+const BUTTON = "flex h-11 items-center justify-center rounded-[12px] px-5 text-[15px] font-bold disabled:opacity-60";
+
+async function patchAccount(body: { name?: string; locale?: Locale }): Promise<boolean> {
+  const res = await fetch("/api/v1/account", {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return res.ok;
+}
+
+/** Spec §9: name, language, sign out, delete account. Staff also get a link to /admin. */
+export function AccountPanel({ user, locale }: { user: AccountPanelUser; locale: Locale }) {
+  const t = useT();
+  const [name, setName] = useState(user.name);
+  const [nameState, setNameState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+  const [confirming, setConfirming] = useState(false);
+  const [understood, setUnderstood] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const saveName = async (event: FormEvent) => {
+    event.preventDefault();
+    setNameState("saving");
+    setNameState((await patchAccount({ name })) ? "saved" : "failed");
+  };
+
+  const changeLanguage = async (next: Locale) => {
+    if (next === user.locale) return;
+    if (await patchAccount({ locale: next })) window.location.assign(`/${next}/account`);
+    else setNameState("failed");
+  };
+
+  const signOut = async () => {
+    try {
+      await authClient.signOut();
+    } finally {
+      window.location.assign(`/${locale}`);
+    }
+  };
+
+  const deleteAccount = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      const { error } = await authClient.deleteUser({ callbackURL: `/${locale}` });
+      if (!error) {
+        window.location.assign(`/${locale}`);
+        return;
+      }
+      setDeleteError(
+        error.code === "LAST_ADMIN"
+          ? "account.delete.lastAdmin"
+          : error.code === "SESSION_EXPIRED"
+            ? "account.delete.reauth"
+            : "account.delete.failed",
+      );
+    } catch {
+      setDeleteError("account.delete.failed");
+    }
+    setDeleting(false);
+  };
+
+  return (
+    <AuthCard title={t("account.title")} sub={t("account.sub")}>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-[12px] bg-soft px-4 py-3 text-[14px]">
+        <dt className="text-ink-muted">{t("account.email")}</dt>
+        <dd className="font-semibold break-all" data-testid="account-email">
+          {user.email}
+        </dd>
+        <dt className="text-ink-muted">{t("account.role")}</dt>
+        <dd className="font-semibold">{t(`account.role.${user.role}`)}</dd>
+      </dl>
+
+      <form onSubmit={(event) => void saveName(event)} className="flex flex-col gap-2">
+        <label className="flex flex-col gap-1.5 text-[13.5px] font-semibold">
+          {t("account.name")}
+          <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} className={FIELD} />
+        </label>
+        <div className="flex items-center gap-3">
+          <button type="submit" disabled={nameState === "saving"} className={`${BUTTON} bg-brand-deep text-on-brand`}>
+            {t("account.save")}
+          </button>
+          <span role="status" className="text-[13.5px] text-ink-muted">
+            {nameState === "saved" ? t("account.saved") : nameState === "failed" ? t("account.saveFailed") : ""}
+          </span>
+        </div>
+      </form>
+
+      <label className="flex flex-col gap-1.5 text-[13.5px] font-semibold">
+        {t("account.language")}
+        <select value={user.locale} onChange={(e) => void changeLanguage(e.target.value as Locale)} className={FIELD}>
+          {LOCALES.map((option) => (
+            <option key={option} value={option}>
+              {t(`lang.${option}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <div className="flex flex-wrap gap-3">
+        {user.role !== "USER" ? (
+          <Link href="/admin" className={`${BUTTON} bg-soft text-brand-ink`}>
+            {t("account.admin")}
+          </Link>
+        ) : null}
+        <button type="button" onClick={() => void signOut()} className={`${BUTTON} bg-soft text-ink`}>
+          {t("account.signOut")}
+        </button>
+      </div>
+
+      <div className="flex flex-col gap-3 border-t border-line pt-5">
+        {!confirming ? (
+          <button
+            type="button"
+            onClick={() => setConfirming(true)}
+            className={`${BUTTON} self-start border border-[var(--tone-red-ink)] text-[var(--tone-red-ink)]`}
+          >
+            {t("account.delete")}
+          </button>
+        ) : (
+          <div className="flex flex-col gap-3 rounded-[12px] bg-[var(--tone-red-bg)] px-4 py-4" data-testid="delete-confirm">
+            <p className="text-[14px] font-semibold text-[var(--tone-red-ink)]">{t("account.delete.warning")}</p>
+            <label className="flex items-center gap-2 text-[14px]">
+              <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
+              {t("account.delete.understand")}
+            </label>
+            {deleteError ? (
+              <p role="alert" className="text-[13.5px] font-semibold text-[var(--tone-red-ink)]">
+                {t(deleteError)}
+              </p>
+            ) : null}
+            <div className="flex gap-3">
+              <button
+                type="button"
+                disabled={!understood || deleting}
+                onClick={() => void deleteAccount()}
+                className={`${BUTTON} bg-[var(--tone-red-ink)] text-white dark:text-[#1a0b0b]`}
+              >
+                {t("account.delete.confirm")}
+              </button>
+              <button type="button" onClick={() => setConfirming(false)} className={`${BUTTON} bg-surface text-ink`}>
+                {t("account.delete.cancel")}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </AuthCard>
+  );
+}
