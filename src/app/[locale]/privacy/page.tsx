@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getSettings, preparePolicy, siteNameOf } from "@/features/settings/server";
+import { PortalFooter } from "@/shared/components/portal-footer";
 import { PortalHeader } from "@/shared/components/portal-header";
 import { FOCUS_RING } from "@/shared/components/ui";
 import { isLocale } from "@/shared/lib/i18n/config";
@@ -79,6 +80,7 @@ export default async function PrivacyPage({ params }: Props) {
           </p>
         ) : null}
       </main>
+      <PortalFooter locale={locale} contactEmail={settings.contactEmail} />
     </>
   );
 }

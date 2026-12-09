@@ -4,9 +4,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { ArticleList, categoryPath, decodeSlug, getPublicCategory, groupByType, listPublicArticles } from "@/features/articles/server";
+import { getSettings, siteNameOf } from "@/features/settings/server";
+import { PortalFooter } from "@/shared/components/portal-footer";
 import { PortalHeader } from "@/shared/components/portal-header";
 import { isLocale, type Locale } from "@/shared/lib/i18n/config";
-import { makeT, translate } from "@/shared/lib/i18n/translate";
+import { makeT } from "@/shared/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const category = await loadCategory(locale, decodeSlug(slug));
   if (!category) return {};
   return {
-    title: `${category.name} | ${translate(locale, "site.name")}`,
+    title: `${category.name} | ${siteNameOf(await getSettings(), locale)}`,
     description: category.description ?? undefined,
     alternates: {
       canonical: categoryPath(locale, category.slug),
@@ -38,6 +40,7 @@ export default async function CategoryPage({ params }: Props) {
   if (!category) notFound();
 
   const t = makeT(locale);
+  const settings = await getSettings();
   const groups = groupByType(await listPublicArticles({ locale, categoryId: category.id }));
 
   return (
@@ -63,6 +66,7 @@ export default async function CategoryPage({ params }: Props) {
           </section>
         ))}
       </main>
+      <PortalFooter locale={locale} contactEmail={settings.contactEmail} />
     </>
   );
 }

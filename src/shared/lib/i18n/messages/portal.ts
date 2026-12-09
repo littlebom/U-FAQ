@@ -33,4 +33,6 @@ export const MESSAGES: Record<string, Message> = {
     en: "This policy is not available in English yet. The Thai version is shown.",
   },
   "portal.privacy.contact": { th: "มีคำถามเกี่ยวกับนโยบายนี้ ติดต่อ", en: "Questions about this policy? Contact" },
+  "portal.footer.label": { th: "ข้อมูลท้ายหน้า", en: "Page information" },
+  "portal.contact": { th: "ติดต่อ", en: "Contact" },
 };

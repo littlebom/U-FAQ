@@ -22,9 +22,12 @@ export function AuthCard({ title, sub, children }: { title: string; sub?: ReactN
           {sub ? <p className="text-[14.5px] text-ink-muted">{sub}</p> : null}
         </div>
         {children}
-        <div className="text-[13.5px]">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[13.5px]">
           <Link href={`/${locale}`} className="font-semibold text-brand-ink hover:underline">
             {t("auth.backHome")}
+          </Link>
+          <Link href={`/${locale}/privacy`} className="font-semibold text-ink-2 hover:text-ink hover:underline">
+            {t("portal.privacy.title")}
           </Link>
         </div>
       </section>

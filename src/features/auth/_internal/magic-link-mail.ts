@@ -1,5 +1,6 @@
+// settings/server carries no component and nothing from next/navigation: this file runs in the worker.
+import { getSettings, siteNameOf } from "@/features/settings/server";
 import { enqueueEmail } from "@/shared/lib/email/email.queue";
-import { translate } from "@/shared/lib/i18n/translate";
 import { localeFromCallbackURL } from "./policies";
 
 /** Spec §5: an email sign-in link works once and expires in 15 minutes. */
@@ -12,6 +13,6 @@ export async function deliverMagicLink({ email, url }: { email: string; url: str
     to: email,
     locale,
     template: "magic-link",
-    vars: { siteName: translate(locale, "site.name"), url, minutes: MAGIC_LINK_MINUTES },
+    vars: { siteName: siteNameOf(await getSettings(), locale), url, minutes: MAGIC_LINK_MINUTES },
   });
 }

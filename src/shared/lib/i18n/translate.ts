@@ -46,3 +46,12 @@ export type TFunction = (key: string, params?: TParams) => string;
 export function makeT(locale: Locale): TFunction {
   return (key: string, params?: TParams) => translate(locale, key, params);
 }
+
+/**
+ * A translator that answers `overrides[key]` for a key that has one: the site name an ADMIN set in /admin/settings
+ * replaces the built-in `site.name`. An override is shown as it is, with no placeholder filling.
+ */
+export function withOverrides(t: TFunction, overrides?: Readonly<Record<string, string>>): TFunction {
+  if (!overrides || Object.keys(overrides).length === 0) return t;
+  return (key, params) => (Object.hasOwn(overrides, key) ? overrides[key] : t(key, params));
+}

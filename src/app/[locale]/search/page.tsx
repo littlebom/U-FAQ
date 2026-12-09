@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 import { cleanQuery } from "@/features/articles/server";
 import { requestClientIp } from "@/features/auth/client-ip";
 import { checkSearchRateLimit, normalizeQuery, searchArticles, SearchResults, type SearchResult } from "@/features/search/server";
+import { getSettings, siteNameOf } from "@/features/settings/server";
+import { PortalFooter } from "@/shared/components/portal-footer";
 import { PortalHeader } from "@/shared/components/portal-header";
 import { SearchBox } from "@/shared/components/search-box";
 import { FOCUS_RING } from "@/shared/components/ui";
@@ -27,7 +29,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (!isLocale(locale)) return {};
   const checked = normalizeQuery(await readQuery(searchParams));
   const title = checked.ok ? translate(locale, "search.resultsFor", { query: checked.query }) : translate(locale, "search.title");
-  return { title: `${title} | ${translate(locale, "site.name")}`, robots: { index: false, follow: true } };
+  return { title: `${title} | ${siteNameOf(await getSettings(), locale)}`, robots: { index: false, follow: true } };
 }
 
 /** Spec §8: the page shares the API's per-IP limit, because every search pays for a query embedding (plan decision 14). */
@@ -45,6 +47,7 @@ export default async function SearchPage({ params, searchParams }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const t = makeT(locale);
+  const settings = await getSettings();
   const raw = await readQuery(searchParams);
   const view = await load(locale, raw);
 
@@ -86,6 +89,7 @@ export default async function SearchPage({ params, searchParams }: Props) {
           ) : null}
         </section>
       </main>
+      <PortalFooter locale={locale} contactEmail={settings.contactEmail} />
     </>
   );
 }

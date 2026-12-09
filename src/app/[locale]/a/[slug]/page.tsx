@@ -13,9 +13,11 @@ import {
   listPublicArticles,
   recordArticleView,
 } from "@/features/articles/server";
+import { getSettings, siteNameOf } from "@/features/settings/server";
+import { PortalFooter } from "@/shared/components/portal-footer";
 import { PortalHeader } from "@/shared/components/portal-header";
 import { isLocale, type Locale } from "@/shared/lib/i18n/config";
-import { makeT, translate } from "@/shared/lib/i18n/translate";
+import { makeT } from "@/shared/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +34,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { article } = result;
   const languages = hreflangPaths(article.alternates);
   return {
-    title: `${article.title} | ${translate(locale, "site.name")}`,
+    title: `${article.title} | ${siteNameOf(await getSettings(), locale)}`,
     description: article.excerpt ?? undefined,
     // The canonical address is in the language of the text: /en showing Thai text points to the Thai page.
     alternates: { canonical: articlePath(article.contentLocale, article.slug), ...(languages ? { languages } : {}) },
@@ -52,6 +54,7 @@ export default async function ArticlePage({ params }: Props) {
 
   const { article } = result;
   const t = makeT(locale);
+  const settings = await getSettings();
   const [related] = await Promise.all([
     article.categoryId ? listPublicArticles({ locale, categoryId: article.categoryId, excludeId: article.id, limit: 5 }) : [],
     recordArticleView(article.id),
@@ -115,6 +118,7 @@ export default async function ArticlePage({ params }: Props) {
           </section>
         ) : null}
       </main>
+      <PortalFooter locale={locale} contactEmail={settings.contactEmail} />
     </>
   );
 }
