@@ -1,0 +1,57 @@
+/* U-FAQ · Chula pink palette (data-palette="chula-pink") — U-FAQ's own file, NOT synced from Liyon-Theme.
+   Load it right after liyon-palettes.css: the light selector has the same specificity as Liyon's, and the dark
+   selectors are higher, so this file wins either way. Every token set for light is set again for dark (tested).
+   Brand: Chula pink #DA5F8E. White text on it is only 3.50:1, so text and text-bearing buttons use --brand-deep /
+   --brand-ink (spec §9 Theme). Every text pair passes 4.5:1, see chula-pink.test.ts. */
+[data-palette="chula-pink"]{
+  --bg-base:#F9EDF2; --bg-light:#FDF7FA; --bg-deep:#F1D9E3;
+  --edge-grad:linear-gradient(135deg, rgba(46,83,207,.55) 0%, rgba(232,131,169,.64) 20%, rgba(218,95,142,.68) 60%, rgba(191,44,100,.72) 100%);
+  --edge-grad-h:linear-gradient(90deg, rgba(46,83,207,.55) 0%, rgba(232,131,169,.64) 20%, rgba(218,95,142,.68) 60%, rgba(191,44,100,.72) 100%);
+  --text:#0F172A; --text-2:#3A4459; --text-muted:#5F6B85;
+  --brand:#DA5F8E; --brand-light:#E883A9; --brand-deep:#BF2C64; --brand-ink:#A62657;
+  --brand-glow:rgba(218,95,142,.26);
+  --brand2:#2E53CF; --brand2-light:#4E73F8;
+  --brand2-glow:rgba(46,83,207,.18); --brand2-glow-bg:rgba(46,83,207,.07);
+  --on-brand:#FFFFFF;
+  --rose:#FBE3EC;
+  --glass-hover:rgba(252,233,241,.92);
+  --shadow:0 16px 38px -18px rgba(15,23,42,.22), 0 4px 12px -4px rgba(191,44,100,.08);
+  --shadow-btn:0 10px 24px -10px rgba(191,44,100,.48);
+  --isl-page:#F7F1F4;
+  --isl-page-glow:radial-gradient(700px 420px at 0% 0%, rgba(218,95,142,.08), transparent 70%), radial-gradient(800px 480px at 100% 0%, rgba(46,83,207,.06), transparent 70%);
+  --isl-page-solo:linear-gradient(135deg,#FBF1F5 0%,#F6E7EE 55%,#EEF1FA 100%);
+  --isl-surface:#FFFFFF; --isl-soft:#F8F1F4; --isl-soft-2:#FBF7F9; --isl-float:#FFFFFF;
+  --isl-line:#EDE1E7; --isl-line-2:#F4ECF0;
+  --isl-ink-panel:linear-gradient(135deg,#BF2C64,#8E1F4A);
+  --shadow-pri:inset 0 1px 0 rgba(255,255,255,.18), 0 8px 18px -10px rgba(191,44,100,.8);
+  --shadow-float:0 18px 48px rgba(191,44,100,.08);
+  --ring-focus:0 0 0 3px rgba(218,95,142,.22);
+  --heat-0:#F3E8ED; --heat-1:#F3C6D7; --heat-2:#E893B3; --heat-3:#DA5F8E; --heat-4:#A62657;
+}
+
+[data-palette="chula-pink"].dark,
+[data-palette="chula-pink"][data-theme="dark"]{
+  --bg-base:#170D13; --bg-light:#20121B; --bg-deep:#0E070B;
+  --edge-grad:linear-gradient(135deg, rgba(104,136,255,.55) 0%, rgba(240,141,179,.66) 20%, rgba(218,95,142,.68) 60%, rgba(184,51,106,.72) 100%);
+  --edge-grad-h:linear-gradient(90deg, rgba(104,136,255,.55) 0%, rgba(240,141,179,.66) 20%, rgba(218,95,142,.68) 60%, rgba(184,51,106,.72) 100%);
+  --text:#F6F8FF; --text-2:#D9C9D2; --text-muted:#A898A3;
+  --brand:#DA5F8E; --brand-light:#F08DB3; --brand-deep:#B8336A; --brand-ink:#F5A8C6;
+  --brand-glow:rgba(218,95,142,.34);
+  --brand2:#8FA6FF; --brand2-light:#ADC0FF;
+  --brand2-glow:rgba(104,136,255,.24); --brand2-glow-bg:rgba(104,136,255,.10);
+  --on-brand:#FFFFFF;
+  --rose:rgba(218,95,142,.22);
+  --glass-hover:rgba(218,95,142,.20);
+  --shadow:0 18px 42px -16px rgba(0,0,0,.68);
+  --shadow-btn:0 12px 28px -10px rgba(184,51,106,.58);
+  --isl-page:#170D13;
+  --isl-page-glow:none;
+  --isl-page-solo:#170D13;
+  --isl-surface:#2A1822; --isl-soft:rgba(255,255,255,.06); --isl-soft-2:rgba(255,255,255,.03); --isl-float:#36202C;
+  --isl-line:rgba(255,255,255,.12); --isl-line-2:rgba(255,255,255,.07);
+  --isl-ink-panel:linear-gradient(135deg,#B8336A,#7A1B40);
+  --shadow-pri:inset 0 1px 0 rgba(255,255,255,.14), 0 8px 18px -10px rgba(218,95,142,.9);
+  --shadow-float:0 18px 42px -16px rgba(0,0,0,.68);
+  --ring-focus:0 0 0 3px rgba(240,141,179,.30);
+  --heat-0:rgba(255,255,255,.10); --heat-1:#5A2A40; --heat-2:#8E3A60; --heat-3:#DA5F8E; --heat-4:#F5A8C6;
+}

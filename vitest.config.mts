@@ -6,7 +6,7 @@ const dbRun = process.env.UFAQ_DB_TESTS === "1";
 export default defineConfig({
   test: {
     environment: "node",
-    include: ["src/**/*.test.{ts,tsx}", "tests/**/*.test.{ts,tsx}"],
+    include: ["src/**/*.test.{ts,tsx}", "tests/**/*.test.{ts,tsx}", "scripts/**/*.test.ts"],
     exclude: ["node_modules", ".next", "src/generated", ...(dbRun ? [] : ["**/*.db.test.ts"])],
     setupFiles: ["./vitest.setup.ts", ...(dbRun ? ["./tests/db/env.ts"] : [])],
     fileParallelism: !dbRun,
