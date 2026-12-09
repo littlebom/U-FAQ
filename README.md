@@ -64,6 +64,17 @@ Never run `prisma migrate dev` without `--create-only`: on drift it resets the d
 - General users: Microsoft 365 or an email link (read it in Mailpit during development).
 - The backup admin: email and password, made by `npm run admin:create`.
 
+## Content
+
+Staff (STAFF and ADMIN) manage content in the admin area:
+
+- `/admin/categories`: add, rename, order, hide and delete categories. The slug is fixed once a category is created.
+- `/admin/articles`: list and filter articles; `/admin/articles/new` writes one. An article has a Thai text and an optional English one, each with its own status and its own address. English can be published only while Thai is published.
+
+Anyone reads published content on the Portal: `/th` and `/en` (home), `/<locale>/c/<category slug>`, `/<locale>/a/<article slug>`. Without a published English text, the English pages show the Thai one.
+
+Article HTML is sanitized when saved and again when shown (`src/features/articles/_internal/html.ts` holds the one allow-list).
+
 ## Running in containers
 
 ```bash

@@ -39,3 +39,6 @@ export {
   type UpdateArticleInput,
   type UpdateCategoryInput,
 } from "./_internal/validation";
+export { ArticleList } from "./components/portal/article-list";
+export { CategoryCards } from "./components/portal/category-cards";
+export { groupByType, hreflangPaths } from "./_internal/portal-view";
