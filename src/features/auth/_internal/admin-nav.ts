@@ -1,6 +1,7 @@
 /** The admin pages in the header navigation. A plan that adds a page under /admin adds its entry here. */
 export const ADMIN_NAV: ReadonlyArray<{ href: string; key: string }> = [
   { href: "/admin", key: "admin.nav.home" },
+  { href: "/admin/articles", key: "admin.nav.articles" },
   { href: "/admin/categories", key: "admin.nav.categories" },
 ];
 

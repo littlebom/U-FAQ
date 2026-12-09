@@ -1,0 +1,91 @@
+import type { Locale } from "@/shared/lib/i18n/config";
+import type { AdminArticle, AdminTranslation, ArticleStatus, ArticleType } from "./types";
+
+/** One language in the article form. */
+export interface LocaleForm {
+  title: string;
+  excerpt: string;
+  content: string;
+  status: ArticleStatus;
+}
+
+/** The article form. `categoryId` is "" for no category (the value of the select's first option). */
+export interface ArticleFormState {
+  type: ArticleType;
+  categoryId: string;
+  sortOrder: number;
+  th: LocaleForm;
+  en: LocaleForm;
+}
+
+const EMPTY_LOCALE: LocaleForm = { title: "", excerpt: "", content: "", status: "DRAFT" };
+
+function toLocaleForm(translation: AdminTranslation | null): LocaleForm {
+  if (!translation) return { ...EMPTY_LOCALE };
+  return { title: translation.title, excerpt: translation.excerpt ?? "", content: translation.content, status: translation.status };
+}
+
+export function toFormState(article: AdminArticle | null): ArticleFormState {
+  return {
+    type: article?.type ?? "FAQ",
+    categoryId: article?.categoryId ?? "",
+    sortOrder: article?.sortOrder ?? 0,
+    th: toLocaleForm(article?.th ?? null),
+    en: toLocaleForm(article?.en ?? null),
+  };
+}
+
+/** True for HTML without text: "", the editor's empty `<p></p>`, or only spaces and line breaks. */
+export function isBlankHtml(html: string): boolean {
+  return html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim() === "";
+}
+
+/** English is part of the article once it has a title or content. */
+export function hasEnglish(state: ArticleFormState): boolean {
+  return state.en.title.trim() !== "" || !isBlankHtml(state.en.content);
+}
+
+/** The status selects follow spec §4: Thai back to draft takes English with it; English cannot be published beside a Thai draft. */
+export function withStatus(state: ArticleFormState, locale: Locale, status: ArticleStatus): ArticleFormState {
+  if (locale === "th") {
+    const en = status === "DRAFT" ? { ...state.en, status: "DRAFT" as const } : state.en;
+    return { ...state, th: { ...state.th, status }, en };
+  }
+  if (status === "PUBLISHED" && state.th.status !== "PUBLISHED") return state;
+  return { ...state, en: { ...state.en, status } };
+}
+
+/** The message key of the first thing that stops a save, or null. The API checks the same rules again. */
+export function formProblem(state: ArticleFormState): string | null {
+  const english = hasEnglish(state);
+  if (state.th.title.trim() === "") return "art.problem.thTitle";
+  if (english && state.en.title.trim() === "") return "art.problem.enTitle";
+  if (english && state.en.status === "PUBLISHED" && state.th.status !== "PUBLISHED") return "content.error.enNeedsTh";
+  if (state.th.status === "PUBLISHED" && isBlankHtml(state.th.content)) return "content.error.contentRequired";
+  if (english && state.en.status === "PUBLISHED" && isBlankHtml(state.en.content)) return "content.error.contentRequired";
+  return null;
+}
+
+/** The body the form sends. `en` is left out when English never existed, and null to delete it. */
+export interface ArticlePayload {
+  type: ArticleType;
+  categoryId: string | null;
+  sortOrder: number;
+  th: LocaleForm;
+  en?: LocaleForm | null;
+}
+
+/**
+ * The body for POST /api/v1/admin/articles and PATCH /api/v1/admin/articles/[id]. English is sent when it is filled;
+ * `en: null` (delete it) when it was saved before and is now empty; left out when it never existed.
+ */
+export function toPayload(state: ArticleFormState, hadEnglish: boolean): ArticlePayload {
+  const base: ArticlePayload = {
+    type: state.type,
+    categoryId: state.categoryId || null,
+    sortOrder: state.sortOrder,
+    th: { ...state.th },
+  };
+  if (hasEnglish(state)) return { ...base, en: { ...state.en } };
+  return hadEnglish ? { ...base, en: null } : base;
+}
