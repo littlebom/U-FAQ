@@ -55,9 +55,11 @@ export async function loadDraftSource(articleId: string): Promise<DraftSource | 
 
 /**
  * Stores an AI translation as the English DRAFT of the article, marked `aiDrafted` (spec §6 step 4). One transaction
- * under the article row lock, which a staff save takes too, so the two never interleave. It writes nothing when English
- * is published or was saved by a person since `enVersion` (plan 1E decision 6), and throws StaleSourceError when the
- * Thai text is no longer `source`. The content is sanitized here, whatever the caller did. A draft is not indexed.
+ * under the article row lock. A staff save updates the article row too, so its publish guard (AI_DRAFT_NEEDS_REVIEW)
+ * reads `aiDrafted` under the same lock; any other overlap with a save ends as 409 SAVE_CONFLICT for the person or as
+ * EN_CHANGED here. It writes nothing when English is published or was saved by a person since `enVersion` (plan 1E
+ * decision 6), and throws StaleSourceError when the Thai text is no longer `source`. The content is sanitized here,
+ * whatever the caller did. A draft is not indexed.
  */
 export async function saveEnglishDraft(input: { articleId: string; source: DraftText; enVersion: string | null; draft: DraftText }): Promise<DraftWrite> {
   if (!z.uuid().safeParse(input.articleId).success) return { status: "skipped", reason: "NOT_FOUND" };

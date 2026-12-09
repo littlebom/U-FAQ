@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftProblem, formProblem, hasEnglish, isBlankHtml, toFormState, toPayload, withStatus } from "./form-state";
+import { DRAFT_WAIT_MS, draftProblem, draftWaitExpired, formProblem, hasEnglish, isBlankHtml, toFormState, toPayload, withStatus } from "./form-state";
 import type { AdminArticle } from "./types";
 
 const article: AdminArticle = {
@@ -114,5 +114,16 @@ describe("draftProblem (spec §6 step 1)", () => {
     expect(draftProblem({ ...article, en: { ...article.en!, status: "PUBLISHED" } }, false)).toBe("art.draft.enPublished");
     expect(draftProblem(article, false)).toBeNull();
     expect(draftProblem({ ...article, en: null }, false)).toBeNull();
+  });
+});
+
+describe("draftWaitExpired (plan 1E final review: the save lock of a running draft is bounded)", () => {
+  it("lets the form wait five minutes for a running draft, and no longer", () => {
+    const startedAt = 1_000_000;
+    expect(DRAFT_WAIT_MS).toBe(5 * 60_000);
+    expect(draftWaitExpired(startedAt, startedAt)).toBe(false);
+    expect(draftWaitExpired(startedAt, startedAt + DRAFT_WAIT_MS - 1)).toBe(false);
+    expect(draftWaitExpired(startedAt, startedAt + DRAFT_WAIT_MS)).toBe(true);
+    expect(draftWaitExpired(startedAt, startedAt + 60 * 60_000)).toBe(true);
   });
 });

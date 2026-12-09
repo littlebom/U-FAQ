@@ -10,7 +10,8 @@ vi.mock("@google/genai", () => ({
   },
 }));
 
-import { createGeminiProvider, EMBEDDING_MODEL, isRetryable } from "./gemini";
+import { AiAnswerError } from "./errors";
+import { createGeminiProvider, EMBEDDING_MODEL, isRetryable, TEXT_TIMEOUT_MS } from "./gemini";
 
 /** 768 numbers: 3 and 4 at two positions, zero elsewhere (length 5 before normalizing). */
 const raw = (first: number, second: number) => Array.from({ length: 768 }, (_, i) => (i === first ? 3 : i === second ? 4 : 0));
@@ -67,20 +68,27 @@ describe("gemini embed", () => {
 });
 
 describe("gemini generateText", () => {
-  it("sends the system instruction to the text model and returns the trimmed text with its token counts", async () => {
+  it("sends the system instruction to the text model with a 60 s time limit, and returns the trimmed text with its token counts", async () => {
     sdk.generateContent.mockResolvedValue({ text: "  Hello  ", usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 3 } });
     expect(await provider().generateText({ system: "translate", prompt: "สวัสดี" })).toEqual({ text: "Hello", inputTokens: 12, outputTokens: 3 });
-    expect(sdk.generateContent).toHaveBeenCalledWith({ model: "gemini-test", contents: "สวัสดี", config: { systemInstruction: "translate" } });
+    expect(TEXT_TIMEOUT_MS).toBe(60_000);
+    expect(sdk.generateContent).toHaveBeenCalledWith({
+      model: "gemini-test",
+      contents: "สวัสดี",
+      config: { systemInstruction: "translate", httpOptions: { timeout: 60_000 } },
+    });
   });
 
   it("refuses an empty answer", async () => {
     sdk.generateContent.mockResolvedValue({ text: "" });
     await expect(provider().generateText({ system: "s", prompt: "p" })).rejects.toThrow(/no text/);
+    await expect(provider().generateText({ system: "s", prompt: "p" })).rejects.toBeInstanceOf(AiAnswerError);
   });
 
   it("refuses an answer that stopped early, and accepts one that finished", async () => {
     sdk.generateContent.mockResolvedValue({ text: "<p>Half an ans", candidates: [{ finishReason: "MAX_TOKENS" }] });
     await expect(provider().generateText({ system: "s", prompt: "p" })).rejects.toThrow("the model stopped early: MAX_TOKENS");
+    await expect(provider().generateText({ system: "s", prompt: "p" })).rejects.toBeInstanceOf(AiAnswerError);
     sdk.generateContent.mockResolvedValue({ text: "Done", candidates: [{ finishReason: "STOP" }] });
     expect((await provider().generateText({ system: "s", prompt: "p" })).text).toBe("Done");
   });

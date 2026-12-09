@@ -189,6 +189,10 @@ export const MESSAGES: Record<string, Message> = {
     th: "ร่างคำแปลไม่สำเร็จ: ไม่พบบทความนี้แล้ว กรุณาโหลดหน้าใหม่",
     en: "The draft failed: this article no longer exists. Reload the page.",
   },
+  "art.draft.failed.TIMEOUT": {
+    th: "ร่างคำแปลยังไม่เสร็จในเวลาที่รอ แบบฟอร์มปลดล็อกแล้ว ลองใหม่ภายหลัง",
+    en: "The draft is taking too long. The form is unlocked; try again later.",
+  },
   "art.draft.needsReview": {
     th: "ฉบับนี้ร่างโดย AI ตรวจแก้แล้วกดบันทึกก่อน จึงเลือกเผยแพร่ได้",
     en: "This text was drafted by AI. Review and save it before you can publish.",

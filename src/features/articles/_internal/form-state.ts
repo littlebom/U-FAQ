@@ -101,3 +101,14 @@ export function draftProblem(saved: AdminArticle | null, dirty: boolean): string
   if (saved.en?.status === "PUBLISHED") return "art.draft.enPublished";
   return null;
 }
+
+/**
+ * How long the form waits for a running draft before it gives up (plan 1E final review). Saving is locked while a draft
+ * runs; with the worker down or a model call hung, the lock would otherwise never end.
+ */
+export const DRAFT_WAIT_MS = 5 * 60_000;
+
+/** The form has waited for the draft it started or picked up at `startedAt` (ms) as long as it will. */
+export function draftWaitExpired(startedAt: number, now: number): boolean {
+  return now - startedAt >= DRAFT_WAIT_MS;
+}

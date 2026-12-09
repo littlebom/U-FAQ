@@ -88,12 +88,20 @@ describe("POST and GET /api/v1/admin/articles/[id]/translation-draft", () => {
     expect((await translateQueue.queue()!.getJob(draftJobId(a.id)))!.data).toEqual({ articleId: a.id, enVersion: en.updatedAt.toISOString() });
   });
 
-  it("answers 404, 422 TH_CONTENT_REQUIRED and 409 EN_PUBLISHED", async () => {
+  it("answers 404 (unknown or malformed id; GET of an unknown id is idle), 422 TH_CONTENT_REQUIRED and 409 EN_PUBLISHED", async () => {
     const { cookie } = await signedIn("STAFF");
     const userId = await staffUser();
     const unknown = randomUUID();
     expect((await post(unknown, { cookie })).status).toBe(404);
     expect((await get("not-a-uuid", cookie)).status).toBe(404);
+    const malformed = await post("not-a-uuid", { cookie });
+    expect(malformed.status).toBe(404);
+    expect((await malformed.json()).error.code).toBe("NOT_FOUND");
+    expect(await queued()).toBe(0);
+    // An unknown article has no job: GET reads only the queue, so it answers idle.
+    const unknownStatus = await get(unknown, cookie);
+    expect(unknownStatus.status).toBe(200);
+    expect(await unknownStatus.json()).toEqual({ success: true, data: { state: "idle" } });
 
     const empty = await article(userId, { th: { title: "ว่าง", content: "" } });
     const noThai = await post(empty.id, { cookie });

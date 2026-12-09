@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { logger } from "@/shared/lib/infra/logger";
+import { AiAnswerError } from "./errors";
 import { EMBEDDING_DIMENSIONS, type AiProvider, type EmbedKind } from "./types";
 import { normalize } from "./vector";
 
@@ -8,6 +9,8 @@ export const EMBEDDING_MODEL = "gemini-embedding-001";
 const CONCURRENCY = 8;
 const MAX_ATTEMPTS = 3;
 const BASE_BACKOFF_MS = 500;
+/** One text-model call may take this long. A hung call would otherwise hold the single worker for minutes. */
+export const TEXT_TIMEOUT_MS = 60_000;
 
 const TASK_TYPE: Record<EmbedKind, string> = { document: "RETRIEVAL_DOCUMENT", query: "RETRIEVAL_QUERY" };
 
@@ -75,12 +78,16 @@ export function createGeminiProvider({ apiKey, textModel, sleep = wait }: Gemini
       return out;
     },
     async generateText({ system, prompt }) {
-      const result = await ai.models.generateContent({ model: textModel, contents: prompt, config: { systemInstruction: system } });
+      const result = await ai.models.generateContent({
+        model: textModel,
+        contents: prompt,
+        config: { systemInstruction: system, httpOptions: { timeout: TEXT_TIMEOUT_MS } },
+      });
       // An answer cut off by the token limit or a filter is not a translation (plan 1E decision 5). The reason is an enum name, never text.
       const finishReason = result.candidates?.[0]?.finishReason;
-      if (finishReason && finishReason !== "STOP") throw new Error(`the model stopped early: ${finishReason}`);
+      if (finishReason && finishReason !== "STOP") throw new AiAnswerError(`the model stopped early: ${finishReason}`);
       const text = (result.text ?? "").trim();
-      if (!text) throw new Error("the model returned no text");
+      if (!text) throw new AiAnswerError("the model returned no text");
       return {
         text,
         inputTokens: result.usageMetadata?.promptTokenCount ?? 0,

@@ -5,6 +5,7 @@ import { SEGMENT_MAX_CHARS } from "./constants";
  * when it was saved, so its tags are well formed and regular expressions are enough here.
  */
 const BLOCK_TAGS = new Set(["p", "h2", "h3", "h4", "ul", "ol", "li", "blockquote", "pre", "hr"]);
+// Only br and hr: stored HTML is sanitized, and its allow-list admits no other void tag. If it ever admits img, add it here.
 const VOID_TAGS = new Set(["br", "hr"]);
 const TAG = /<(\/?)([a-z][a-z0-9]*)\b[^>]*>/gi;
 

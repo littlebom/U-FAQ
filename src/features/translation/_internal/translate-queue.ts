@@ -23,7 +23,8 @@ export const draftJobId = (articleId: string) => `translate-${articleId}`;
 const unavailable = () => new AppError("QUEUE_UNAVAILABLE", "ระบบคิวงานใช้ไม่ได้ชั่วคราว กรุณาลองใหม่อีกครั้ง", 503);
 
 /** The errors whose message this feature wrote itself, by name: they name a piece and never quote the article. */
-const OWN_ERRORS = new Set(["TranslationError", "StaleSourceError"]);
+// AiAnswerError (src/shared/lib/ai/errors.ts): a model answer cut off or empty; its message names only the reason.
+const OWN_ERRORS = new Set(["TranslationError", "StaleSourceError", "AiAnswerError"]);
 
 /**
  * What may be logged or stored in Redis about a failure (plan 1E decision 13): the message of our own errors, else only

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 // The job itself needs the database; this file tests only what the queue does without Redis.
 vi.mock("./draft-job", () => ({ runDraftJob: vi.fn() }));
 
+import { AiAnswerError } from "@/shared/lib/ai/errors";
 import { draftJobId, draftJobStatus, enqueueDraftJob, safeMessage } from "./translate-queue";
 
 const ARTICLE = "8a6f0c0e-1b7d-4a53-9a59-3d1f8d8f1c11";
@@ -23,6 +24,7 @@ describe("safeMessage (plan 1E decision 13)", () => {
     const own = Object.assign(new Error("the model's answer for segment 2 of 3 was not usable after 2 tries"), { name: "TranslationError" });
     expect(safeMessage(own)).toBe("the model's answer for segment 2 of 3 was not usable after 2 tries");
     expect(safeMessage(Object.assign(new Error("x"), { name: "StaleSourceError" }))).toBe("x");
+    expect(safeMessage(new AiAnswerError("the model stopped early: MAX_TOKENS"))).toBe("the model stopped early: MAX_TOKENS");
 
     expect(safeMessage(new Error("quota exceeded while translating: วิธีรีเซ็ตรหัสผ่าน"))).toBe("Error");
     expect(safeMessage(Object.assign(new Error("secret"), { name: "ApiError", status: 429 }))).toBe("ApiError (status 429)");

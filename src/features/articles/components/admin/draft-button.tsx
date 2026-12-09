@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { FOCUS_RING } from "@/shared/components/ui";
 import { useT } from "@/shared/lib/i18n/client";
-import { draftProblem } from "../../_internal/form-state";
+import { draftProblem, draftWaitExpired } from "../../_internal/form-state";
 import type { AdminArticle, DraftStatus } from "../../_internal/types";
 import { adminFetch, errorKey } from "./api";
 
@@ -13,7 +13,8 @@ export const DRAFT_POLL_MS = 2000;
 
 const ARTICLES = "/api/v1/admin/articles";
 
-type View = { kind: "idle" } | { kind: "running" } | { kind: "done" } | { kind: "failed"; message: string };
+/** `since`: when this page started or picked up the running draft (ms), to bound the wait (`draftWaitExpired`). */
+type View = { kind: "idle" } | { kind: "running"; since: number } | { kind: "done" } | { kind: "failed"; message: string };
 
 /** The message key for a failed call: the API's own message when it has one, else the general "draft failed". */
 function failureKey(error: unknown): string {
@@ -44,7 +45,8 @@ export function DraftButton({
   const [view, setView] = useState<View>({ kind: "idle" });
   const [starting, setStarting] = useState(false);
   const articleId = article?.id ?? null;
-  const running = view.kind === "running";
+  const runningSince = view.kind === "running" ? view.since : null;
+  const running = runningSince !== null;
 
   // A draft requested before this page was opened may still be running: pick it up. An old "done" or "failed" is not shown.
   useEffect(() => {
@@ -53,7 +55,7 @@ export function DraftButton({
     adminFetch<DraftStatus>("GET", `${ARTICLES}/${articleId}/translation-draft`)
       .then((status) => {
         if (stopped || status.state !== "running") return;
-        setView({ kind: "running" });
+        setView({ kind: "running", since: Date.now() });
         onRunning(true);
       })
       .catch(() => undefined);
@@ -63,7 +65,7 @@ export function DraftButton({
   }, [articleId, onRunning]);
 
   useEffect(() => {
-    if (!running || !articleId) return;
+    if (runningSince === null || !articleId) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const finish = (next: View) => {
@@ -75,7 +77,9 @@ export function DraftButton({
         const status = await adminFetch<DraftStatus>("GET", `${ARTICLES}/${articleId}/translation-draft`);
         if (stopped) return;
         if (status.state === "running") {
-          timer = setTimeout(() => void check(), DRAFT_POLL_MS);
+          // The worker may be down or a model call hung: unlock the form after a while. "ลองใหม่" rejoins the same job.
+          if (draftWaitExpired(runningSince, Date.now())) finish({ kind: "failed", message: "art.draft.failed.TIMEOUT" });
+          else timer = setTimeout(() => void check(), DRAFT_POLL_MS);
           return;
         }
         if (status.state === "done") {
@@ -96,7 +100,7 @@ export function DraftButton({
       stopped = true;
       clearTimeout(timer);
     };
-  }, [running, articleId, onRunning, onDrafted]);
+  }, [runningSince, articleId, onRunning, onDrafted]);
 
   const start = async () => {
     if (!article) return;
@@ -107,7 +111,7 @@ export function DraftButton({
     onRunning(true);
     try {
       await adminFetch<DraftStatus>("POST", `${ARTICLES}/${article.id}/translation-draft`, { overwrite });
-      setView({ kind: "running" });
+      setView({ kind: "running", since: Date.now() });
     } catch (error) {
       setView({ kind: "failed", message: failureKey(error) });
       onRunning(false);
