@@ -330,7 +330,8 @@ test ไม่เรียก Gemini, Microsoft หรือ SMTP จริง
 | `shared/lib/ai/embeddings.ts`, `gemini.ts`, `ai-metrics.ts` | `shared/lib/ai` | ย่อเหลือ embedding กับ generate text หลัง interface เดียว |
 | `features/ai-tutor/_internal/rag/embedding.queue.ts` | `shared/lib/jobs` และ `features/search` | ใช้รูปแบบคิวและ worker เดิม เปลี่ยนงานเป็นระดับ translation |
 | `shared/lib/i18n/{translate,config,client,server}` | `shared/lib/i18n` | Portal อ่านภาษาจาก URL |
-| `slug.ts`, `text.ts`, `errors`, `api-response` | `shared/lib` | ไม่แก้ |
+| `text.ts`, `errors`, `api-response` | `shared/lib` | ไม่แก้ |
+| `slug.ts` | `shared/lib` | เขียนใหม่ให้คงสระและวรรณยุกต์ไทย (ของต้นทางตัดทิ้ง) |
 
 เขียนใหม่: `features/auth`, `features/translation`, การค้นแบบผสม, `shared/lib/jobs`, อีเมล, หน้าผู้ใช้และค่าตั้ง
 
