@@ -7,6 +7,7 @@ export type {
   ArticleStatus,
   ArticleType,
   CategoryText,
+  IndexStatus,
   PublicArticle,
   PublicArticleLink,
   PublicArticleResult,
@@ -18,3 +19,5 @@ export { CATEGORY_SLUG, slugifyLatin } from "./_internal/category-slug";
 export { CategoryManager } from "./components/admin/category-manager";
 export { ArticleForm } from "./components/admin/article-form";
 export { StatusChip } from "./components/admin/status-chip";
+export { IndexChip } from "./components/admin/index-chip";
+export { ReindexButton } from "./components/admin/reindex-button";

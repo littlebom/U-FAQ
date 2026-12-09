@@ -111,3 +111,10 @@ describe("publicArticlesQuery", () => {
     expect(publicArticlesQuery.safeParse({ locale: "fr" }).success).toBe(false);
   });
 });
+
+describe("articleListQuery indexStatus", () => {
+  it("accepts the four index states and nothing else", () => {
+    expect(articleListQuery.parse({ indexStatus: "FAILED" }).indexStatus).toBe("FAILED");
+    expect(articleListQuery.safeParse({ indexStatus: "DONE" }).success).toBe(false);
+  });
+});

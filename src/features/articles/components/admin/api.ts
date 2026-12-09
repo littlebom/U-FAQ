@@ -42,6 +42,7 @@ const ERROR_KEYS: Record<string, string> = {
   SAVE_CONFLICT: "content.error.saveConflict",
   BAD_REQUEST: "content.error.badRequest",
   NETWORK: "content.error.network",
+  NOTHING_TO_INDEX: "content.error.nothingToIndex",
 };
 
 /** The message key to show for a failed call. */

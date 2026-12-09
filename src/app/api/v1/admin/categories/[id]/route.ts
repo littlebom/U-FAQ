@@ -1,5 +1,6 @@
 import { deleteCategory, updateCategory, updateCategoryInput } from "@/features/articles/server";
 import { requireRole, STAFF_ROLES } from "@/features/auth/server";
+import { enqueueIndexJobs } from "@/features/search/server";
 import { readJson } from "@/shared/lib/http/body";
 import { assertSameOrigin } from "@/shared/lib/http/origin";
 import { ok, okEmpty } from "@/shared/lib/utils/api-response";
@@ -13,7 +14,9 @@ export async function PATCH(request: Request, { params }: Ctx) {
     await requireRole(STAFF_ROLES, request.headers);
     const { id } = await params;
     const input = updateCategoryInput.parse(await readJson(request));
-    return ok(await updateCategory(id, input));
+    const { category, toIndex } = await updateCategory(id, input);
+    await enqueueIndexJobs(toIndex);
+    return ok(category);
   } catch (error) {
     return handleApiError(error);
   }
@@ -24,7 +27,8 @@ export async function DELETE(request: Request, { params }: Ctx) {
     assertSameOrigin(request, process.env.APP_URL ?? "");
     await requireRole(STAFF_ROLES, request.headers);
     const { id } = await params;
-    await deleteCategory(id);
+    const { toIndex } = await deleteCategory(id);
+    await enqueueIndexJobs(toIndex);
     return okEmpty();
   } catch (error) {
     return handleApiError(error);

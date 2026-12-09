@@ -32,6 +32,7 @@ export const reorderCategoriesInput = z.object({ ids: z.array(z.uuid()).min(1).m
 
 const status = z.enum(["DRAFT", "PUBLISHED"]);
 const type = z.enum(["FAQ", "GUIDE"]);
+const indexStatus = z.enum(["NONE", "PENDING", "READY", "FAILED"]);
 const sortOrder = z.number().int().min(0).max(100_000);
 
 /** One language of an article. Without `status` a new translation is a draft and an existing one keeps its status. */
@@ -63,6 +64,7 @@ export const updateArticleInput = z
 
 export const articleListQuery = z.object({
   status: status.optional(),
+  indexStatus: indexStatus.optional(),
   type: type.optional(),
   categoryId: z.union([z.uuid(), z.literal("none")]).optional(),
   page: z.coerce.number().int().min(1).default(1),

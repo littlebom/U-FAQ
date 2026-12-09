@@ -7,9 +7,11 @@ export {
   findArticle,
   getArticle,
   listArticles,
+  requestReindex,
   updateArticle,
   type SavedArticle,
 } from "./_internal/article.service";
+export type { IndexStatus } from "./_internal/types";
 export { createCategory, deleteCategory, listCategories, reorderCategories, updateCategory } from "./_internal/category.service";
 export { makeExcerpt, prepareArticle, sanitizeHtml, toPlainText } from "./_internal/html";
 export {

@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { StatusChip } from "@/features/articles";
+import { IndexChip, ReindexButton, StatusChip } from "@/features/articles";
 import { articleListQuery, cleanQuery, listArticles, listCategories } from "@/features/articles/server";
 import { requireStaffPage } from "@/features/auth/server";
 import { BTN_PRIMARY, FOCUS_RING } from "@/shared/components/ui";
 import { getCookieLocale } from "@/shared/lib/i18n/server";
 import { makeT } from "@/shared/lib/i18n/translate";
+
+const INDEX_STATUSES = ["PENDING", "READY", "FAILED", "NONE"] as const;
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -24,6 +26,7 @@ export default async function AdminArticlesPage({ searchParams }: Props) {
     if (query.status) params.set("status", query.status);
     if (query.type) params.set("type", query.type);
     if (query.categoryId) params.set("categoryId", query.categoryId);
+    if (query.indexStatus) params.set("indexStatus", query.indexStatus);
     params.set("page", String(page));
     return `/admin/articles?${params.toString()}`;
   };
@@ -71,6 +74,17 @@ export default async function AdminArticlesPage({ searchParams }: Props) {
             ))}
           </select>
         </div>
+        <div className="field">
+          <label htmlFor="filter-index">{t("art.filter.index")}</label>
+          <select id="filter-index" name="indexStatus" defaultValue={query.indexStatus ?? ""} className="select">
+            <option value="">{t("art.filter.all")}</option>
+            {INDEX_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {t(`art.index.${status}`)}
+              </option>
+            ))}
+          </select>
+        </div>
         <button type="submit" className={`btn-sm self-end ${FOCUS_RING}`}>
           {t("art.filter.apply")}
         </button>
@@ -86,13 +100,14 @@ export default async function AdminArticlesPage({ searchParams }: Props) {
                 <th scope="col">{t("art.col.category")}</th>
                 <th scope="col">{t("art.col.th")}</th>
                 <th scope="col">{t("art.col.en")}</th>
+                <th scope="col">{t("art.col.index")}</th>
                 <th scope="col">{t("art.col.updated")}</th>
               </tr>
             </thead>
             <tbody>
               {data.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="muted">
+                  <td colSpan={7} className="muted">
                     {t("art.empty")}
                   </td>
                 </tr>
@@ -118,6 +133,23 @@ export default async function AdminArticlesPage({ searchParams }: Props) {
                     <StatusChip status={row.th.status} label={t(`art.status.${row.th.status}`)} />
                   </td>
                   <td>{row.en ? <StatusChip status={row.en.status} label={t(`art.status.${row.en.status}`)} /> : <span className="muted">—</span>}</td>
+                  <td>
+                    <div className="flex flex-col items-start gap-1.5">
+                      <IndexChip
+                        status={row.th.indexStatus}
+                        label={`${t("art.col.th")} · ${t(`art.index.${row.th.indexStatus}`)}`}
+                        testId={`index-${row.id}-th`}
+                      />
+                      {row.en ? (
+                        <IndexChip
+                          status={row.en.indexStatus}
+                          label={`${t("art.col.en")} · ${t(`art.index.${row.en.indexStatus}`)}`}
+                          testId={`index-${row.id}-en`}
+                        />
+                      ) : null}
+                      <ReindexButton articleId={row.id} title={row.th.title} disabled={row.th.status !== "PUBLISHED"} />
+                    </div>
+                  </td>
                   <td className="muted nowrap">{when.format(new Date(row.updatedAt))}</td>
                 </tr>
               ))}

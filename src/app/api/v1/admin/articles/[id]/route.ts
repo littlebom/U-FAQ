@@ -1,5 +1,6 @@
 import { deleteArticle, getArticle, updateArticle, updateArticleInput } from "@/features/articles/server";
 import { requireRole, STAFF_ROLES } from "@/features/auth/server";
+import { enqueueIndexJobs } from "@/features/search/server";
 import { readJson } from "@/shared/lib/http/body";
 import { assertSameOrigin } from "@/shared/lib/http/origin";
 import { ok, okEmpty } from "@/shared/lib/utils/api-response";
@@ -24,8 +25,8 @@ export async function PATCH(request: Request, { params }: Ctx) {
     const user = await requireRole(STAFF_ROLES, request.headers);
     const { id } = await params;
     const input = updateArticleInput.parse(await readJson(request));
-    // `toIndex` is not used yet: plan 1D enqueues the index jobs here.
-    const { article } = await updateArticle(user.id, id, input);
+    const { article, toIndex } = await updateArticle(user.id, id, input);
+    await enqueueIndexJobs(toIndex);
     return ok(article);
   } catch (error) {
     return handleApiError(error);

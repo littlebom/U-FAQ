@@ -2,6 +2,7 @@ import type { Locale } from "@/shared/lib/i18n/config";
 
 export type ArticleType = "FAQ" | "GUIDE";
 export type ArticleStatus = "DRAFT" | "PUBLISHED";
+export type IndexStatus = "NONE" | "PENDING" | "READY" | "FAILED";
 
 export interface CategoryText {
   name: string;
@@ -48,8 +49,8 @@ export interface AdminArticleRow {
   type: ArticleType;
   sortOrder: number;
   category: { id: string; name: string } | null;
-  th: { title: string; status: ArticleStatus };
-  en: { title: string; status: ArticleStatus } | null;
+  th: { title: string; status: ArticleStatus; indexStatus: IndexStatus };
+  en: { title: string; status: ArticleStatus; indexStatus: IndexStatus } | null;
   updatedAt: string;
 }
 

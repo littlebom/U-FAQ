@@ -103,10 +103,15 @@ async function writing<T>(work: () => Promise<T>): Promise<T> {
 }
 
 export async function listArticles(query: ArticleListQuery): Promise<{ data: AdminArticleRow[]; meta: PaginationMeta }> {
+  // status and indexStatus each match an article with a translation in that state; AND keeps both conditions.
+  const translationFilters: Prisma.ArticleWhereInput[] = [
+    ...(query.status ? [{ translations: { some: { status: query.status } } }] : []),
+    ...(query.indexStatus ? [{ translations: { some: { indexStatus: query.indexStatus } } }] : []),
+  ];
   const where: Prisma.ArticleWhereInput = {
     ...(query.type ? { type: query.type } : {}),
     ...(query.categoryId ? { categoryId: query.categoryId === "none" ? null : query.categoryId } : {}),
-    ...(query.status ? { translations: { some: { status: query.status } } } : {}),
+    ...(translationFilters.length > 0 ? { AND: translationFilters } : {}),
   };
   const [rows, total] = await Promise.all([
     prisma.article.findMany({
@@ -115,7 +120,7 @@ export async function listArticles(query: ArticleListQuery): Promise<{ data: Adm
       skip: (query.page - 1) * query.perPage,
       take: query.perPage,
       include: {
-        translations: { select: { locale: true, title: true, status: true } },
+        translations: { select: { locale: true, title: true, status: true, indexStatus: true } },
         category: { select: { id: true, slug: true, translations: { where: { locale: "th" }, select: { name: true } } } },
       },
     }),
@@ -130,8 +135,8 @@ export async function listArticles(query: ArticleListQuery): Promise<{ data: Adm
       type: row.type,
       sortOrder: row.sortOrder,
       category: row.category ? { id: row.category.id, name: row.category.translations[0]?.name ?? row.category.slug } : null,
-      th: { title: th?.title ?? "", status: th?.status ?? "DRAFT" },
-      en: en ? { title: en.title, status: en.status } : null,
+      th: { title: th?.title ?? "", status: th?.status ?? "DRAFT", indexStatus: th?.indexStatus ?? "NONE" },
+      en: en ? { title: en.title, status: en.status, indexStatus: en.indexStatus } : null,
       updatedAt: row.updatedAt.toISOString(),
     };
   });
@@ -288,4 +293,19 @@ export async function updateArticle(userId: string, id: string, input: UpdateArt
 export async function deleteArticle(id: string): Promise<void> {
   if (!(await findArticle(id))) throw errors.notFound("ไม่พบบทความ");
   await prisma.article.delete({ where: { id } });
+}
+
+/**
+ * "ทำดัชนีใหม่" (spec §8): every published translation of the article waits for the index again. Raw SQL, so
+ * `updated_at` keeps meaning "last edited by a person". Returns the ids to queue.
+ */
+export async function requestReindex(id: string): Promise<string[]> {
+  if (!z.uuid().safeParse(id).success) throw errors.notFound("ไม่พบบทความ");
+  const rows = await prisma.$queryRaw<Array<{ id: string }>>`
+    UPDATE article_translations SET index_status = 'PENDING', index_error = NULL
+    WHERE article_id = ${id}::uuid AND status = 'PUBLISHED' RETURNING id`;
+  if (rows.length > 0) return rows.map((row) => row.id);
+  const exists = await prisma.article.findUnique({ where: { id }, select: { id: true } });
+  if (!exists) throw errors.notFound("ไม่พบบทความ");
+  throw new AppError("NOTHING_TO_INDEX", "บทความนี้ยังไม่มีฉบับที่เผยแพร่", 422);
 }

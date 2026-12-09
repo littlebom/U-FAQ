@@ -66,13 +66,14 @@ export async function createCategory(input: CreateCategoryInput): Promise<AdminC
 
 /**
  * Every chunk of an article starts with its category's name (spec §8 step 3). When that name changes or goes away, the
- * published translations of the category's articles wait for the index again; plan 1D's sweep picks them up.
+ * published translations of the category's articles wait for the index again. Returns their ids for the route to queue.
  */
-async function queueReindex(tx: Prisma.TransactionClient, categoryId: string): Promise<void> {
-  await tx.articleTranslation.updateMany({
-    where: { status: "PUBLISHED", article: { categoryId } },
-    data: { indexStatus: "PENDING", indexError: null },
-  });
+async function queueReindex(tx: Prisma.TransactionClient, categoryId: string): Promise<string[]> {
+  const rows = await tx.articleTranslation.findMany({ where: { status: "PUBLISHED", article: { categoryId } }, select: { id: true } });
+  if (rows.length === 0) return [];
+  const ids = rows.map((row) => row.id);
+  await tx.articleTranslation.updateMany({ where: { id: { in: ids } }, data: { indexStatus: "PENDING", indexError: null } });
+  return ids;
 }
 
 async function findExisting(id: string) {
@@ -83,7 +84,7 @@ async function findExisting(id: string) {
   return existing;
 }
 
-export async function updateCategory(id: string, input: UpdateCategoryInput): Promise<AdminCategory> {
+export async function updateCategory(id: string, input: UpdateCategoryInput): Promise<{ category: AdminCategory; toIndex: string[] }> {
   const existing = await findExisting(id);
   const nameOf = (locale: "th" | "en") => existing.translations.find((t) => t.locale === locale)?.name ?? null;
   const renamed =
@@ -93,7 +94,7 @@ export async function updateCategory(id: string, input: UpdateCategoryInput): Pr
   // The category can be deleted between findExisting and the transaction: a translation then points at no category
   // (P2003) or the update finds no row (P2025). Both are "no such category".
   try {
-    const row = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       if (input.th) {
         await tx.categoryTranslation.upsert({
           where: { categoryId_locale: { categoryId: id, locale: "th" } },
@@ -110,8 +111,8 @@ export async function updateCategory(id: string, input: UpdateCategoryInput): Pr
           update: input.en,
         });
       }
-      if (renamed) await queueReindex(tx, id);
-      return tx.category.update({
+      const toIndex = renamed ? await queueReindex(tx, id) : [];
+      const row = await tx.category.update({
         where: { id },
         data: {
           ...(input.icon !== undefined ? { icon: input.icon } : {}),
@@ -119,8 +120,9 @@ export async function updateCategory(id: string, input: UpdateCategoryInput): Pr
         },
         include: INCLUDE,
       });
+      return { row, toIndex };
     });
-    return toAdminCategory(row);
+    return { category: toAdminCategory(result.row), toIndex: result.toIndex };
   } catch (error) {
     const code = prismaCode(error);
     if (code === "P2003" || code === "P2025") throw errors.notFound("ไม่พบหมวดหมู่");
@@ -132,12 +134,14 @@ export async function updateCategory(id: string, input: UpdateCategoryInput): Pr
  * Deleting is allowed while the category has articles: they keep existing with categoryId null (ON DELETE SET NULL),
  * and their published translations are queued for the index again, because their chunks still name the category.
  */
-export async function deleteCategory(id: string): Promise<void> {
+export async function deleteCategory(id: string): Promise<{ toIndex: string[] }> {
   await findExisting(id);
-  await prisma.$transaction(async (tx) => {
-    await queueReindex(tx, id);
+  const toIndex = await prisma.$transaction(async (tx) => {
+    const ids = await queueReindex(tx, id);
     await tx.category.delete({ where: { id } });
+    return ids;
   });
+  return { toIndex };
 }
 
 /** `ids` is every category exactly once, in the new order. A stale list (someone added or deleted one) is refused. */
