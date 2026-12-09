@@ -113,7 +113,30 @@ export function readAuthEnv(env: Record<string, string | undefined>): AuthEnv {
   };
 }
 
-/** Boot-time check (instrumentation.ts): fail fast instead of at the first sign-in. */
+/**
+ * The two BETTER_AUTH_SECRET values that are in this repository: the one in .env.example and the placeholder the
+ * Dockerfile sets for `next build`. Anyone can read them, so sessions signed with them can be forged.
+ * (auth-env.test.ts reads both files and fails when one of them changes.)
+ */
+const PUBLISHED_SECRETS: ReadonlySet<string> = new Set([
+  "dev-only-secret-change-me-0123456789abcdef",
+  "build-only-placeholder-not-used-at-runtime",
+]);
+
+export function isPublishedSecret(secret: string): boolean {
+  return PUBLISHED_SECRETS.has(secret);
+}
+
+/**
+ * Boot-time check (instrumentation.ts and worker.ts): fail fast instead of at the first sign-in. In production it also
+ * refuses a secret that is published in this repository.
+ */
 export function validateAuthEnv(env: Record<string, string | undefined> = process.env): void {
-  readAuthEnv(env);
+  const { secret } = readAuthEnv(env);
+  if (env.NODE_ENV === "production" && isPublishedSecret(secret)) {
+    throw new Error(
+      "Invalid auth environment: BETTER_AUTH_SECRET is a value published in this repository (.env.example or the Dockerfile). " +
+        "Generate a new one: openssl rand -base64 32",
+    );
+  }
 }

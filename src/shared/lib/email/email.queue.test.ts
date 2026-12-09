@@ -8,7 +8,7 @@ const { sendMail, loggerError } = vi.hoisted(() => ({
 vi.mock("./mailer", () => ({ sendMail }));
 vi.mock("@/shared/lib/infra/logger", () => ({ logger: { error: loggerError, info: vi.fn(), warn: vi.fn(), debug: vi.fn() } }));
 
-import { enqueueEmail, processEmailJob } from "./email.queue";
+import { EMAIL_JOB_OPTIONS, enqueueEmail, processEmailJob } from "./email.queue";
 
 const job = { to: "reader@example.com", template: "test", vars: { siteName: "U-FAQ" }, locale: "en" } as const;
 
@@ -54,5 +54,13 @@ describe("processEmailJob", () => {
   it("rejects a value that is not an address", async () => {
     await expect(processEmailJob({ ...job, to: "not-an-address" })).rejects.toThrow();
     expect(sendMail).not.toHaveBeenCalled();
+  });
+});
+
+describe("EMAIL_JOB_OPTIONS", () => {
+  it("keeps no finished job, and a failed one for an hour at most: a job holds an address and may hold a sign-in link", () => {
+    expect(EMAIL_JOB_OPTIONS.removeOnComplete).toBe(true);
+    expect(EMAIL_JOB_OPTIONS.removeOnFail).toEqual({ age: 3600, count: 100 });
+    expect(EMAIL_JOB_OPTIONS.attempts).toBe(3);
   });
 });

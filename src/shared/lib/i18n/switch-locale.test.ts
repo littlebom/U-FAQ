@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { localeCookie, switchLocalePath, switchLocaleSearch } from "./switch-locale";
+import { localeCookie, localeCookieOptions, switchLocalePath, switchLocaleSearch } from "./switch-locale";
 
 describe("switchLocalePath", () => {
   it("swaps the locale segment and keeps the rest of the path", () => {
@@ -17,6 +17,19 @@ describe("switchLocalePath", () => {
 describe("localeCookie", () => {
   it("builds a one-year, site-wide, Lax cookie", () => {
     expect(localeCookie("en")).toBe("NEXT_LOCALE=en; Path=/; Max-Age=31536000; SameSite=Lax");
+  });
+
+  it("adds Secure on an https page", () => {
+    expect(localeCookie("th", true)).toBe("NEXT_LOCALE=th; Path=/; Max-Age=31536000; SameSite=Lax; Secure");
+    expect(localeCookie("th", false)).toBe("NEXT_LOCALE=th; Path=/; Max-Age=31536000; SameSite=Lax");
+  });
+});
+
+describe("localeCookieOptions", () => {
+  it("is Secure exactly when the app's own address is https", () => {
+    expect(localeCookieOptions("https://faq.chula.ac.th")).toEqual({ path: "/", maxAge: 31536000, sameSite: "lax", secure: true });
+    expect(localeCookieOptions("http://localhost:3010")).toEqual({ path: "/", maxAge: 31536000, sameSite: "lax", secure: false });
+    expect(localeCookieOptions("").secure).toBe(false);
   });
 });
 

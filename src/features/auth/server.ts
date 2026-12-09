@@ -15,7 +15,6 @@ export {
   type UserListQuery,
 } from "./_internal/users.validation";
 export { addStaff, listUsers, updateUser } from "./_internal/users.service";
-export { startMagicLinkWorker } from "./_internal/magic-link-queue";
 export { ADMIN_ROLES, authorize, STAFF_ROLES, type Authorization, type CurrentUser } from "./_internal/authorize";
 export { getCurrentUser, requireRole } from "./_internal/session";
 export { requireAdminPage, requireStaffPage } from "./_internal/page-guard";

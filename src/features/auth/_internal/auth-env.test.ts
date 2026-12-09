@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { readAuthEnv } from "./auth-env";
+import { isPublishedSecret, readAuthEnv, validateAuthEnv } from "./auth-env";
 
 const TENANT = "0a1b2c3d-4e5f-6789-abcd-ef0123456789";
 const base = { BETTER_AUTH_SECRET: "x".repeat(32), APP_URL: "http://localhost:3000" };
@@ -80,5 +81,46 @@ describe("readAuthEnv", () => {
       }
       expect(() => readAuthEnv({ ...base, TRUSTED_PROXIES: "10.0.0.1, nginx" })).toThrow(/"nginx"/);
     });
+  });
+});
+
+describe("validateAuthEnv", () => {
+  const example = "dev-only-secret-change-me-0123456789abcdef";
+  const placeholder = "build-only-placeholder-not-used-at-runtime";
+
+  it("refuses, in production, a secret that is published in this repository", () => {
+    for (const secret of [example, placeholder]) {
+      expect(() => validateAuthEnv({ ...base, BETTER_AUTH_SECRET: secret, NODE_ENV: "production" })).toThrow(
+        /BETTER_AUTH_SECRET is a value published in this repository/,
+      );
+    }
+  });
+
+  it("never repeats the secret in the error", () => {
+    try {
+      validateAuthEnv({ ...base, BETTER_AUTH_SECRET: example, NODE_ENV: "production" });
+      expect.unreachable();
+    } catch (error) {
+      expect(String(error)).not.toContain(example);
+    }
+  });
+
+  it("accepts the example secret in development and test, and any other secret in production", () => {
+    expect(() => validateAuthEnv({ ...base, BETTER_AUTH_SECRET: example, NODE_ENV: "development" })).not.toThrow();
+    expect(() => validateAuthEnv({ ...base, BETTER_AUTH_SECRET: example })).not.toThrow();
+    expect(() => validateAuthEnv({ ...base, NODE_ENV: "production" })).not.toThrow();
+  });
+
+  it("still reports the ordinary problems", () => {
+    expect(() => validateAuthEnv({ BETTER_AUTH_SECRET: "short", APP_URL: "nope", NODE_ENV: "production" })).toThrow(/BETTER_AUTH_SECRET.*APP_URL/);
+  });
+
+  it("knows the values that .env.example and the Dockerfile really carry", () => {
+    const valueIn = (file: string) => /^(?:ENV )?BETTER_AUTH_SECRET=(.+)$/m.exec(readFileSync(file, "utf8"))?.[1].trim();
+    expect(valueIn(".env.example")).toBe(example);
+    expect(valueIn("Dockerfile")).toBe(placeholder);
+    expect(isPublishedSecret(example)).toBe(true);
+    expect(isPublishedSecret(placeholder)).toBe(true);
+    expect(isPublishedSecret("x".repeat(32))).toBe(false);
   });
 });
