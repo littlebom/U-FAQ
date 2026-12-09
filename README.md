@@ -32,6 +32,7 @@ npm run worker
 |---|---|
 | `npm run check` | Type-check, lint and unit tests |
 | `npm run test:db` | Tests against the throwaway database, Redis and Mailpit (needs `npm run db:up`) |
+| `npm run test:e2e` | Browser tests on port 3011 against the throwaway database (needs `npm run db:up` and Google Chrome) |
 | `npm run db:migrate` | Apply migrations to the database in `DATABASE_URL` |
 | `npm run mail:test -- you@example.com` | Send a test email through SMTP |
 | `npm run admin:create -- --email <email>` | Create an ADMIN (or reset one's password). Password from `ADMIN_PASSWORD` |

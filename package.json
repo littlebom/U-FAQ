@@ -16,6 +16,7 @@
     "db:up": "docker compose up -d --wait",
     "db:migrate": "prisma migrate deploy",
     "test:db": "sh scripts/test-db.sh",
+    "test:e2e": "playwright test",
     "worker": "tsx --conditions=react-server worker.ts",
     "mail:test": "tsx --conditions=react-server scripts/mail-test.ts",
     "sync:liyon": "tsx scripts/sync-liyon-theme.ts",
@@ -42,6 +43,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^22.20.7",
     "@types/nodemailer": "^7.0.12",
