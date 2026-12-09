@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AuthCard } from "@/shared/components/auth-card";
 import { useT } from "@/shared/lib/i18n/client";
-import { loginErrorKey } from "../_internal/login-helpers";
+import { loginErrorKey, withoutErrorParam } from "../_internal/login-helpers";
 import { MagicLinkForm } from "./magic-link-form";
 import { MicrosoftButton } from "./microsoft-button";
 import { PasswordForm } from "./password-form";
@@ -21,6 +21,13 @@ export function LoginCard({ microsoftEnabled, callbackPath, initialError }: Logi
   const [error, setError] = useState<string | null>(initialError);
   const message = error ? t(error === "too_many" ? "auth.error.tooMany" : loginErrorKey(error)) : null;
 
+  /** A new attempt starts: clear the message, and take `?error=` out of the address so a reload does not show it again. */
+  const clearError = () => {
+    setError(null);
+    const search = withoutErrorParam(window.location.search);
+    if (search !== window.location.search) window.history.replaceState(null, "", window.location.pathname + search);
+  };
+
   return (
     <AuthCard title={t("auth.login.title")} sub={t("auth.login.sub")}>
       {message ? (
@@ -31,7 +38,7 @@ export function LoginCard({ microsoftEnabled, callbackPath, initialError }: Logi
 
       {microsoftEnabled ? (
         <>
-          <MicrosoftButton callbackPath={callbackPath} onError={setError} onStart={() => setError(null)} />
+          <MicrosoftButton callbackPath={callbackPath} onError={setError} onStart={clearError} />
           <p className="text-[13px] text-ink-muted">{t("auth.staffNote")}</p>
           <div className="flex items-center gap-3 text-[12.5px] text-ink-muted">
             <span className="h-px flex-1 bg-line" aria-hidden />
@@ -41,8 +48,8 @@ export function LoginCard({ microsoftEnabled, callbackPath, initialError }: Logi
         </>
       ) : null}
 
-      <MagicLinkForm callbackPath={callbackPath} onError={setError} onStart={() => setError(null)} />
-      <PasswordForm callbackPath={callbackPath} onError={setError} onStart={() => setError(null)} />
+      <MagicLinkForm callbackPath={callbackPath} onError={setError} onStart={clearError} />
+      <PasswordForm callbackPath={callbackPath} onError={setError} onStart={clearError} />
     </AuthCard>
   );
 }

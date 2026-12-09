@@ -29,3 +29,12 @@ const ERROR_KEYS: Record<string, string> = {
 export function loginErrorKey(code: string): string {
   return ERROR_KEYS[code.toLowerCase()] ?? "auth.error.generic";
 }
+
+/** The query string without `error`: once the person retries, a reload must not bring the old message back. */
+export function withoutErrorParam(search: string): string {
+  const params = new URLSearchParams(search);
+  if (!params.has("error")) return search;
+  params.delete("error");
+  const rest = params.toString();
+  return rest ? `?${rest}` : "";
+}
