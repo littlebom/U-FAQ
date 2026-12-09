@@ -22,11 +22,11 @@ export function AuthCard({ title, sub, children }: { title: string; sub?: ReactN
           {sub ? <p className="text-[14.5px] text-ink-muted">{sub}</p> : null}
         </div>
         {children}
-        <footer className="text-[13.5px]">
+        <div className="text-[13.5px]">
           <Link href={`/${locale}`} className="font-semibold text-brand-ink hover:underline">
             {t("auth.backHome")}
           </Link>
-        </footer>
+        </div>
       </section>
     </div>
   );

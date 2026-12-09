@@ -2,8 +2,16 @@ import type { Locale } from "@/shared/lib/i18n/config";
 
 /** Where to go after signing in. Only same-site paths are accepted, so the login page cannot be used as an open redirect. */
 export function safeCallbackPath(raw: string | undefined | null, locale: Locale): string {
-  if (raw && raw.startsWith("/") && !raw.startsWith("//") && !raw.startsWith("/\\")) return raw;
-  return `/${locale}/account`;
+  const fallback = `/${locale}/account`;
+  if (!raw || !raw.startsWith("/") || /[\\\t\r\n]/.test(raw)) return fallback;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    return fallback;
+  }
+  if (decoded.startsWith("//") || decoded.startsWith("/\\") || /[\\\t\r\n]/.test(decoded)) return fallback;
+  return raw;
 }
 
 const ERROR_KEYS: Record<string, string> = {

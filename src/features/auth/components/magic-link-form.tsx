@@ -9,7 +9,7 @@ const FIELD =
 const SUBMIT =
   "flex h-12 items-center justify-center rounded-[12px] bg-brand-deep px-6 text-[15.5px] font-bold text-on-brand shadow-[var(--shadow-btn)] hover:brightness-110 disabled:opacity-60";
 
-export function MagicLinkForm({ callbackPath, onError }: { callbackPath: string; onError: (code: string) => void }) {
+export function MagicLinkForm({ callbackPath, onError, onStart }: { callbackPath: string; onError: (code: string) => void; onStart: () => void }) {
   const t = useT();
   const locale = useLocale();
   const [email, setEmail] = useState("");
@@ -17,6 +17,7 @@ export function MagicLinkForm({ callbackPath, onError }: { callbackPath: string;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    onStart();
     setState("sending");
     try {
       const { error } = await authClient.signIn.magicLink({

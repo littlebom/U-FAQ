@@ -13,12 +13,13 @@ const MicrosoftLogo = (
   </svg>
 );
 
-export function MicrosoftButton({ callbackPath, onError }: { callbackPath: string; onError: (code: string) => void }) {
+export function MicrosoftButton({ callbackPath, onError, onStart }: { callbackPath: string; onError: (code: string) => void; onStart: () => void }) {
   const t = useT();
   const locale = useLocale();
   const [busy, setBusy] = useState(false);
 
   const start = async () => {
+    onStart();
     setBusy(true);
     try {
       const { error } = await authClient.signIn.social({

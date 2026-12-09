@@ -31,7 +31,7 @@ export function LoginCard({ microsoftEnabled, callbackPath, initialError }: Logi
 
       {microsoftEnabled ? (
         <>
-          <MicrosoftButton callbackPath={callbackPath} onError={setError} />
+          <MicrosoftButton callbackPath={callbackPath} onError={setError} onStart={() => setError(null)} />
           <p className="text-[13px] text-ink-muted">{t("auth.staffNote")}</p>
           <div className="flex items-center gap-3 text-[12.5px] text-ink-muted">
             <span className="h-px flex-1 bg-line" aria-hidden />
@@ -41,8 +41,8 @@ export function LoginCard({ microsoftEnabled, callbackPath, initialError }: Logi
         </>
       ) : null}
 
-      <MagicLinkForm callbackPath={callbackPath} onError={setError} />
-      <PasswordForm callbackPath={callbackPath} onError={setError} />
+      <MagicLinkForm callbackPath={callbackPath} onError={setError} onStart={() => setError(null)} />
+      <PasswordForm callbackPath={callbackPath} onError={setError} onStart={() => setError(null)} />
     </AuthCard>
   );
 }

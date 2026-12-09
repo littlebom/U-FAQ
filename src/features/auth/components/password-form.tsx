@@ -8,7 +8,7 @@ const FIELD =
   "h-11 w-full rounded-[10px] border border-transparent bg-soft px-3.5 text-[15px] text-ink outline-none focus:border-brand focus:bg-surface";
 
 /** Email + password: only for accounts made by `npm run admin:create` (there is no sign-up or reset page). */
-export function PasswordForm({ callbackPath, onError }: { callbackPath: string; onError: (code: string) => void }) {
+export function PasswordForm({ callbackPath, onError, onStart }: { callbackPath: string; onError: (code: string) => void; onStart: () => void }) {
   const t = useT();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -17,6 +17,7 @@ export function PasswordForm({ callbackPath, onError }: { callbackPath: string; 
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    onStart();
     setBusy(true);
     setInvalid(false);
     try {

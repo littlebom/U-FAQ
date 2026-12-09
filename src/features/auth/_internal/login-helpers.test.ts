@@ -12,6 +12,11 @@ describe("safeCallbackPath", () => {
     expect(safeCallbackPath("//evil.example", "en")).toBe("/en/account");
     expect(safeCallbackPath("/\\evil.example", "en")).toBe("/en/account");
     expect(safeCallbackPath(undefined, "th")).toBe("/th/account");
+    expect(safeCallbackPath("/\t/evil.example", "en")).toBe("/en/account");
+    expect(safeCallbackPath("/%5Cevil.example", "en")).toBe("/en/account");
+    expect(safeCallbackPath("/%2F%2Fevil.example", "en")).toBe("/en/account");
+    expect(safeCallbackPath("/a\\b", "en")).toBe("/en/account");
+    expect(safeCallbackPath("/%E0%A4%A", "en")).toBe("/en/account");
   });
 });
 
