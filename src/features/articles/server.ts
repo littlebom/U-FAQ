@@ -1,0 +1,24 @@
+import "server-only";
+
+/** The server-only face of the articles feature. Other code imports from here, never from _internal. */
+export { makeExcerpt, prepareArticle, sanitizeHtml, toPlainText } from "./_internal/html";
+// Server code (route handlers, Portal pages) takes the path helpers from here, not from index.ts: index.ts also exports
+// the admin client components, and importing it would pull the editor into the Portal's and the db tests' module graph.
+export { articlePath, categoryPath, decodeSlug } from "./_internal/paths";
+export {
+  articleListQuery,
+  cleanQuery,
+  createArticleInput,
+  createCategoryInput,
+  publicArticlesQuery,
+  publicLocaleQuery,
+  reorderCategoriesInput,
+  updateArticleInput,
+  updateCategoryInput,
+  type ArticleListQuery,
+  type CreateArticleInput,
+  type CreateCategoryInput,
+  type TranslationInput,
+  type UpdateArticleInput,
+  type UpdateCategoryInput,
+} from "./_internal/validation";
