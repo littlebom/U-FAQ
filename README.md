@@ -133,7 +133,7 @@ endpoint, which is stricter, not looser). That is correct only behind a proxy th
 client address (`proxy_set_header X-Forwarded-For $remote_addr;`). An invalid `CLIENT_IP_HEADER` or `TRUSTED_PROXIES`
 stops the app at start.
 
-The Portal search (`/[locale]/search` and `GET /api/v1/public/search`) allows 30 searches a minute per client IP. It counts them in Redis and reads the client IP from the same `CLIENT_IP_HEADER` / `TRUSTED_PROXIES` settings. When no trustworthy address can be read in production, or Redis is unavailable, searches are not limited, and a warning is logged.
+The Portal search (`/[locale]/search` and `GET /api/v1/public/search`) allows 30 searches a minute per client IP. It counts them in Redis and reads the client IP from the same `CLIENT_IP_HEADER` / `TRUSTED_PROXIES` settings. When no trustworthy address can be read in production, all such searches share one limit (stricter, not looser, like sign-in). When Redis is unavailable, searches are not limited, and a warning is logged.
 
 ## Ports in development
 
