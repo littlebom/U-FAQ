@@ -71,6 +71,18 @@ pending email links are void. Nothing is rewritten: sign in again, and save an a
 - General users: Microsoft 365 or an email link (read it in Mailpit during development).
 - The backup admin: email and password, made by `npm run admin:create`.
 
+## Users and settings
+
+Only an admin sees these two pages; staff get "for administrators only" (HTTP 403).
+
+- `/admin/users`: add a staff member by email and role before the person's first Microsoft 365 sign-in, change a role,
+  close or reopen an account. Closing an account signs the person out at once and voids their pending email links;
+  their articles stay. The last active admin cannot be closed or lowered: the app refuses it (409 `LAST_ADMIN`) and so
+  does the database (trigger `ufaq_keep_one_admin`), also for changes made with psql.
+- `/admin/settings`: the site name in Thai and English (empty: the built-in name), the contact email, and the privacy
+  policy shown at `/th/privacy` and `/en/privacy`. English may be empty; the Thai text is then shown with a notice.
+  The values are three rows of the `settings` table and take effect at once, with no restart.
+
 ## Content
 
 Staff (STAFF and ADMIN) manage content in the admin area:
@@ -137,7 +149,19 @@ docker compose --profile app up -d --build --wait
 
 To send real mail from the containers, set `CONTAINER_SMTP_HOST`, `CONTAINER_SMTP_PORT`, `CONTAINER_SMTP_USER` and `CONTAINER_SMTP_PASS`.
 
-The containers run in production mode, so `.env` must set `AI_PROVIDER=gemini` and `GEMINI_API_KEY` (see "AI provider"); compose refuses to start without `AI_PROVIDER`.
+The containers run in production mode, so `.env` must set:
+
+- `AI_PROVIDER=gemini` and `GEMINI_API_KEY` (see "AI provider");
+- a `BETTER_AUTH_SECRET` of your own (`openssl rand -base64 32`).
+
+Compose itself no longer checks these two, so `docker compose up -d` for the database alone works without them. The app
+checks them at boot: with `AI_PROVIDER` missing, or a `BETTER_AUTH_SECRET` that is missing, shorter than 32 characters
+or the value from `.env.example`, the web container refuses to serve or sign in and the worker exits; the reason is in
+`docker compose logs web worker`.
+
+Every port is published on `127.0.0.1` only. To reach a service from another machine, set `BIND_ADDRESS` (for example
+`BIND_ADDRESS=0.0.0.0`) for that command; do this for the web port only when no reverse proxy runs on the same host,
+and never for the database or Redis.
 
 Create the backup admin (or reset its password) inside the running web container:
 
@@ -167,6 +191,20 @@ client address (`proxy_set_header X-Forwarded-For $remote_addr;`). An invalid `C
 stops the app at start.
 
 The Portal search (`/[locale]/search` and `GET /api/v1/public/search`) allows 30 searches a minute per client IP. It counts them in Redis and reads the client IP from the same `CLIENT_IP_HEADER` / `TRUSTED_PROXIES` settings. When no trustworthy address can be read in production, all such searches share one limit (stricter, not looser, like sign-in). When Redis is unavailable, searches are not limited, and a warning is logged.
+
+## Production checklist
+
+1. `BETTER_AUTH_SECRET`: a value made for this deployment (`openssl rand -base64 32`), never the one from `.env.example`.
+2. `APP_URL`: the public `https://` address. The language cookie is marked `Secure` when it starts with `https://`.
+3. A reverse proxy in front of the web port, which stays on `127.0.0.1`; set `CLIENT_IP_HEADER` or `TRUSTED_PROXIES`
+   ("Production: client IP and rate limits").
+4. `ENTRA_TENANT_ID` (the tenant GUID), `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, and the redirect URI registered in Entra ID.
+5. `AI_PROVIDER=gemini` and `GEMINI_API_KEY`; real `SMTP_*` values and `MAIL_FROM`.
+6. `npm run admin:create` for the backup admin, then sign in and add the real admins in `/admin/users`.
+7. In `/admin/settings`: the site name, the contact email and the privacy policy. Until a policy is saved,
+   `/th/privacy` says that none is published.
+8. Run the worker (`npm run worker`, or the `worker` container): email links, the search index and translation drafts
+   need it.
 
 ## Ports in development
 
