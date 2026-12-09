@@ -29,4 +29,9 @@ describe("validateEnv", () => {
   it("rejects an APP_URL that is not a URL", () => {
     expect(() => validateEnv({ ...good, APP_URL: "localhost" } as unknown as NodeJS.ProcessEnv)).toThrow(/APP_URL/);
   });
+
+  it("checks the AI settings too", () => {
+    expect(() => validateEnv({ ...good, AI_PROVIDER: "openai" } as unknown as NodeJS.ProcessEnv)).toThrow(/AI_PROVIDER/);
+    expect(() => validateEnv({ ...good, AI_PROVIDER: "gemini" } as unknown as NodeJS.ProcessEnv)).toThrow(/GEMINI_API_KEY/);
+  });
 });

@@ -16,6 +16,7 @@ export const E2E_ENV: Record<string, string> = {
   SMTP_USER: "",
   SMTP_PASS: "",
   MAIL_FROM: "U-FAQ E2E <e2e@localhost>",
+  AI_PROVIDER: "fake",
   NEXT_DIST_DIR: ".next-e2e",
 };
 

@@ -75,6 +75,15 @@ Anyone reads published content on the Portal: `/th` and `/en` (home), `/<locale>
 
 Article HTML is sanitized when saved and again when shown (`src/features/articles/_internal/html.ts` holds the one allow-list).
 
+## AI provider
+
+Search embeddings (and, from plan 1E, translation drafts) go through one provider, chosen by `AI_PROVIDER`:
+
+- `fake`, the default outside production. It makes deterministic vectors from the text itself and uses no network. Development, tests and E2E use it.
+- `gemini`. It uses Google's `gemini-embedding-001` (768 dimensions) and the text model in `GEMINI_TEXT_MODEL` (default `gemini-4-hydrogen`). It needs `GEMINI_API_KEY`.
+
+Production refuses to start without `AI_PROVIDER`, and refuses `fake`. Every call is counted in the `ai_usage` table. Vectors from different providers cannot be compared, so after changing `AI_PROVIDER`, run `npm run index:rebuild` (see "Search index").
+
 ## Running in containers
 
 ```bash
@@ -82,6 +91,8 @@ docker compose --profile app up -d --build --wait
 ```
 
 To send real mail from the containers, set `CONTAINER_SMTP_HOST`, `CONTAINER_SMTP_PORT`, `CONTAINER_SMTP_USER` and `CONTAINER_SMTP_PASS`.
+
+The containers run in production mode, so `.env` must set `AI_PROVIDER=gemini` and `GEMINI_API_KEY` (see "AI provider"); compose refuses to start without `AI_PROVIDER`.
 
 Create the backup admin (or reset its password) inside the running web container:
 

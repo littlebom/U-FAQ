@@ -62,6 +62,9 @@ services:
       ENTRA_CLIENT_SECRET: ${ENTRA_CLIENT_SECRET:-}
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      AI_PROVIDER: ${AI_PROVIDER:?set AI_PROVIDER (gemini) in .env}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_TEXT_MODEL: ${GEMINI_TEXT_MODEL:-}
     command: sh -c "node_modules/.bin/prisma migrate deploy && node_modules/.bin/next start"
     ports:
       - "${WEB_PORT:-3000}:3000"

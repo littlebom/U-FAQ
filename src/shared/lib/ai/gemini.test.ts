@@ -1,0 +1,88 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const sdk = vi.hoisted(() => ({ embedContent: vi.fn(), generateContent: vi.fn(), keys: [] as unknown[] }));
+vi.mock("@google/genai", () => ({
+  GoogleGenAI: class {
+    models = { embedContent: sdk.embedContent, generateContent: sdk.generateContent };
+    constructor(options: unknown) {
+      sdk.keys.push(options);
+    }
+  },
+}));
+
+import { createGeminiProvider, EMBEDDING_MODEL, isRetryable } from "./gemini";
+
+/** 768 numbers: 3 and 4 at two positions, zero elsewhere (length 5 before normalizing). */
+const raw = (first: number, second: number) => Array.from({ length: 768 }, (_, i) => (i === first ? 3 : i === second ? 4 : 0));
+const provider = () => createGeminiProvider({ apiKey: "test-key", textModel: "gemini-test", sleep: async () => {} });
+
+beforeEach(() => {
+  sdk.embedContent.mockReset();
+  sdk.generateContent.mockReset();
+  sdk.keys.length = 0;
+});
+
+describe("gemini embed", () => {
+  it("asks for 768 dimensions with the task type of the kind, and scales each vector to length 1", async () => {
+    sdk.embedContent.mockResolvedValue({ embeddings: [{ values: raw(0, 1) }] });
+    const p = provider();
+    const [vector] = await p.embed(["ข้อความ"], "document");
+    expect(vector[0]).toBeCloseTo(0.6);
+    expect(vector[1]).toBeCloseTo(0.8);
+    expect(sdk.keys).toEqual([{ apiKey: "test-key" }]);
+    expect(sdk.embedContent).toHaveBeenCalledWith({
+      model: EMBEDDING_MODEL,
+      contents: "ข้อความ",
+      config: { outputDimensionality: 768, taskType: "RETRIEVAL_DOCUMENT" },
+    });
+    await p.embed(["คำค้น"], "query");
+    expect(sdk.embedContent.mock.calls[1][0].config.taskType).toBe("RETRIEVAL_QUERY");
+  });
+
+  it("returns the vectors in the order of the texts", async () => {
+    sdk.embedContent.mockImplementation(async ({ contents }: { contents: string }) => ({
+      embeddings: [{ values: contents === "a" ? raw(0, 1) : raw(2, 3) }],
+    }));
+    const [a, b] = await provider().embed(["a", "b"], "document");
+    expect(a[0]).toBeCloseTo(0.6);
+    expect(b[2]).toBeCloseTo(0.6);
+  });
+
+  it("retries a 429 and then succeeds", async () => {
+    sdk.embedContent.mockRejectedValueOnce(new Error("429 RESOURCE_EXHAUSTED")).mockResolvedValue({ embeddings: [{ values: raw(0, 1) }] });
+    await expect(provider().embed(["x"], "query")).resolves.toHaveLength(1);
+    expect(sdk.embedContent).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry a 400, and says how many texts failed", async () => {
+    sdk.embedContent.mockRejectedValue(new Error("400 INVALID_ARGUMENT"));
+    await expect(provider().embed(["x", "y"], "document")).rejects.toThrow(/2 of 2 texts: 400 INVALID_ARGUMENT/);
+    expect(sdk.embedContent).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuses an answer with the wrong number of dimensions", async () => {
+    sdk.embedContent.mockResolvedValue({ embeddings: [{ values: [1, 2, 3] }] });
+    await expect(provider().embed(["x"], "document")).rejects.toThrow(/3 dimensions, expected 768/);
+  });
+});
+
+describe("gemini generateText", () => {
+  it("sends the system instruction to the text model and returns the trimmed text with its token counts", async () => {
+    sdk.generateContent.mockResolvedValue({ text: "  Hello  ", usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 3 } });
+    expect(await provider().generateText({ system: "translate", prompt: "สวัสดี" })).toEqual({ text: "Hello", inputTokens: 12, outputTokens: 3 });
+    expect(sdk.generateContent).toHaveBeenCalledWith({ model: "gemini-test", contents: "สวัสดี", config: { systemInstruction: "translate" } });
+  });
+
+  it("refuses an empty answer", async () => {
+    sdk.generateContent.mockResolvedValue({ text: "" });
+    await expect(provider().generateText({ system: "s", prompt: "p" })).rejects.toThrow(/no text/);
+  });
+});
+
+describe("isRetryable", () => {
+  it("retries quota and server errors only", () => {
+    expect(isRetryable(new Error("429 Too Many Requests"))).toBe(true);
+    expect(isRetryable(new Error("503 UNAVAILABLE"))).toBe(true);
+    expect(isRetryable(new Error("400 INVALID_ARGUMENT"))).toBe(false);
+  });
+});
