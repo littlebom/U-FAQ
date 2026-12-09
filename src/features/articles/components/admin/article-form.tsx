@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -19,6 +19,7 @@ import {
 import { articlePath } from "../../_internal/paths";
 import type { AdminArticle, ArticleStatus, ArticleType } from "../../_internal/types";
 import { adminFetch, errorKey } from "./api";
+import { DraftButton } from "./draft-button";
 import { SelectField, TextAreaField, TextField } from "./fields";
 
 /**
@@ -45,13 +46,28 @@ export function ArticleForm({ article, categories }: { article: AdminArticle | n
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  // Unsaved changes: the AI draft is made from the saved Thai text, so the button waits for a save.
+  const [dirty, setDirty] = useState(false);
+  // A translation draft is being made: saving and the English fields are locked until it ends.
+  const [drafting, setDrafting] = useState(false);
+  // The editor reads `value` only when it mounts; a new number mounts the English editor again with the draft.
+  const [enRevision, setEnRevision] = useState(0);
 
   const change = (next: (current: ArticleFormState) => ArticleFormState) => {
     setDone(false);
+    setDirty(true);
     setState(next);
   };
   const setLocale = (locale: Locale, patch: Partial<LocaleForm>) =>
     change((current) => ({ ...current, [locale]: { ...current[locale], ...patch } }));
+
+  /** A finished AI draft: the server's English replaces the tab's fields. Thai fields keep what is typed in them. */
+  const applyDraft = useCallback((fresh: AdminArticle) => {
+    setSaved(fresh);
+    setState((current) => ({ ...current, en: toFormState(fresh).en }));
+    setEnRevision((revision) => revision + 1);
+    setDone(false);
+  }, []);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -70,6 +86,7 @@ export function ArticleForm({ article, categories }: { article: AdminArticle | n
         return;
       }
       setSaved(await adminFetch<AdminArticle>("PATCH", `${API}/${saved.id}`, body));
+      setDirty(false);
       setDone(true);
     } catch (error) {
       setProblem(errorKey(error));
@@ -91,9 +108,15 @@ export function ArticleForm({ article, categories }: { article: AdminArticle | n
     }
   };
 
+  // Spec §6 step 5: an AI draft is published only after a staff save, so "published" waits for that save.
+  const aiDraft = saved?.en?.aiDrafted === true;
   const statusOptions = (locale: Locale) => [
     { value: "DRAFT", label: t("art.status.DRAFT") },
-    { value: "PUBLISHED", label: t("art.status.PUBLISHED"), disabled: locale === "en" && state.th.status !== "PUBLISHED" },
+    {
+      value: "PUBLISHED",
+      label: t("art.status.PUBLISHED"),
+      disabled: locale === "en" && (state.th.status !== "PUBLISHED" || aiDraft),
+    },
   ];
 
   return (
@@ -151,6 +174,7 @@ export function ArticleForm({ article, categories }: { article: AdminArticle | n
 
         {LOCALES.map((locale) => {
           const translation = saved?.[locale] ?? null;
+          const locked = locale === "en" && drafting;
           return (
             <div
               key={locale}
@@ -162,36 +186,46 @@ export function ArticleForm({ article, categories }: { article: AdminArticle | n
               className="flex flex-col gap-4"
             >
               {locale === "en" ? <p className="text-[14px] text-ink-2">{t("art.enHint")}</p> : null}
-              <TextField
-                label={t("art.field.title")}
-                value={state[locale].title}
-                onChange={(title) => setLocale(locale, { title })}
-                maxLength={500}
-                lang={locale}
-              />
-              <TextAreaField
-                label={t("art.field.excerpt")}
-                hint={t("art.field.excerptHint")}
-                value={state[locale].excerpt}
-                onChange={(excerpt) => setLocale(locale, { excerpt })}
-                maxLength={500}
-                lang={locale}
-              />
-              <div className="field" lang={locale}>
-                <span className="text-[13.5px] font-semibold">{t("art.field.content")}</span>
-                <RichTextEditor
-                  value={state[locale].content}
-                  onChange={(content) => setLocale(locale, { content })}
-                  label={`${t("art.field.content")} (${t(`art.tab.${locale}`)})`}
-                  placeholder={t("editor.placeholder")}
+              {locale === "en" ? <DraftButton article={saved} dirty={dirty} onRunning={setDrafting} onDrafted={applyDraft} /> : null}
+              {/* While a draft is made, the English fields take no input: the draft will replace them. */}
+              <div className={`flex flex-col gap-4 ${locked ? "opacity-60" : ""}`} inert={locked} aria-busy={locked}>
+                <TextField
+                  label={t("art.field.title")}
+                  value={state[locale].title}
+                  onChange={(title) => setLocale(locale, { title })}
+                  maxLength={500}
+                  lang={locale}
                 />
+                <TextAreaField
+                  label={t("art.field.excerpt")}
+                  hint={t("art.field.excerptHint")}
+                  value={state[locale].excerpt}
+                  onChange={(excerpt) => setLocale(locale, { excerpt })}
+                  maxLength={500}
+                  lang={locale}
+                />
+                <div className="field" lang={locale}>
+                  <span className="text-[13.5px] font-semibold">{t("art.field.content")}</span>
+                  <RichTextEditor
+                    key={locale === "en" ? `en-${enRevision}` : "th"}
+                    value={state[locale].content}
+                    onChange={(content) => setLocale(locale, { content })}
+                    label={`${t("art.field.content")} (${t(`art.tab.${locale}`)})`}
+                    placeholder={t("editor.placeholder")}
+                  />
+                </div>
+                <SelectField
+                  label={t("art.field.status")}
+                  value={state[locale].status}
+                  onChange={(status) => change((current) => withStatus(current, locale, status as ArticleStatus))}
+                  options={statusOptions(locale)}
+                />
+                {locale === "en" && aiDraft ? (
+                  <p className="text-[13.5px] font-semibold text-ink-2" data-testid="ai-draft-note">
+                    {t("art.draft.needsReview")}
+                  </p>
+                ) : null}
               </div>
-              <SelectField
-                label={t("art.field.status")}
-                value={state[locale].status}
-                onChange={(status) => change((current) => withStatus(current, locale, status as ArticleStatus))}
-                options={statusOptions(locale)}
-              />
               {translation ? (
                 <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] text-ink-2">
                   <span>{t("art.slug")}:</span>
@@ -221,7 +255,7 @@ export function ArticleForm({ article, categories }: { article: AdminArticle | n
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={busy} className={BTN_PRIMARY}>
+        <button type="submit" disabled={busy || drafting} className={BTN_PRIMARY}>
           {t("art.save")}
         </button>
         {done ? (
@@ -230,7 +264,7 @@ export function ArticleForm({ article, categories }: { article: AdminArticle | n
           </span>
         ) : null}
         {saved ? (
-          <button type="button" disabled={busy} onClick={() => void remove()} className={`btn-sm btn-danger ml-auto ${FOCUS_RING}`}>
+          <button type="button" disabled={busy || drafting} onClick={() => void remove()} className={`btn-sm btn-danger ml-auto ${FOCUS_RING}`}>
             {t("art.delete")}
           </button>
         ) : null}

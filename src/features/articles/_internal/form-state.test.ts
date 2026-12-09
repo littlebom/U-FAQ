@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formProblem, hasEnglish, isBlankHtml, toFormState, toPayload, withStatus } from "./form-state";
+import { draftProblem, formProblem, hasEnglish, isBlankHtml, toFormState, toPayload, withStatus } from "./form-state";
 import type { AdminArticle } from "./types";
 
 const article: AdminArticle = {
@@ -103,5 +103,16 @@ describe("toPayload", () => {
       th: { title: "ไทย", excerpt: "", content: "<p>ไทย</p>", status: "PUBLISHED" },
     });
     expect(toPayload(thaiOnly, true).en).toBeNull();
+  });
+});
+
+describe("draftProblem (spec §6 step 1)", () => {
+  it("allows a draft only for a saved article without unsaved changes, with Thai content, whose English is not published", () => {
+    expect(draftProblem(null, false)).toBe("art.draft.needSave");
+    expect(draftProblem(article, true)).toBe("art.draft.needSave");
+    expect(draftProblem({ ...article, th: { ...article.th, content: "<p></p>" } }, false)).toBe("art.draft.needThai");
+    expect(draftProblem({ ...article, en: { ...article.en!, status: "PUBLISHED" } }, false)).toBe("art.draft.enPublished");
+    expect(draftProblem(article, false)).toBeNull();
+    expect(draftProblem({ ...article, en: null }, false)).toBeNull();
   });
 });

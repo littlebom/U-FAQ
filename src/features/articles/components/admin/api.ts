@@ -43,6 +43,11 @@ const ERROR_KEYS: Record<string, string> = {
   BAD_REQUEST: "content.error.badRequest",
   NETWORK: "content.error.network",
   NOTHING_TO_INDEX: "content.error.nothingToIndex",
+  QUEUE_UNAVAILABLE: "content.error.queueUnavailable",
+  TH_CONTENT_REQUIRED: "content.error.thContentRequired",
+  EN_PUBLISHED: "content.error.enPublished",
+  EN_EXISTS: "content.error.enExists",
+  AI_DRAFT_NEEDS_REVIEW: "content.error.aiDraftNeedsReview",
 };
 
 /** The message key to show for a failed call. */

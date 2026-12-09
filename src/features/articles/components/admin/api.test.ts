@@ -59,4 +59,12 @@ describe("errorKey", () => {
     expect(errorKey(new ApiCallError("SOMETHING_NEW", 500))).toBe("content.error.generic");
     expect(errorKey(new Error("boom"))).toBe("content.error.generic");
   });
+
+  it("has a message for each translation-draft error", () => {
+    expect(errorKey(new ApiCallError("QUEUE_UNAVAILABLE", 503))).toBe("content.error.queueUnavailable");
+    expect(errorKey(new ApiCallError("TH_CONTENT_REQUIRED", 422))).toBe("content.error.thContentRequired");
+    expect(errorKey(new ApiCallError("EN_PUBLISHED", 409))).toBe("content.error.enPublished");
+    expect(errorKey(new ApiCallError("EN_EXISTS", 409))).toBe("content.error.enExists");
+    expect(errorKey(new ApiCallError("AI_DRAFT_NEEDS_REVIEW", 422))).toBe("content.error.aiDraftNeedsReview");
+  });
 });

@@ -77,12 +77,32 @@ Article HTML is sanitized when saved and again when shown (`src/features/article
 
 ## AI provider
 
-Search embeddings (and, from plan 1E, translation drafts) go through one provider, chosen by `AI_PROVIDER`:
+Search embeddings and translation drafts go through one provider, chosen by `AI_PROVIDER`:
 
 - `fake`, the default outside production. It makes deterministic vectors from the text itself and uses no network. Development, tests and E2E use it.
 - `gemini`. It uses Google's `gemini-embedding-001` (768 dimensions) and the text model in `GEMINI_TEXT_MODEL` (default `gemini-4-hydrogen`). It needs `GEMINI_API_KEY`.
 
 Production refuses to start without `AI_PROVIDER`, and refuses `fake`. Every call is counted in the `ai_usage` table. Vectors from different providers cannot be compared, so after changing `AI_PROVIDER`, run `npm run index:rebuild` (see "Search index").
+
+## AI translation drafts
+
+On the English tab of the article form, "ร่างคำแปลด้วย AI" queues a `translate-draft` job for the saved article. The worker (`npm run worker`) runs it:
+
+1. It reads the saved Thai title, excerpt and HTML.
+2. It asks the model for the title, the excerpt, and the HTML in segments of at most 6,000 characters, cut at top-level blocks.
+3. Each answer is sanitized, and must keep the block tags and the link targets of its segment.
+4. It saves the result as the English `DRAFT`, marked as an AI draft.
+
+Rules:
+
+- The button works for a saved article whose Thai text has content and whose English is not published. It asks before overwriting an English text.
+- A failure writes nothing: the existing English stays as it was, and the form shows "ลองใหม่". A job makes 3 attempts.
+- An AI draft cannot be published until a person has saved it once. It is not searchable until it is published.
+- There is one job per article at a time. The form reads its state from `GET /api/v1/admin/articles/<id>/translation-draft`.
+- If Redis is down, the form says to try again.
+- Article text is never written to logs or to Redis.
+
+With `AI_PROVIDER=fake` a draft is `[fake] ` followed by the Thai text, and a Thai text that contains `[[fail]]` makes the draft fail.
 
 ## Search index
 

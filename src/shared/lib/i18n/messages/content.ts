@@ -24,6 +24,23 @@ export const MESSAGES: Record<string, Message> = {
   "content.error.badRequest": { th: "คำขอไม่ถูกต้อง กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง", en: "The request was not valid. Reload the page and try again." },
   "content.error.network": { th: "เชื่อมต่อไม่ได้ กรุณาลองใหม่", en: "Could not connect. Try again." },
   "content.error.nothingToIndex": { th: "บทความนี้ยังไม่มีฉบับที่เผยแพร่", en: "This article has no published version yet." },
+  "content.error.queueUnavailable": {
+    th: "ระบบคิวงานใช้ไม่ได้ชั่วคราว กรุณาลองใหม่อีกครั้ง",
+    en: "The job queue is unavailable right now. Try again.",
+  },
+  "content.error.thContentRequired": { th: "ฉบับภาษาไทยยังไม่มีเนื้อหาให้แปล", en: "The Thai text has no content to translate yet." },
+  "content.error.enPublished": {
+    th: "ฉบับภาษาอังกฤษเผยแพร่อยู่ จึงร่างคำแปลทับไม่ได้",
+    en: "English is published, so it cannot be drafted over.",
+  },
+  "content.error.enExists": {
+    th: "ฉบับภาษาอังกฤษมีเนื้อหาอยู่แล้ว โหลดหน้าใหม่แล้วลองอีกครั้ง",
+    en: "English already has content. Reload the page and try again.",
+  },
+  "content.error.aiDraftNeedsReview": {
+    th: "ฉบับภาษาอังกฤษเป็นร่างจาก AI กรุณาตรวจแก้และบันทึกเป็นร่างก่อน แล้วจึงเผยแพร่",
+    en: "English is an AI draft. Review it and save it as a draft first, then publish.",
+  },
   "content.error.generic": { th: "บันทึกไม่สำเร็จ กรุณาลองใหม่", en: "Could not save. Try again." },
 
   "cat.title": { th: "หมวดหมู่", en: "Categories" },
@@ -134,6 +151,48 @@ export const MESSAGES: Record<string, Message> = {
   },
   "art.problem.thTitle": { th: "กรุณาใส่ชื่อเรื่องภาษาไทย", en: "Enter the Thai title." },
   "art.problem.enTitle": { th: "กรุณาใส่ชื่อเรื่องภาษาอังกฤษ", en: "Enter the English title." },
+  "art.draft.button": { th: "ร่างคำแปลด้วย AI", en: "Draft translation with AI" },
+  "art.draft.retry": { th: "ลองใหม่", en: "Try again" },
+  "art.draft.hint": {
+    th: "AI แปลจากฉบับภาษาไทยที่บันทึกไว้ ผลที่ได้เป็นร่าง ต้องตรวจแก้และบันทึกก่อนจึงเผยแพร่ได้",
+    en: "AI translates the saved Thai text. The result is a draft: review and save it before publishing.",
+  },
+  "art.draft.needSave": { th: "บันทึกบทความก่อน แล้วจึงร่างคำแปลได้", en: "Save the article first, then draft the translation." },
+  "art.draft.needThai": { th: "ฉบับภาษาไทยยังไม่มีเนื้อหาให้แปล", en: "The Thai text has no content to translate yet." },
+  "art.draft.enPublished": {
+    th: "ฉบับภาษาอังกฤษเผยแพร่อยู่ เปลี่ยนเป็นร่างแล้วบันทึกก่อน จึงร่างคำแปลใหม่ได้",
+    en: "English is published. Set it to draft and save before drafting again.",
+  },
+  "art.draft.confirm": {
+    th: "ฉบับภาษาอังกฤษมีเนื้อหาอยู่แล้ว ให้ AI เขียนทับใช่ไหม",
+    en: "English already has content. Let AI overwrite it?",
+  },
+  "art.draft.running": { th: "กำลังแปล...", en: "Translating..." },
+  "art.draft.done": { th: "ร่างคำแปลเสร็จแล้ว กรุณาตรวจแก้แล้วกดบันทึก", en: "The draft is ready. Review it, then save." },
+  "art.draft.failed.MODEL": {
+    th: "ร่างคำแปลไม่สำเร็จ ฉบับภาษาอังกฤษเดิมไม่ถูกเปลี่ยน กรุณาลองใหม่",
+    en: "The draft failed. The English text was not changed. Try again.",
+  },
+  "art.draft.failed.EN_PUBLISHED": {
+    th: "ร่างคำแปลไม่สำเร็จ: ฉบับภาษาอังกฤษถูกเผยแพร่ไปแล้ว โหลดหน้าใหม่เพื่อดูฉบับล่าสุด",
+    en: "The draft failed: English has been published meanwhile. Reload the page to see it.",
+  },
+  "art.draft.failed.EN_CHANGED": {
+    th: "ร่างคำแปลไม่สำเร็จ: มีผู้บันทึกหรือลบฉบับภาษาอังกฤษระหว่างที่ AI แปล จึงไม่ได้เขียนทับ โหลดหน้าใหม่เพื่อดูฉบับล่าสุด",
+    en: "The draft failed: someone saved or deleted the English text while AI was translating, so nothing was written. Reload the page to see it.",
+  },
+  "art.draft.failed.TH_EMPTY": {
+    th: "ร่างคำแปลไม่สำเร็จ: ฉบับภาษาไทยไม่มีเนื้อหาให้แปล",
+    en: "The draft failed: the Thai text has no content to translate.",
+  },
+  "art.draft.failed.NOT_FOUND": {
+    th: "ร่างคำแปลไม่สำเร็จ: ไม่พบบทความนี้แล้ว กรุณาโหลดหน้าใหม่",
+    en: "The draft failed: this article no longer exists. Reload the page.",
+  },
+  "art.draft.needsReview": {
+    th: "ฉบับนี้ร่างโดย AI ตรวจแก้แล้วกดบันทึกก่อน จึงเลือกเผยแพร่ได้",
+    en: "This text was drafted by AI. Review and save it before you can publish.",
+  },
 
   "editor.toolbar": { th: "จัดรูปแบบข้อความ", en: "Text formatting" },
   "editor.placeholder": { th: "พิมพ์เนื้อหา...", en: "Write the content..." },

@@ -89,3 +89,15 @@ export function toPayload(state: ArticleFormState, hadEnglish: boolean): Article
   if (hasEnglish(state)) return { ...base, en: { ...state.en } };
   return hadEnglish ? { ...base, en: null } : base;
 }
+
+/**
+ * Why "ร่างคำแปลด้วย AI" is off, as a message key, or null when a draft can be requested (spec §6 step 1). The job
+ * translates the saved Thai text, so the article must be saved and the form must hold no unsaved change. The API
+ * checks the same rules again.
+ */
+export function draftProblem(saved: AdminArticle | null, dirty: boolean): string | null {
+  if (!saved || dirty) return "art.draft.needSave";
+  if (isBlankHtml(saved.th.content)) return "art.draft.needThai";
+  if (saved.en?.status === "PUBLISHED") return "art.draft.enPublished";
+  return null;
+}
