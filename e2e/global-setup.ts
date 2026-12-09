@@ -1,28 +1,83 @@
-import { execSync, spawn } from "node:child_process";
+import { execSync, spawn, type ChildProcess } from "node:child_process";
+import path from "node:path";
 import { E2E_ENV } from "../playwright.config";
+
+const STOP_TIMEOUT_MS = 10_000;
+
+/** True once the worker process has exited (normally or by a signal). */
+function hasExited(worker: ChildProcess): boolean {
+  return worker.exitCode !== null || worker.signalCode !== null;
+}
+
+/** Send a signal to the worker's whole process group (tsx and the node process it starts). */
+function signalGroup(worker: ChildProcess, signal: NodeJS.Signals): void {
+  try {
+    process.kill(-worker.pid!, signal);
+  } catch {
+    // The group is already gone.
+  }
+}
+
+/** Stop the worker: SIGINT for a clean shutdown, then SIGKILL if it has not exited within STOP_TIMEOUT_MS. */
+async function stopWorker(worker: ChildProcess): Promise<void> {
+  if (hasExited(worker) || worker.pid === undefined) return;
+  const exited = new Promise<void>((resolve) => worker.once("exit", () => resolve()));
+  signalGroup(worker, "SIGINT");
+  let timer: NodeJS.Timeout | undefined;
+  const timedOut = await Promise.race([
+    exited.then(() => false),
+    new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(true), STOP_TIMEOUT_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+  if (timedOut) {
+    signalGroup(worker, "SIGKILL");
+    await exited;
+  }
+}
 
 /**
  * Before the run: apply migrations to the throwaway database, then start the worker (it sends the sign-in emails) and
- * wait for "worker ready". The returned function stops the worker after the run.
+ * wait for "worker ready". The returned function stops the worker after the run. If the worker does not become ready,
+ * it is stopped before the error is rethrown, so it cannot keep consuming jobs on Redis db 14.
  */
 export default async function globalSetup(): Promise<() => Promise<void>> {
   const env = { ...process.env, ...E2E_ENV };
   execSync("npx prisma migrate deploy", { env, stdio: "inherit" });
 
-  const worker = spawn("npm", ["run", "worker"], { env, stdio: ["ignore", "pipe", "inherit"] });
-  await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("the worker did not report ready within 60s")), 60_000);
-    worker.stdout.on("data", (chunk: Buffer) => {
-      if (chunk.toString().includes("worker ready")) {
-        clearTimeout(timer);
-        resolve();
-      }
-    });
-    worker.on("exit", (code) => reject(new Error(`the worker exited early with code ${code}`)));
+  // The same command as `npm run worker`, without npm in between, in its own process group so the whole tree can be signalled.
+  const tsx = path.join(process.cwd(), "node_modules", ".bin", "tsx");
+  const worker = spawn(tsx, ["--conditions=react-server", "worker.ts"], {
+    env,
+    stdio: ["ignore", "pipe", "inherit"],
+    detached: true,
   });
 
-  return async () => {
-    worker.kill("SIGINT");
-    await new Promise((resolve) => worker.once("exit", resolve));
-  };
+  let onData: ((chunk: Buffer) => void) | undefined;
+  let onExit: ((code: number | null) => void) | undefined;
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      timer = setTimeout(() => reject(new Error("the worker did not report ready within 60s")), 60_000);
+      onData = (chunk: Buffer) => {
+        if (chunk.toString().includes("worker ready")) resolve();
+      };
+      onExit = (code: number | null) => reject(new Error(`the worker exited early with code ${code}`));
+      worker.stdout!.on("data", onData);
+      worker.once("exit", onExit);
+      worker.once("error", reject);
+    });
+  } catch (error) {
+    await stopWorker(worker);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    if (onData) worker.stdout!.off("data", onData);
+    if (onExit) worker.off("exit", onExit);
+  }
+  // Keep draining stdout so the worker never blocks on a full pipe.
+  worker.stdout!.resume();
+
+  return () => stopWorker(worker);
 }
