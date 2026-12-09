@@ -123,8 +123,10 @@ const PUBLISHED_SECRETS: ReadonlySet<string> = new Set([
   "build-only-placeholder-not-used-at-runtime",
 ]);
 
+/** True for a published secret, also when it arrives padded with spaces, wrapped in matching quotes or ending in \r / \n. */
 export function isPublishedSecret(secret: string): boolean {
-  return PUBLISHED_SECRETS.has(secret);
+  const normalized = secret.trim().replace(/^(["'])(.*)\1$/, "$2").trim();
+  return PUBLISHED_SECRETS.has(normalized);
 }
 
 /**

@@ -262,4 +262,20 @@ describe("deleting your own account (better-auth's /delete-user)", () => {
     expect(await prisma.user.count()).toBe(1);
     expect(await activeAdmins()).toBe(1);
   });
+
+  it("answers 409, not 500, when the admin lock deadlocks twice in a row, and deletes nothing", async () => {
+    const [cookie] = [await adminCookie("first@example.com"), await adminCookie("second@example.com")];
+    const deadlock = () => Object.assign(new Error("deadlock detected"), { name: "PrismaClientKnownRequestError", code: "P2034" });
+    const transaction = vi.spyOn(prisma, "$transaction").mockRejectedValueOnce(deadlock()).mockRejectedValueOnce(deadlock());
+    try {
+      const res = await auth.handler(authRequest("/delete-user", { body: {}, cookie }));
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({ code: "CONFLICT" });
+      expect(transaction).toHaveBeenCalledTimes(2);
+    } finally {
+      transaction.mockRestore();
+    }
+    expect(await prisma.user.count()).toBe(2);
+    expect(await activeAdmins()).toBe(2);
+  });
 });

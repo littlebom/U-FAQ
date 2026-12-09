@@ -123,4 +123,26 @@ describe("validateAuthEnv", () => {
     expect(isPublishedSecret(placeholder)).toBe(true);
     expect(isPublishedSecret("x".repeat(32))).toBe(false);
   });
+
+  it("sees through surrounding spaces, quotes and line endings that a copied .env line can carry", () => {
+    expect(isPublishedSecret(`  ${example}  `)).toBe(true);
+    expect(isPublishedSecret(`"${example}"`)).toBe(true);
+    expect(isPublishedSecret(`'${placeholder}'`)).toBe(true);
+    expect(isPublishedSecret(` "${example}"\r`)).toBe(true);
+    expect(isPublishedSecret(`${placeholder}\r`)).toBe(true);
+    expect(isPublishedSecret(`${example}\n`)).toBe(true);
+    expect(isPublishedSecret(`"${example}'`)).toBe(false);
+  });
+
+  it("refuses a padded published secret in production without echoing it", () => {
+    const padded = `"${example}"\r`;
+    expect(() => validateAuthEnv({ ...base, BETTER_AUTH_SECRET: padded, NODE_ENV: "production" })).toThrow(
+      /^Invalid auth environment: BETTER_AUTH_SECRET is a value published in this repository/,
+    );
+    try {
+      validateAuthEnv({ ...base, BETTER_AUTH_SECRET: padded, NODE_ENV: "production" });
+    } catch (error) {
+      expect(String(error)).not.toContain(example);
+    }
+  });
 });

@@ -1,4 +1,5 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -27,8 +28,16 @@ function resolveFile(from: string, specifier: string): string | null {
   return candidates.find((candidate) => existsSync(candidate) && statSync(candidate).isFile()) ?? null;
 }
 
-/** Problems in everything reachable from `entry`, each with the chain of files that leads to it. */
-export function workerProblems(entry: string): string[] {
+/** A specifier of our own code: one this test must be able to follow. */
+function isLocal(specifier: string): boolean {
+  return specifier.startsWith("@/") || specifier.startsWith(".");
+}
+
+/**
+ * Problems in everything reachable from `entry`, each with the chain of files that leads to it. A local import that
+ * does not resolve is a problem too (the walk would silently stop there), except the generated Prisma client.
+ */
+function workerProblems(entry: string): string[] {
   const seen = new Set<string>();
   const queue: Array<{ file: string; trail: string[] }> = [{ file: path.join(ROOT, entry), trail: [entry] }];
   const problems: string[] = [];
@@ -41,6 +50,9 @@ export function workerProblems(entry: string): string[] {
     for (const specifier of specifiers(readFileSync(file, "utf8"))) {
       if (FORBIDDEN.test(specifier)) problems.push(`${name} imports ${specifier} (${trail.join(" > ")})`);
       const target = resolveFile(file, specifier);
+      if (!target && isLocal(specifier) && !specifier.startsWith("@/generated/")) {
+        problems.push(`${name} imports ${specifier}, which this test cannot resolve (${trail.join(" > ")})`);
+      }
       if (target) queue.push({ file: target, trail: [...trail, path.relative(ROOT, target)] });
     }
   }
@@ -61,6 +73,20 @@ describe("what the worker process loads", () => {
 
   it("finds a known offender: the auth feature's server.ts reaches next/navigation", () => {
     expect(workerProblems("src/features/auth/server.ts").join("\n")).toMatch(/page-guard\.ts imports next\/navigation/);
+  });
+
+  it("reports a local import it cannot resolve, but not the generated Prisma client", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "worker-imports-"));
+    try {
+      const entry = path.join(dir, "entry.ts");
+      writeFileSync(entry, ['import { a } from "@/does/not-exist";', 'import { b } from "./missing";', 'import { c } from "@/generated/prisma";'].join("\n"));
+      const problems = workerProblems(path.relative(ROOT, entry));
+      expect(problems).toHaveLength(2);
+      expect(problems.join("\n")).toMatch(/imports @\/does\/not-exist, which this test cannot resolve/);
+      expect(problems.join("\n")).toMatch(/imports \.\/missing, which this test cannot resolve/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("loads nothing that needs a request, and no component", () => {

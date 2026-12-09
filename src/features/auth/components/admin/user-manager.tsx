@@ -140,11 +140,10 @@ export function UserManager({ initial, meId }: { initial: AdminUserList; meId: s
           <button type="submit" disabled={busy} className={BTN_PRIMARY}>
             {t("users.add.submit")}
           </button>
-          {notice ? (
-            <span role="status" className="text-[14px] text-ink-2" data-testid="users-notice">
-              {notice}
-            </span>
-          ) : null}
+          {/* Always in the page, so a screen reader announces the text when it is filled in */}
+          <span role="status" className="text-[14px] text-ink-2" data-testid="users-notice">
+            {notice ?? ""}
+          </span>
         </div>
       </form>
 

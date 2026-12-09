@@ -6,7 +6,7 @@ import { nextCookies } from "better-auth/next-js";
 import { magicLink } from "better-auth/plugins";
 import { prisma } from "@/shared/lib/infra/prisma";
 import { QueueUnavailableError } from "@/shared/lib/infra/queue/define-queue";
-import { AppError } from "@/shared/lib/utils/errors";
+import { AppError, isWriteConflict } from "@/shared/lib/utils/errors";
 import { readAuthEnv } from "./auth-env";
 import { MAGIC_LINK_MINUTES } from "./magic-link-mail";
 import { enqueueMagicLink } from "./magic-link-queue";
@@ -63,6 +63,10 @@ export const auth = betterAuth({
         } catch (error) {
           if (error instanceof AppError && error.code === "LAST_ADMIN") {
             throw new APIError("CONFLICT", { code: "LAST_ADMIN", message: "The last active admin cannot delete their account" });
+          }
+          // runAdminSetChange retries a deadlock once; a second one is a conflict to try again, not a server error
+          if (isWriteConflict(error)) {
+            throw new APIError("CONFLICT", { code: "CONFLICT", message: "Another change to the admins ran at the same time; try again" });
           }
           throw error;
         }
