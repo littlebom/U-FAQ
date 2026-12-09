@@ -1,6 +1,6 @@
 # U-FAQ handoff
 
-This file lets a new Claude Code session or account carry on without the earlier conversation. It was written on 2026-12-09, after plan 1C was merged into `main` (81a3451). Read it first, then the spec.
+This file lets a new Claude Code session or account carry on without the earlier conversation. It was written on 2026-12-09, after plan 1D was merged into `main`. Read it first, then the spec.
 
 ## What U-FAQ is
 
@@ -15,7 +15,7 @@ The UI uses the Liyon theme with the Chula pink palette `chula-pink` (#DA5F8E). 
 |---|---|
 | Spec (binding authority, in Thai) | `docs/superpowers/specs/2026-12-09-u-faq-1-foundation-design.md`. Build order is §13; open external facts to confirm are §15. |
 | Overview | `docs/superpowers/specs/2026-12-09-u-faq-overview.md` |
-| Plans, done and merged | `docs/superpowers/plans/2026-12-09-u-faq-1a-skeleton.md`, `…-1b-auth-theme.md`, `…-1c-categories-articles.md` |
+| Plans, done and merged | `docs/superpowers/plans/2026-12-09-u-faq-1a-skeleton.md`, `…-1b-auth-theme.md`, `…-1c-categories-articles.md`, `…-1d-index-search.md` |
 | Lessons carried from 1B to 1C (still useful) | `docs/superpowers/plans/1c-carry-over.md` |
 | Setup and commands | `README.md` |
 
@@ -26,11 +26,11 @@ The UI uses the Liyon theme with the Chula pink palette `chula-pink` (#DA5F8E). 
 | 1A skeleton: Next.js, Prisma, schema, i18n, BullMQ and worker, email | merged |
 | 1B auth and theme: Liyon + chula-pink, better-auth (Microsoft 365, email link, ADMIN password), `requireRole`, `admin:create`, login and account pages | merged |
 | 1C categories and articles: admin pages and APIs, TipTap editor, bilingual Portal, public API, no search | merged (81a3451) |
-| **1D index and search** | **next** |
-| 1E AI translation drafts | later |
+| 1D index and search: AI provider (Gemini/fake), chunker, index jobs and sweep, admin index status and re-index, hybrid search, public search API with a per-IP limit, Portal search page | merged |
+| **1E AI translation drafts** | **next** |
 | 1F users and settings (`/admin/users`, `/admin/settings`, policy page) plus deferred production hardening | later |
 
-Tests on `main`: 184 unit (`npm run check`), 73 db (`npm run test:db`), 9 E2E (`npm run test:e2e`). The production build passes.
+Tests on `main`: 239 unit (`npm run check`), 102 db (`npm run test:db`), 11 E2E (`npm run test:e2e`). The production build passes.
 
 ## How the work was run
 
@@ -87,30 +87,31 @@ The user asked that plans be written with Fable and development be done with Opu
 
 Open http://localhost:3010/admin and choose "ผู้ดูแลระบบ: เข้าสู่ระบบด้วยรหัสผ่าน". The dev ADMIN account and its password are in `docs/superpowers/plans/1c-carry-over.md`. `npm run admin:create` creates an ADMIN or resets one's password (see README).
 
-## Plan 1D: index and search (next)
+## What 1D left for the next plans
 
-Spec §8 gives the design: AI provider, chunker, indexing jobs, `searchKnowledge`, `searchArticles`, the search page and the public search API. The following is already in place from 1C:
+Pieces 1E builds on:
+- **AI provider:** `getAi()` from `@/shared/lib/ai/provider` gives `embed(texts, kind)` and `generateText({ system, prompt })`. Every call writes an `ai_usage` row; `generateText` is recorded as `TRANSLATE`. Db tests swap the provider with `setAiProviderForTests`. `AI_PROVIDER=fake` (the default outside production) needs no network; production refuses `fake` and requires `AI_PROVIDER`.
+- **Queue pattern:** `src/features/search/_internal/index-queue.ts` shows `defineQueue` / `defineSchedule` use, job ids with skip-if-busy, and marking FAILED after the last attempt.
+- **Worker entry:** `worker.ts` imports `@/features/search/worker`, a small public module, so the worker never loads Portal components. Keep that shape for new jobs.
+- **Indexing flow:** a translation is indexed only when it is published, so an AI English draft is not searchable until staff publish it.
+- **Switching provider:** after changing `AI_PROVIDER`, run `npm run index:rebuild` with the worker running.
 
-- **Re-index flag:** saves set `ArticleTranslation.indexStatus = PENDING`, in the same transaction, when any of these happen:
-  - an article is published;
-  - a title or content is saved;
-  - an article moves to another category;
-  - a category is renamed or deleted.
+Environment facts found during 1D:
+- **Time zone:** the local Postgres session runs in Asia/Bangkok, and the pg adapter writes JS Dates as local wall time. Prisma-only round trips are consistent, but raw `now()` (used for `indexed_at` and chunk timestamps) reads 7 hours ahead through Prisma. In db tests, never compare raw `now()` with Prisma-written timestamps. Fix it at the adapter (`-c TimeZone=UTC`) or the database before any feature shows or compares these times; note that existing local rows will then shift.
+- **Thai word search** needs a database whose LC_CTYPE is not `C`/`POSIX` (README "Search index"). Both local databases are en_US.UTF-8.
+- **Prisma in `next dev`:** pages and route handlers each bundle their own copy of `@/generated/prisma`, so `src/shared/lib/infra/prisma.ts` keeps one dev client per copy. Do not go back to a single global client: nested `Prisma.sql` fragments from the other copy fail with a `$1` syntax error.
 
-  Going back to draft sets `NONE` and deletes that translation's chunks.
-- **`toIndex` hook:** article saves return `{ article, toIndex }`, where `toIndex` lists the published translations to index. The 1C routes ignore it; 1D enqueues index jobs from it.
-- **Schema:** `ArticleChunk` and the HNSW index exist from 1A. `tests/db/schema.db.test.ts` checks that the HNSW index survives.
-
-Notes the 1C final review left for 1D:
-- **Avoid needless embeddings:** the admin form resends both languages on every save, so translations get re-marked PENDING even when nothing changed. Compare `contentHash` (spec §8 step 4) so only chunking repeats, not embedding.
-- **Hidden categories:** hiding a category triggers no re-index. Search must filter on `category.isActive` when it queries (1C decision 15).
-- **Sanitizer hook:** if the worker ever calls isomorphic-dompurify's `clearWindow()`, for example to bound jsdom memory, the `hooked` flag in `src/features/articles/_internal/html.ts` must be tied to the purify instance. Otherwise the link rel/target hook is lost.
-- **Result limits:** `listPublicArticles` doesn't clamp a negative `limit`. Clamp it to 1–100 if a search API exposes one.
-- **Model choice:** check the current Gemini text-model id against Google's list and U-Course-Builder's `text-models.ts` (spec §15).
-
-Needed from the user:
-- `GEMINI_API_KEY` in `.env`. The user types it in; never echo it.
-- The model choice. Development and tests can use `AI_PROVIDER=fake`.
+Search backlog (from the 1D reviews):
+- Word search calls `word_similarity()` directly, so the trigram GIN indexes are unused; switch to `<%` if search slows down.
+- No db test seeds more than `hnsw.ef_search` chunks to lock in the `iterative_scan` setting in `nearestChunks`.
+- A failure of the meaning query itself (not the embedding) fails the whole search instead of falling back to words.
+- The query embedding waits for its `ai_usage` insert inside the 3 s timeout.
+- Thai cut points in the chunker and snippets guard only combining marks, not leading vowels (เ แ โ ใ ไ) or ำ; `Intl.Segmenter` would fix it.
+- The Gemini embed error message counts one batch of 8; `isRetryable` matches any 500–504 number in a message.
+- The search page shows `hits.length` (at most 10) as "N articles found".
+- The rate limiter's `INCR` then `EXPIRE` is not atomic; the `127.0.0.1` fallback applies to any non-production `NODE_ENV`.
+- `listPublicArticles` still doesn't clamp a negative `limit` (no API exposes it yet).
+- If the worker ever calls isomorphic-dompurify's `clearWindow()`, tie the `hooked` flag in `src/features/articles/_internal/html.ts` to the purify instance.
 
 ## Deferred to 1F (users, settings, production)
 
@@ -145,10 +146,10 @@ From the 1C review:
 
 - The Chula logo as SVG. `BrandMark` is a text wordmark until then.
 - `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID` and `ENTRA_CLIENT_SECRET` from Chula IT. The Microsoft 365 button stays hidden until all three are set, and the tenant must be a GUID.
-- `GEMINI_API_KEY` for plan 1D.
+- `GEMINI_API_KEY` (and confirmation of the text model, default `gemini-4-hydrogen`) to switch `AI_PROVIDER` to `gemini`. The user types the key in; never echo it.
 
 ## Starting in a new session
 
 ```text
-Read docs/superpowers/HANDOFF.md, then write plan 1D (index and search) with the writing-plans skill.
+Read docs/superpowers/HANDOFF.md, then write plan 1E (AI translation drafts) with the writing-plans skill.
 ```
