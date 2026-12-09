@@ -5,20 +5,30 @@ Design: `docs/superpowers/specs/`. Plans: `docs/superpowers/plans/`.
 
 ## Requirements
 
-Node 22 and Docker.
+Node 22, PostgreSQL 16 or later with pgvector on localhost:5432, `redis-server`, and Mailpit
+(`brew install postgresql@17 pgvector redis mailpit`). Docker is needed only for the container deployment.
 
 ## First run
+
+Once, create the database user and databases (the user must be able to create the `vector` extension):
+
+```bash
+psql -h localhost -d postgres -c "CREATE ROLE ufaq LOGIN SUPERUSER PASSWORD 'ufaq'" \
+  -c "CREATE DATABASE ufaq OWNER ufaq" -c "CREATE DATABASE ufaq_test OWNER ufaq"
+```
+
+Then:
 
 ```bash
 cp .env.example .env
 npm install
-npm run db:up
+npm run services:local
 npm run db:migrate
 ADMIN_PASSWORD='choose-a-long-password' npm run admin:create -- --email you@example.com --name "Your Name"
 npm run dev
 ```
 
-Open http://localhost:3000. Mail sent in development is at http://localhost:8026.
+Open http://localhost:3010 (`npm run dev -- -p 3010`). Mail sent in development is at http://localhost:8026.
 
 Run the worker in a second terminal:
 
@@ -31,8 +41,8 @@ npm run worker
 | Command | What it does |
 |---|---|
 | `npm run check` | Type-check, lint and unit tests |
-| `npm run test:db` | Tests against the throwaway database, Redis and Mailpit (needs `npm run db:up`) |
-| `npm run test:e2e` | Browser tests on port 3011 against the throwaway database (needs `npm run db:up` and Google Chrome) |
+| `npm run test:db` | Tests against the throwaway database, Redis and Mailpit (needs `npm run services:local`) |
+| `npm run test:e2e` | Browser tests on port 3011 against the throwaway database (needs `npm run services:local` and Google Chrome) |
 | `npm run db:migrate` | Apply migrations to the database in `DATABASE_URL` |
 | `npm run mail:test -- you@example.com` | Send a test email through SMTP |
 | `npm run admin:create -- --email <email>` | Create an ADMIN (or reset one's password). Password from `ADMIN_PASSWORD` |
@@ -91,4 +101,7 @@ stops the app at start.
 
 ## Ports in development
 
-PostgreSQL 5433, Redis 6380, Mailpit SMTP 1026, Mailpit UI 8026, web 3000.
+PostgreSQL 5432 (the machine's own server), Redis 6380 and Mailpit SMTP 1026 / UI 8026 (both started by
+`npm run services:local`; Redis gets its own instance so queues never share the default 6379 with other projects), web
+3010, E2E 3011. `npm run db:up` starts the same services in Docker instead, with PostgreSQL on 5433: then set
+`DATABASE_URL`, and `UFAQ_TEST_DATABASE_URL` for `npm run test:db`, to port 5433.

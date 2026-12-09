@@ -3,7 +3,7 @@
  * before any module reads them. A database whose name does not contain "test" is refused, so a mistyped URL can never
  * truncate the dev database.
  */
-const db = process.env.UFAQ_TEST_DATABASE_URL ?? "postgresql://ufaq:ufaq@localhost:5433/ufaq_test";
+const db = process.env.UFAQ_TEST_DATABASE_URL ?? "postgresql://ufaq:ufaq@localhost:5432/ufaq_test";
 const dbName = new URL(db).pathname.slice(1);
 if (!dbName.includes("test")) {
   throw new Error(`Refusing to run db tests against "${dbName}": the database name must contain "test"`);

@@ -21,7 +21,8 @@
     "mail:test": "tsx --conditions=react-server scripts/mail-test.ts",
     "sync:liyon": "tsx scripts/sync-liyon-theme.ts",
     "admin:create": "tsx --conditions=react-server scripts/admin-create.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "services:local": "sh scripts/local-services.sh"
   },
   "dependencies": {
     "@next/env": "16.1.6",
