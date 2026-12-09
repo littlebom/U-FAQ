@@ -57,6 +57,13 @@ npm run worker
 
 Never run `prisma migrate dev` without `--create-only`: on drift it resets the database.
 
+The app, the seeds and the scripts open every database session in UTC (`src/shared/lib/infra/pg-adapter.mjs`), so times
+are stored correctly whatever the server's own `TimeZone` is. Do not add an `options=` parameter to `DATABASE_URL`: it
+would replace that setting. A development database that was used before this was added, on a server set to another
+zone, holds every time written back then a few hours early (in Bangkok: 7). That is every kind of row: `updatedAt`,
+`publishedAt` and `createdAt` of articles and categories show 7 hours early, sign-in sessions end that much sooner and
+pending email links are void. Nothing is rewritten: sign in again, and save an article to give it a correct time.
+
 ## Signing in
 
 - Staff and admins: Microsoft 365, when `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID` and `ENTRA_CLIENT_SECRET` are set.

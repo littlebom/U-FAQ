@@ -9,6 +9,14 @@ import { PrismaPg } from "@prisma/adapter-pg";
 const UNSET_URL = "postgresql://unset:unset@127.0.0.1:5/database_url_is_not_set";
 
 /**
+ * Every session runs in UTC. adapter-pg sends a JS Date as UTC wall time with no zone, and PostgreSQL reads a zone-less
+ * value in the session's zone: on a server set to Asia/Bangkok a time written by Prisma would be stored 7 hours early,
+ * and would disagree with SQL now(). `options` is a start-up parameter; node-postgres takes it from this object as long
+ * as DATABASE_URL carries no `options=` parameter of its own (a URL parameter would win: do not add one).
+ */
+const UTC_SESSION = "-c TimeZone=UTC";
+
+/**
  * ฐานที่เข้ารหัสด้วยใบรับรองที่ออกเอง — ต้องบอกให้ชัดว่ายอมรับ
  *
  * `sslmode=require` แปลไม่เหมือนกันสองไดรเวอร์ที่โปรเจกต์นี้ใช้พร้อมกัน:
@@ -33,10 +41,11 @@ const UNSET_URL = "postgresql://unset:unset@127.0.0.1:5/database_url_is_not_set"
  */
 export function pgAdapterConfig(url, env = process.env) {
   const raw = url?.trim() || UNSET_URL;
-  if (env.DATABASE_SSL_NO_VERIFY !== "true") return { connectionString: raw };
+  if (env.DATABASE_SSL_NO_VERIFY !== "true") return { connectionString: raw, options: UTC_SESSION };
   return {
     connectionString: raw.replace(/([?&])sslmode=[^&]*(&|$)/, "$1").replace(/[?&]$/, ""),
     ssl: { rejectUnauthorized: false },
+    options: UTC_SESSION,
   };
 }
 
