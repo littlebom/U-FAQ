@@ -61,15 +61,19 @@ interface SemanticChunk {
 /** The chunks nearest to `vector` among the candidates, at SEMANTIC_MIN_SIMILARITY or more, nearest first. */
 async function nearestChunks(vector: number[], locale: Locale, limit: number): Promise<SemanticChunk[]> {
   const literal = toVectorLiteral(vector);
-  const rows = await prisma.$queryRaw<
-    Array<{ translation_id: string; article_id: string; locale: Locale; title: string; slug: string; chunk_text: string; similarity: number }>
-  >`
-    WITH cand AS (${candidates(locale)})
-    SELECT ch.translation_id, ch.article_id, cand.locale::text AS locale, cand.title, cand.slug, ch.chunk_text,
-           (1 - (ch.embedding <=> ${literal}::vector))::float8 AS similarity
-    FROM article_chunks ch JOIN cand ON cand.id = ch.translation_id
-    ORDER BY ch.embedding <=> ${literal}::vector
-    LIMIT ${limit}`;
+  // An HNSW scan stops after hnsw.ef_search (40) rows before the candidate filter; iterative scan keeps going so filtered queries keep their hits (pgvector >= 0.8).
+  const rows = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SET LOCAL hnsw.iterative_scan = strict_order`;
+    return tx.$queryRaw<
+      Array<{ translation_id: string; article_id: string; locale: Locale; title: string; slug: string; chunk_text: string; similarity: number }>
+    >`
+      WITH cand AS (${candidates(locale)})
+      SELECT ch.translation_id, ch.article_id, cand.locale::text AS locale, cand.title, cand.slug, ch.chunk_text,
+             (1 - (ch.embedding <=> ${literal}::vector))::float8 AS similarity
+      FROM article_chunks ch JOIN cand ON cand.id = ch.translation_id
+      ORDER BY ch.embedding <=> ${literal}::vector
+      LIMIT ${limit}`;
+  });
   return rows
     .filter((row) => row.similarity >= SEMANTIC_MIN_SIMILARITY)
     .map((row) => ({

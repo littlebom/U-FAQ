@@ -59,7 +59,7 @@ export default async function SearchPage({ params, searchParams }: Props) {
           <SearchBox locale={locale} defaultValue={raw} className="mt-5" />
         </div>
 
-        <section className="faq" aria-live="polite">
+        <section className="faq">
           {view.kind === "empty" ? <p className="text-ink-2">{t("search.empty")}</p> : null}
           {view.kind === "short" ? <p className="text-ink-2">{t("search.tooShort")}</p> : null}
           {view.kind === "long" ? <p className="text-ink-2">{t("search.tooLong")}</p> : null}

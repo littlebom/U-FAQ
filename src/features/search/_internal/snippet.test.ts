@@ -17,8 +17,6 @@ describe("snippets", () => {
   });
 
   it("never cuts before a Thai vowel or tone mark", () => {
-    const snippet = makeSnippet("กี".repeat(100), 31);
-    expect(/\p{M}…$/u.test(snippet) || /[^\p{M}]…$/u.test(snippet)).toBe(true);
-    expect(Array.from(snippet.slice(0, -1)).length % 2).toBe(0);
+    expect(makeSnippet("กี".repeat(100), 31)).toBe(`${"กี".repeat(15)}…`);
   });
 });

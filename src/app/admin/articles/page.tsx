@@ -10,7 +10,7 @@ const INDEX_STATUSES = ["PENDING", "READY", "FAILED", "NONE"] as const;
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-/** The article list: filters in the URL (`?status=&type=&categoryId=&page=`), newest change first. */
+/** The article list: filters in the URL (`?status=&type=&categoryId=&indexStatus=&page=`), newest change first. */
 export default async function AdminArticlesPage({ searchParams }: Props) {
   await requireStaffPage("/admin/articles");
   const locale = await getCookieLocale();

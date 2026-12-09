@@ -96,6 +96,12 @@ A job that still fails after its 3 attempts sets the translation `FAILED`; its o
 
 `npm run index:rebuild` deletes every chunk and queues every published translation again. Run it after changing `AI_PROVIDER`.
 
+Database locale: search by exact words uses pg_trgm, which builds trigrams from Thai only when the database `LC_CTYPE` treats Thai letters as alphanumeric. The database must not use `LC_CTYPE=C` (or `POSIX`); `en_US.UTF-8`, `C.UTF-8` and `th_TH.UTF-8` work. The pgvector image in compose defaults to `en_US.utf8`. To check:
+
+```sql
+SELECT datctype FROM pg_database WHERE datname = current_database();
+```
+
 ## Running in containers
 
 ```bash

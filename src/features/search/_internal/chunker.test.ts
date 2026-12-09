@@ -20,6 +20,12 @@ describe("chunkArticle", () => {
     ]);
   });
 
+  it("flattens whitespace inside the title and category so the header stays on one line", () => {
+    const [chunk] = chunkArticle({ categoryName: "หมวด\tหนึ่ง", title: "ก\nข", html: "<p>เนื้อหา</p>" });
+    expect(chunk.chunkText).toBe("หมวด หนึ่ง › ก ข\nเนื้อหา");
+    expect(chunk.chunkText.split("\n")).toHaveLength(2);
+  });
+
   it("leaves the category out of the header when the article has none", () => {
     expect(texts("<p>x</p>", null)).toEqual(["เรื่อง\nx"]);
   });

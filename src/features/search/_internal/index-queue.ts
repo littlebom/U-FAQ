@@ -47,11 +47,12 @@ function enqueueOne(translationId: string, jobId?: string) {
  * queue the same translation a second time (plan decision 5).
  */
 export async function enqueueIndexJobs(ids: readonly string[], options: { shared?: boolean } = {}): Promise<void> {
-  for (const translationId of ids) {
+  for (let index = 0; index < ids.length; index++) {
+    const translationId = ids[index];
     try {
       await enqueueOne(translationId, options.shared ? `sweep-${translationId}` : undefined);
     } catch (err) {
-      logger.warn("index-translation not queued; the sweep will queue it", { component: "search", left: ids.length, err: errMsg(err) });
+      logger.warn("index-translation not queued; the sweep will queue it", { component: "search", left: ids.length - index, err: errMsg(err) });
       return;
     }
   }

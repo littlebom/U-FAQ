@@ -95,7 +95,7 @@ export function chunkArticle(input: { categoryName: string | null; title: string
   const chunks: ChunkDraft[] = [];
   for (const section of sections) {
     const header = [input.categoryName, input.title, section.heading]
-      .map((part) => part?.trim())
+      .map((part) => part?.replace(/\s+/g, " ").trim())
       .filter(Boolean)
       .join(" › ");
     for (const body of pack(htmlParagraphs(section.html))) {
