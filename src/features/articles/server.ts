@@ -1,6 +1,15 @@
 import "server-only";
 
 /** The server-only face of the articles feature. Other code imports from here, never from _internal. */
+export {
+  createArticle,
+  deleteArticle,
+  findArticle,
+  getArticle,
+  listArticles,
+  updateArticle,
+  type SavedArticle,
+} from "./_internal/article.service";
 export { createCategory, deleteCategory, listCategories, reorderCategories, updateCategory } from "./_internal/category.service";
 export { makeExcerpt, prepareArticle, sanitizeHtml, toPlainText } from "./_internal/html";
 // Server code (route handlers, Portal pages) takes the path helpers from here, not from index.ts: index.ts also exports
