@@ -5,3 +5,6 @@ export { auth, isMicrosoftEnabled, type AuthSession } from "./_internal/auth";
 export { readAuthEnv, validateAuthEnv, type AuthEnv } from "./_internal/auth-env";
 export { wouldRemoveLastAdmin, type Role } from "./_internal/policies";
 export { startMagicLinkWorker } from "./_internal/magic-link-queue";
+export { authorize, STAFF_ROLES, type Authorization, type CurrentUser } from "./_internal/authorize";
+export { getCurrentUser, requireRole } from "./_internal/session";
+export { profileInput, updateProfile, type ProfileInput } from "./_internal/account.service";
