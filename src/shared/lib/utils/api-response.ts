@@ -3,8 +3,7 @@ import type { ApiError, ApiResponse, PaginationMeta } from "@/shared/types";
 
 /**
  * The one way to build an API response envelope (`{ success, data, error, meta }`).
- * New routes must use these. Success bodies of existing routes were moved here in E-3a (byte-identical JSON);
- * hand-built ones left are capped per file by `scripts/check-route-responses.mjs` (docs/API.md §1.2).
+ * New routes must use these.
  * Server-only by nature (imports `next/server`) — the client-side reader is `./api-error`.
  */
 

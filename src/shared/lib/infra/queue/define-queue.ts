@@ -1,20 +1,24 @@
 /**
- * The one BullMQ boilerplate of the app (refactor round 2, E-4) — every queue module declares its queue here and keeps only
- * its job type, its process function and its options.
+ * The one BullMQ boilerplate of the app: every queue module declares its queue here and keeps only its job type, its
+ * process function and its options.
  *
  * What a handle does:
  * - `queue()` builds the `Queue` lazily (`connection: bullConnection`, the module's `defaultJobOptions`), `null` without Redis
- * - `enqueue()` adds one job: optional skip-if-busy by jobId, an optional `prepare` step between the busy check and the add
+ * - `enqueue()` adds one job: optional skip-if-busy by jobId, an optional `prepare` step between the busy check and the add,
+ *   and a timeout so a down Redis fails fast with `QueueUnavailableError`
  * - `startWorker()` builds the `Worker` once, registers the shutdown hook under the module's own name, and attaches the
  *   module's `failed` / `completed` handlers as they are — log lines and side effects stay in the queue module
  *
- * **In-process mode (no Redis client) is for unit tests and scripts only.** A booted server never gets here: `instrumentation.ts`
- * calls `validateAuthEnv()`, which refuses to boot without `REDIS_URL`. `vitest.setup.ts` sets `REDIS_URL=""`, so unit tests
- * take this path by default. Each queue says what its in-process mode does (`inline` of `enqueue`, or `runInline` directly):
- * run fire-and-forget, refuse a second run of the same key while the first runs, or refuse the job (`unavailable`).
+ * Workers run only in the separate `worker.ts` process (`npm run worker`), which catches SIGTERM/SIGINT and runs the shutdown
+ * hooks. The web app only enqueues.
+ *
+ * **In-process mode (no Redis client) is for unit tests and scripts only.** `vitest.setup.ts` sets `REDIS_URL=""`, so unit
+ * tests take this path by default; the db run uses a real Redis. Each queue says what its in-process mode does (`inline` of
+ * `enqueue`, or `runInline` directly): run fire-and-forget, refuse a second run of the same key while the first runs, or
+ * refuse the job (`unavailable`).
  *
  * The in-process running set lives on `globalThis` when the queue names a key (Turbopack compiles one module instance per
- * route entry — see embedding.queue.ts), otherwise in this module instance (two queues keep that today).
+ * route entry), otherwise in this module instance.
  *
  * Must not import `@/features/*` (shared never depends on features).
  */
@@ -58,16 +62,16 @@ export function withTimeout<R>(promise: Promise<R>, ms: number, onTimeout: () =>
 }
 
 export interface WorkerDef<T> {
-  /** the key under `registerShutdownHook` (server.ts closes every hook on SIGTERM) */
+  /** the key under `registerShutdownHook` (worker.ts runs every hook on SIGTERM / SIGINT) */
   shutdownName: string;
   options: WorkerTuning;
   process: (job: Job<T>) => Promise<unknown>;
-  /** started once, right before the Worker is built; every job waits for it (ai-studio-video registers its handlers) */
+  /** started once, right before the Worker is built; every job waits for it */
   setup?: () => Promise<unknown>;
   /** attached as `worker.on("failed", …)` — BullMQ fires it on every failed attempt */
   onFailed?: (job: Job<T> | undefined, err: Error) => unknown;
   onCompleted?: (job: Job<T>) => unknown;
-  /** env gate checked after the Redis check (VIDEO_WORKER) */
+  /** optional gate checked after the Redis check: return false to leave this worker off */
   enabled?: () => boolean;
   logs?: { noRedis?: QueueLogLine; disabled?: QueueLogLine; started?: QueueLogLine };
 }
@@ -209,7 +213,7 @@ export interface ScheduleDef {
 }
 
 /**
- * A repeatable tick (builder-gate-sweep, platform-audit-cleanup). With Redis: a repeat job + a concurrency-1 worker, so one
+ * A repeatable tick (a periodic cleanup, for example). With Redis: a repeat job + a concurrency-1 worker, so one
  * replica runs each tick. Without Redis (tests and scripts only): `setInterval(...).unref()`.
  */
 export function defineSchedule(def: ScheduleDef): { start(): void } {

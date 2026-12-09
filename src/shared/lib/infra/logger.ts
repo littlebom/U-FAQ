@@ -11,7 +11,7 @@
  *   (Sentry/etc.). It is a NO-OP until something registers a reporter, so
  *   there is no external dependency or DSN required by default. A real
  *   integration would call `setErrorReporter` at startup only when its DSN
- *   env var is present (see BLOCKERS B2).
+ *   env var is present.
  *
  * Level is controlled by LOG_LEVEL (debug|info|warn|error); defaults to
  * "info" in production, "debug" otherwise.

@@ -1,7 +1,6 @@
 /**
  * Plain-text extractors for excerpts, search indexing, and LLM context.
- * Single source of truth — previously duplicated in the AI-tutor chat route
- * (`tiptapToPlainText`) and the knowledge-base service (`stripHtml`).
+ * Single source of truth for turning rich text into plain text.
  */
 
 const TIPTAP_BLOCK_TYPES = [

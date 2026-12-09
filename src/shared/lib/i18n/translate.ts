@@ -12,7 +12,7 @@ export function hasMessage(key: string): boolean {
 const warnedMissing = new Set<string>();
 
 /**
- * Dev-only safety net (refactor round 2 A3): a lookup of a key that is not in the dictionary logs
+ * Dev-only safety net : a lookup of a key that is not in the dictionary logs
  * one warning per key. Off in production (no behaviour change) and under vitest (`NODE_ENV=test`),
  * where many tests look up unknown keys on purpose. Client-safe: Next inlines `NODE_ENV`.
  */
@@ -42,7 +42,7 @@ export function translate(locale: Locale, key: string, params?: TParams): string
 
 export type TFunction = (key: string, params?: TParams) => string;
 
-/** A bound translator: `const t = makeT(locale); t("nav.courses")`. */
+/** A bound translator: `const t = makeT(locale); t("site.name")`. */
 export function makeT(locale: Locale): TFunction {
   return (key: string, params?: TParams) => translate(locale, key, params);
 }

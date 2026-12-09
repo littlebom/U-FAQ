@@ -1,14 +1,11 @@
 /**
- * จุดลงทะเบียน "ปิดตอนเลิกทำงาน" (R11)
+ * จุดลงทะเบียน "ปิดตอนเลิกทำงาน"
  *
- * BullMQ worker เปิดใน `src/instrumentation.ts` (ใน bundle ของ Next) แต่สัญญาณ
- * SIGTERM/SIGINT ถูกจับที่ `server.ts` ซึ่งโหลดนอก Next — สองฝั่งมองเห็นกันได้ทางเดียว
- * คือ `globalThis` (โปรเซสเดียวกัน) · Turbopack ยังทำ module นี้ซ้ำต่อ route entry อีก
- * ตัวแปรระดับโมดูลจึงใช้ไม่ได้ (แบบเดียวกับ hooks/*.ts และ queue/embedding.queue.ts)
+ * BullMQ worker เปิดเฉพาะใน process แยก `worker.ts` ซึ่งจับสัญญาณ SIGTERM/SIGINT แล้วเรียก
+ * `runShutdownHooks` ส่วนเว็บแอปแค่ใส่งานเข้าคิว ไม่เปิด worker · hook เก็บไว้ที่ `globalThis`
+ * เพราะ Turbopack ทำ module นี้ซ้ำต่อ route entry ตัวแปรระดับโมดูลจึงใช้ไม่ได้
  *
- * **ห้าม import อะไรเลย** — server.ts โหลดไฟล์นี้ตรง ๆ ผ่าน Node และ `server-only`
- * หรือ barrel `/server` ของ feature ใดก็ตามบนเส้นทางนี้ทำให้เซิร์ฟเวอร์ไม่ขึ้น
- * (`deps:check` → server imports ตรวจไว้)
+ * **ห้าม import อะไรเลย** — ไฟล์นี้ต้องโหลดได้โดยไม่พึ่ง `server-only` หรือโค้ดของ feature ใด ๆ
  */
 
 export type ShutdownHook = () => Promise<void> | void;

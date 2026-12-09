@@ -5,10 +5,8 @@ const globalForRedis = globalThis as unknown as { redis: Redis | null | undefine
 
 function createRedisClient(): Redis | null {
   if (!process.env.REDIS_URL) {
-    // Hard requirement in production — see docs/architecture/redis.md.
-    // Without it, presence is per-instance, queues run inline, and rate
-    // limiting / caching fall back to in-process memory (lost on restart,
-    // not shared across instances).
+    // Redis is required in production: the web app enqueues jobs and the worker process runs them.
+    // Without it, queues fall back to in-process mode (unit tests and scripts only).
     if (process.env.NODE_ENV === "production") {
       logger.warn(
         "REDIS_URL is not set in production — running in degraded in-process mode (presence per-instance, queues inline, rate-limit/cache not shared)",
@@ -53,14 +51,14 @@ if (process.env.NODE_ENV !== "production") {
 /**
  * BullMQ requires `maxRetriesPerRequest: null` on its connection (workers issue
  * blocking commands). The shared `redis` client above keeps a finite retry count
- * for cache/rate-limit/presence, so queues use these OWN connection options
+ * for plain commands, so queues use these OWN connection options
  * instead — BullMQ instantiates a fresh connection per queue/worker from them.
  * `null` when REDIS_URL is unset (queues then fall back to in-process mode).
  */
 export function createBullConnection(url = process.env.REDIS_URL): RedisOptions | null {
   if (!url) return null;
   const u = new URL(url);
-  // ioredis reads the same /N from the URL for the shared client: queues and probeExportJob's lock read must agree
+  // ioredis reads the same /N from the URL for the shared client: the shared client and the queues must agree on the database
   const db = Number(u.pathname.slice(1));
   return {
     ...(u.pathname.length > 1 && Number.isInteger(db) ? { db } : {}),

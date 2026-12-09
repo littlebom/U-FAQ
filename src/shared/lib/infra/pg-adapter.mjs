@@ -15,7 +15,7 @@ const UNSET_URL = "postgresql://unset:unset@127.0.0.1:5/database_url_is_not_set"
  *   prisma migrate (Rust engine)  → เข้ารหัส **ไม่ตรวจ** ใบรับรอง
  *   แอปตอนรัน (adapter-pg / node-postgres) → เข้ารหัส **และตรวจ**
  *
- * บนเครื่องที่ Postgres เปิด TLS ด้วยใบ self-signed (uskill-prod) migration จึง
+ * บนเครื่องที่ Postgres เปิด TLS ด้วยใบ self-signed ตัว migration จึง
  * ลงครบแต่ query ตอนรันล้มทั้งหมดด้วย "self-signed certificate" — และล้มแบบเงียบ
  * เพราะผู้เรียกหลายที่ catch แล้วคืนค่าว่าง หน้าเว็บจึงขึ้น 200 พร้อมข้อมูลเปล่า
  *
