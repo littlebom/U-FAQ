@@ -12,6 +12,13 @@ export {
 } from "./_internal/article.service";
 export { createCategory, deleteCategory, listCategories, reorderCategories, updateCategory } from "./_internal/category.service";
 export { makeExcerpt, prepareArticle, sanitizeHtml, toPlainText } from "./_internal/html";
+export {
+  getPublicArticle,
+  getPublicCategory,
+  listPublicArticles,
+  listPublicCategories,
+  recordArticleView,
+} from "./_internal/public.service";
 // Server code (route handlers, Portal pages) takes the path helpers from here, not from index.ts: index.ts also exports
 // the admin client components, and importing it would pull the editor into the Portal's and the db tests' module graph.
 export { articlePath, categoryPath, decodeSlug } from "./_internal/paths";
