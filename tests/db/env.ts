@@ -10,9 +10,9 @@ if (!dbName.includes("test")) {
 }
 
 process.env.DATABASE_URL = db;
-process.env.REDIS_URL = process.env.UFAQ_TEST_REDIS_URL ?? "redis://localhost:6380/15";
-process.env.MAILPIT_API ??= "http://localhost:8026";
-process.env.SMTP_HOST = "localhost";
+process.env.REDIS_URL = process.env.UFAQ_TEST_REDIS_URL ?? "redis://127.0.0.1:6380/15";
+process.env.MAILPIT_API ??= "http://127.0.0.1:8026";
+process.env.SMTP_HOST = "127.0.0.1";
 process.env.SMTP_PORT = process.env.MAILPIT_SMTP_PORT ?? "1026";
 process.env.SMTP_USER = "";
 process.env.SMTP_PASS = "";
