@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fakeEmbedding, fakeProvider } from "./fake";
+import { FAKE_FAIL_MARK, fakeEmbedding, fakeProvider } from "./fake";
 import { dot } from "./vector";
 
 describe("fake provider", () => {
@@ -28,5 +28,10 @@ describe("fake provider", () => {
       inputTokens: 7,
       outputTokens: 13,
     });
+  });
+
+  it("fails like a model outage when the prompt carries the fail mark", async () => {
+    expect(FAKE_FAIL_MARK).toBe("[[fail]]");
+    await expect(fakeProvider.generateText({ system: "s", prompt: `หัวข้อ ${FAKE_FAIL_MARK}` })).rejects.toThrow("asked to fail");
   });
 });

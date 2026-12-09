@@ -77,6 +77,13 @@ describe("gemini generateText", () => {
     sdk.generateContent.mockResolvedValue({ text: "" });
     await expect(provider().generateText({ system: "s", prompt: "p" })).rejects.toThrow(/no text/);
   });
+
+  it("refuses an answer that stopped early, and accepts one that finished", async () => {
+    sdk.generateContent.mockResolvedValue({ text: "<p>Half an ans", candidates: [{ finishReason: "MAX_TOKENS" }] });
+    await expect(provider().generateText({ system: "s", prompt: "p" })).rejects.toThrow("the model stopped early: MAX_TOKENS");
+    sdk.generateContent.mockResolvedValue({ text: "Done", candidates: [{ finishReason: "STOP" }] });
+    expect((await provider().generateText({ system: "s", prompt: "p" })).text).toBe("Done");
+  });
 });
 
 describe("isRetryable", () => {

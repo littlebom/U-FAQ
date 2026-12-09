@@ -76,6 +76,9 @@ export function createGeminiProvider({ apiKey, textModel, sleep = wait }: Gemini
     },
     async generateText({ system, prompt }) {
       const result = await ai.models.generateContent({ model: textModel, contents: prompt, config: { systemInstruction: system } });
+      // An answer cut off by the token limit or a filter is not a translation (plan 1E decision 5). The reason is an enum name, never text.
+      const finishReason = result.candidates?.[0]?.finishReason;
+      if (finishReason && finishReason !== "STOP") throw new Error(`the model stopped early: ${finishReason}`);
       const text = (result.text ?? "").trim();
       if (!text) throw new Error("the model returned no text");
       return {

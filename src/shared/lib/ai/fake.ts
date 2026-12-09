@@ -27,6 +27,9 @@ export function fakeEmbedding(text: string): number[] {
   return normalize(counts);
 }
 
+/** A prompt that contains this makes the fake's generateText fail, so dev and E2E can see a failed translation (plan 1E decision 14). */
+export const FAKE_FAIL_MARK = "[[fail]]";
+
 /** For development, tests and E2E: deterministic, offline. Refused in production (env.ts). */
 export const fakeProvider: AiProvider = {
   name: "fake",
@@ -36,6 +39,7 @@ export const fakeProvider: AiProvider = {
     return texts.map(fakeEmbedding);
   },
   async generateText({ system, prompt }) {
+    if (prompt.includes(FAKE_FAIL_MARK)) throw new Error("the fake model was asked to fail");
     const text = `[fake] ${prompt}`;
     return { text, inputTokens: Array.from(system + prompt).length, outputTokens: Array.from(text).length };
   },
