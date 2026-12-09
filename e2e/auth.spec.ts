@@ -16,7 +16,8 @@ test("a visitor signs in with an email link, sees the account page and deletes t
   await expect(page.getByTestId("account-email")).toHaveText(email);
 
   // A signed-in USER is not staff: the admin area shows the "no access" view instead of redirecting.
-  await page.goto("/admin");
+  const adminResponse = await page.goto("/admin");
+  expect(adminResponse?.status()).toBe(403);
   await expect(page.getByTestId("admin-forbidden")).toBeVisible();
   await page.goto("/th/account");
   await expect(page.getByTestId("account-email")).toHaveText(email);

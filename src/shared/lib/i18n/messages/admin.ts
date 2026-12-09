@@ -9,6 +9,9 @@ export const MESSAGES: Record<string, Message> = {
   },
   "admin.account": { th: "บัญชีของฉัน", en: "My account" },
   "admin.portal": { th: "ไปหน้า Portal", en: "Open the Portal" },
+  "admin.nav.label": { th: "เมนูหลังบ้าน", en: "Admin sections" },
+  "admin.nav.home": { th: "หน้าแรก", en: "Home" },
+  "admin.tools.label": { th: "บัญชีและภาษา", en: "Account and language" },
   "admin.forbidden.title": { th: "ไม่มีสิทธิ์เข้าหน้านี้", en: "You cannot open this page" },
   "admin.forbidden.body": {
     th: "หน้าหลังบ้านสำหรับเจ้าหน้าที่เท่านั้น ถ้าคุณเป็นเจ้าหน้าที่ กรุณาขอให้ผู้ดูแลระบบเพิ่มอีเมลของคุณ",

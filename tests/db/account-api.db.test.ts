@@ -53,6 +53,19 @@ describe("GET /api/v1/admin/me", () => {
 });
 
 describe("PATCH /api/v1/account", () => {
+  it("answers 400 to a body that is not JSON", async () => {
+    const cookie = await signedIn("USER");
+    const res = await patchAccount(
+      new Request(`${BASE}/api/v1/account`, {
+        method: "PATCH",
+        headers: { cookie, origin: BASE, "content-type": "application/json" },
+        body: "{nope",
+      }),
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ success: false, error: { code: "BAD_REQUEST" } });
+  });
+
   it("changes the name and language and sets the locale cookie", async () => {
     const res = await patchAccount(accountRequest({ name: "  Malee  ", locale: "en" }, await signedIn("USER")));
     expect(res.status).toBe(200);

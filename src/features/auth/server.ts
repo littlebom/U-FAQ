@@ -7,6 +7,7 @@ export { wouldRemoveLastAdmin, type Role } from "./_internal/policies";
 export { startMagicLinkWorker } from "./_internal/magic-link-queue";
 export { authorize, STAFF_ROLES, type Authorization, type CurrentUser } from "./_internal/authorize";
 export { getCurrentUser, requireRole } from "./_internal/session";
+export { requireStaffPage } from "./_internal/page-guard";
 export { profileInput, updateProfile, type ProfileInput } from "./_internal/account.service";
 export { createAdmin } from "./_internal/admin-create";
 export { loginErrorKey, safeCallbackPath } from "./_internal/login-helpers";
