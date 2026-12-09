@@ -25,7 +25,12 @@ export const auth = betterAuth({
   baseURL: env.appUrl,
   secret: env.secret,
   database: prismaAdapter(prisma, { provider: "postgresql" }),
-  advanced: { database: { generateId: "uuid" } },
+  advanced: {
+    database: { generateId: "uuid" },
+    // The rate limiter's client IP: one header our reverse proxy sets (CLIENT_IP_HEADER) and, for an appending proxy chain,
+    // our proxies' addresses (TRUSTED_PROXIES). See README "Production: client IP and rate limits".
+    ipAddress: env.ipAddress,
+  },
   emailAndPassword: { enabled: true, disableSignUp: true },
   socialProviders: env.entra
     ? {
@@ -59,6 +64,8 @@ export const auth = betterAuth({
     },
   },
   rateLimit: { storage: "database" },
+  // PATCH /api/v1/account is the one way to change a profile: it validates the name and language
+  disabledPaths: ["/update-user"],
   databaseHooks: {
     session: {
       create: {
@@ -75,6 +82,7 @@ export const auth = betterAuth({
   plugins: [
     magicLink({
       expiresIn: MAGIC_LINK_MINUTES * 60,
+      storeToken: "hashed", // the verifications table keeps a SHA-256 of the token, never the token itself
       sendMagicLink: async ({ email, url }) => {
         try {
           await enqueueMagicLink({ email, url });

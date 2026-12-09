@@ -62,6 +62,33 @@ docker compose --profile app up -d --build --wait
 
 To send real mail from the containers, set `CONTAINER_SMTP_HOST`, `CONTAINER_SMTP_PORT`, `CONTAINER_SMTP_USER` and `CONTAINER_SMTP_PASS`.
 
+Create the backup admin (or reset its password) inside the running web container:
+
+```bash
+docker compose --profile app exec -e ADMIN_PASSWORD='…' web npm run admin:create -- --email you@example.com
+```
+
+`npm run mail:test` runs the same way.
+
+## Production: client IP and rate limits
+
+Sign-in, email-link and password endpoints are rate-limited per client IP. The app only sees request headers, and Next.js
+keeps an `X-Forwarded-For` header the client sent itself, so **the app must not be reachable directly from the internet**:
+put it behind a reverse proxy that is the only way in (publish port 3000 on 127.0.0.1 or an internal network only), and
+tell the app where that proxy writes the client address. Pick one:
+
+- **The proxy overwrites one header (recommended).** nginx: `proxy_set_header X-Real-IP $remote_addr;`, then set
+  `CLIENT_IP_HEADER=x-real-ip`. The header must be one the proxy always sets, replacing whatever the client sent.
+- **The proxy appends to `X-Forwarded-For`** (nginx `$proxy_add_x_forwarded_for`, most load balancers and CDNs). Set
+  `TRUSTED_PROXIES` to the addresses or CIDR ranges of your own proxies, e.g. `TRUSTED_PROXIES=172.18.0.0/16,203.0.113.10`.
+  The rate limiter then walks the chain from the right, skips those proxies and uses the first other address, so a
+  value the client put at the left is ignored. List only your proxies, not a range that also holds clients.
+
+With neither set, only a single-value `X-Forwarded-For` is used (a multi-value chain falls back to one shared bucket per
+endpoint, which is stricter, not looser). That is correct only behind a proxy that replaces `X-Forwarded-For` with the
+client address (`proxy_set_header X-Forwarded-For $remote_addr;`). An invalid `CLIENT_IP_HEADER` or `TRUSTED_PROXIES`
+stops the app at start.
+
 ## Ports in development
 
 PostgreSQL 5433, Redis 6380, Mailpit SMTP 1026, Mailpit UI 8026, web 3000.

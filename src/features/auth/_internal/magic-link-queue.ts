@@ -1,7 +1,7 @@
 import { logger } from "@/shared/lib/infra/logger";
 import { prisma } from "@/shared/lib/infra/prisma";
 import { defineQueue } from "@/shared/lib/infra/queue/define-queue";
-import { deliverMagicLink } from "./magic-link-mail";
+import { MAGIC_LINK_MINUTES, deliverMagicLink } from "./magic-link-mail";
 import { magicLinkAllowed } from "./policies";
 
 /** A requested sign-in link. Holds a live token: never log it. */
@@ -12,14 +12,18 @@ export interface MagicLinkJob {
 
 const errFields = (err: unknown): Record<string, unknown> => ({ err: err instanceof Error ? err.name : typeof err });
 
+/** finished jobs (they hold `{ email, url }`) live no longer than the link they carry */
+const KEEP_SECONDS = MAGIC_LINK_MINUTES * 60;
+
 const magicLinkQueue = defineQueue<MagicLinkJob>({
   name: "auth-magic-link",
   defaultJobOptions: {
     attempts: 3,
     backoff: { type: "exponential", delay: 5_000 },
-    // the job data carries a sign-in token: drop finished jobs at once, keep few failed ones
-    removeOnComplete: true,
-    removeOnFail: 50,
+    // the job data carries a sign-in token: keep finished jobs no longer than a link lives. BullMQ evicts aged jobs when a
+    // later job of the same kind finishes (no timer), so failed ones are also capped at 50.
+    removeOnComplete: { age: KEEP_SECONDS },
+    removeOnFail: { age: KEEP_SECONDS, count: 50 },
   },
 });
 

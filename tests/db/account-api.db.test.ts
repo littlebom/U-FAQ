@@ -73,3 +73,12 @@ describe("PATCH /api/v1/account", () => {
     expect((await prisma.user.findUniqueOrThrow({ where: { email: "user@example.com" } })).role).toBe("USER");
   });
 });
+
+describe("better-auth /update-user", () => {
+  it("is disabled (404): PATCH /api/v1/account is the only way to change a profile", async () => {
+    const cookie = await signedIn("USER");
+    const res = await auth.handler(authRequest("/update-user", { body: { name: "x".repeat(500) }, cookie }));
+    expect(res.status).toBe(404);
+    expect((await prisma.user.findUniqueOrThrow({ where: { email: "user@example.com" } })).name).toBe("user");
+  });
+});

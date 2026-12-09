@@ -13,6 +13,7 @@ export const MESSAGES: Record<string, Message> = {
   "account.saved": { th: "บันทึกแล้ว", en: "Saved" },
   "account.saveFailed": { th: "บันทึกไม่สำเร็จ กรุณาลองใหม่", en: "Could not save. Please try again." },
   "account.language": { th: "ภาษา", en: "Language" },
+  "account.languageFailed": { th: "เปลี่ยนภาษาไม่สำเร็จ กรุณาลองใหม่", en: "Could not change the language. Please try again." },
   "account.admin": { th: "ไปหน้าหลังบ้าน", en: "Go to the admin area" },
   "account.signOut": { th: "ออกจากระบบ", en: "Sign out" },
   "account.delete": { th: "ลบบัญชี", en: "Delete account" },

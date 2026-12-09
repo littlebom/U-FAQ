@@ -111,6 +111,15 @@ describe("email sign-in link: the link", () => {
     expect(user).toMatchObject({ role: "USER", isActive: true, emailVerified: true });
   });
 
+  it("stores only a hash of the token", async () => {
+    await requestLink("hashed@example.com");
+    const token = new URL(enqueue.mock.calls[0][0].url).searchParams.get("token")!;
+    const rows = await prisma.verification.findMany({ select: { identifier: true } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].identifier).toMatch(/^magic-link:/);
+    expect(rows[0].identifier).not.toContain(token);
+  });
+
   it("works once: the second click is refused", async () => {
     await requestLink("once@example.com");
     const { url } = enqueue.mock.calls[0][0];

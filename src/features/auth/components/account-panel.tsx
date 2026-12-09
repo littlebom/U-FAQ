@@ -18,13 +18,18 @@ const FIELD =
   "h-11 w-full rounded-[10px] border border-transparent bg-soft px-3.5 text-[15px] text-ink outline-none focus:border-brand focus:bg-surface";
 const BUTTON = "flex h-11 items-center justify-center rounded-[12px] px-5 text-[15px] font-bold disabled:opacity-60";
 
+/** true when the server saved the change; false on a refusal or a network failure (never throws) */
 async function patchAccount(body: { name?: string; locale?: Locale }): Promise<boolean> {
-  const res = await fetch("/api/v1/account", {
-    method: "PATCH",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  return res.ok;
+  try {
+    const res = await fetch("/api/v1/account", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 /** Spec §9: name, language, sign out, delete account. Staff also get a link to /admin. */
@@ -32,6 +37,7 @@ export function AccountPanel({ user, locale }: { user: AccountPanelUser; locale:
   const t = useT();
   const [name, setName] = useState(user.name);
   const [nameState, setNameState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+  const [languageState, setLanguageState] = useState<"idle" | "saving" | "failed">("idle");
   const [confirming, setConfirming] = useState(false);
   const [understood, setUnderstood] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -45,8 +51,9 @@ export function AccountPanel({ user, locale }: { user: AccountPanelUser; locale:
 
   const changeLanguage = async (next: Locale) => {
     if (next === user.locale) return;
+    setLanguageState("saving");
     if (await patchAccount({ locale: next })) window.location.assign(`/${next}/account`);
-    else setNameState("failed");
+    else setLanguageState("failed");
   };
 
   const signOut = async () => {
@@ -105,16 +112,26 @@ export function AccountPanel({ user, locale }: { user: AccountPanelUser; locale:
         </div>
       </form>
 
-      <label className="flex flex-col gap-1.5 text-[13.5px] font-semibold">
-        {t("account.language")}
-        <select value={user.locale} onChange={(e) => void changeLanguage(e.target.value as Locale)} className={FIELD}>
-          {LOCALES.map((option) => (
-            <option key={option} value={option}>
-              {t(`lang.${option}`)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="flex flex-col gap-1.5">
+        <label className="flex flex-col gap-1.5 text-[13.5px] font-semibold">
+          {t("account.language")}
+          <select
+            value={user.locale}
+            disabled={languageState === "saving"}
+            onChange={(e) => void changeLanguage(e.target.value as Locale)}
+            className={FIELD}
+          >
+            {LOCALES.map((option) => (
+              <option key={option} value={option}>
+                {t(`lang.${option}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span role="status" className="text-[13.5px] text-ink-muted">
+          {languageState === "failed" ? t("account.languageFailed") : ""}
+        </span>
+      </div>
 
       <div className="flex flex-wrap gap-3">
         {user.role !== "USER" ? (
