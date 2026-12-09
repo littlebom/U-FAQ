@@ -28,6 +28,8 @@ export interface AdminTranslation {
   excerpt: string | null;
   content: string;
   status: ArticleStatus;
+  /** true while the text is an AI draft that no person has saved yet (spec §6) */
+  aiDrafted: boolean;
   publishedAt: string | null;
   updatedAt: string;
 }
@@ -96,3 +98,9 @@ export type PublicArticleResult =
   | { kind: "found"; article: PublicArticle }
   | { kind: "redirect"; slug: string }
   | { kind: "missing" };
+
+/** Why a translation draft was not written. MODEL: the model failed on every attempt. */
+export type DraftFailure = "MODEL" | "EN_PUBLISHED" | "EN_CHANGED" | "TH_EMPTY" | "NOT_FOUND";
+
+/** The answer of GET /api/v1/admin/articles/[id]/translation-draft (plan 1E decision 8). */
+export type DraftStatus = { state: "idle" } | { state: "running" } | { state: "done" } | { state: "failed"; reason: DraftFailure };

@@ -9,8 +9,8 @@ const article: AdminArticle = {
   sortOrder: 4,
   viewCount: 0,
   updatedAt: "2026-12-09T00:00:00.000Z",
-  th: { title: "ไทย", slug: "ไทย-ab12cd", excerpt: null, content: "<p>ไทย</p>", status: "PUBLISHED", publishedAt: null, updatedAt: "" },
-  en: { title: "English", slug: "english-ab12cd", excerpt: "Short", content: "<p>English</p>", status: "DRAFT", publishedAt: null, updatedAt: "" },
+  th: { title: "ไทย", slug: "ไทย-ab12cd", excerpt: null, content: "<p>ไทย</p>", status: "PUBLISHED", aiDrafted: false, publishedAt: null, updatedAt: "" },
+  en: { title: "English", slug: "english-ab12cd", excerpt: "Short", content: "<p>English</p>", status: "DRAFT", aiDrafted: false, publishedAt: null, updatedAt: "" },
 };
 
 describe("toFormState", () => {

@@ -26,6 +26,7 @@ export interface SavedArticle {
 }
 
 const EN_RULE = "ฉบับภาษาอังกฤษเผยแพร่ได้เมื่อฉบับภาษาไทยเผยแพร่อยู่เท่านั้น";
+const AI_DRAFT_RULE = "ฉบับภาษาอังกฤษเป็นร่างจาก AI กรุณาตรวจแก้และบันทึกก่อนเผยแพร่";
 
 function toAdminTranslation(row: TranslationRow): AdminTranslation {
   return {
@@ -34,6 +35,7 @@ function toAdminTranslation(row: TranslationRow): AdminTranslation {
     excerpt: row.excerpt,
     content: row.content,
     status: row.status,
+    aiDrafted: row.aiDrafted,
     publishedAt: row.publishedAt?.toISOString() ?? null,
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -71,7 +73,7 @@ function contentFields(input: TranslationInput, status: ArticleStatus) {
 }
 
 /** A slug nobody uses in this language. generateSlug adds a random suffix, so a second try is already rare. */
-async function uniqueSlug(tx: Prisma.TransactionClient, locale: Locale, title: string): Promise<string> {
+export async function uniqueSlug(tx: Prisma.TransactionClient, locale: Locale, title: string): Promise<string> {
   for (let attempt = 0; attempt < 5; attempt++) {
     const slug = generateSlug(title);
     const taken = await tx.articleTranslation.findUnique({ where: { locale_slug: { locale, slug } }, select: { id: true } });
@@ -241,6 +243,16 @@ export async function updateArticle(userId: string, id: string, input: UpdateArt
         ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
       },
     });
+
+    if (input.en?.status === "PUBLISHED") {
+      // Spec §6 step 5: an AI draft is published only after a staff save. Read here, under the article row lock the
+      // update above took: a draft job that finished just before this save (it takes the same lock) is seen.
+      const storedEn = await tx.articleTranslation.findUnique({
+        where: { articleId_locale: { articleId: id, locale: "en" } },
+        select: { aiDrafted: true },
+      });
+      if (storedEn?.aiDrafted) throw new AppError("AI_DRAFT_NEEDS_REVIEW", AI_DRAFT_RULE, 422);
+    }
 
     if (thFields) {
       await tx.articleTranslation.update({

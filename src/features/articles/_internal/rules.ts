@@ -38,3 +38,22 @@ export function publishFields(previous: { publishedAt: Date | null } | null, sta
 export function pickTranslation<T extends { locale: Locale }>(published: readonly T[], locale: Locale): T | null {
   return published.find((t) => t.locale === locale) ?? published.find((t) => t.locale === "th") ?? null;
 }
+
+export type DraftBlock = "EN_PUBLISHED" | "EN_CHANGED";
+
+/**
+ * Whether an AI draft may be written over this English translation (plan 1E decision 6). `en` is null when the article
+ * has none; `version` is its updatedAt as an ISO string; `enVersion` is the version the person saw when asking for the
+ * draft (null: there was no English). A published English is never written. An English a person saved after the
+ * request is not overwritten, and one a person deleted after the request is not created again; one that is still an
+ * unreviewed AI draft may be overwritten.
+ */
+export function draftBlock(
+  en: { status: ArticleStatus; aiDrafted: boolean; version: string } | null,
+  enVersion: string | null,
+): DraftBlock | null {
+  if (!en) return enVersion === null ? null : "EN_CHANGED";
+  if (en.status === "PUBLISHED") return "EN_PUBLISHED";
+  if (en.aiDrafted) return null;
+  return en.version === enVersion ? null : "EN_CHANGED";
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickTranslation, publishFields, resolveEnglishStatus } from "./rules";
+import { draftBlock, pickTranslation, publishFields, resolveEnglishStatus } from "./rules";
 
 describe("resolveEnglishStatus (spec §4)", () => {
   it("refuses to publish English while Thai is a draft", () => {
@@ -69,5 +69,26 @@ describe("pickTranslation", () => {
   it("falls back to Thai, and to null when nothing is published", () => {
     expect(pickTranslation([th], "en")).toBe(th);
     expect(pickTranslation([], "en")).toBeNull();
+  });
+});
+
+describe("draftBlock (plan 1E decision 6)", () => {
+  const draft = { status: "DRAFT" as const, aiDrafted: false, version: "2026-12-09T01:00:00.000Z" };
+
+  it("lets a draft be written when there is no English, or English is the version the person confirmed", () => {
+    expect(draftBlock(null, null)).toBeNull();
+    expect(draftBlock(draft, "2026-12-09T01:00:00.000Z")).toBeNull();
+  });
+
+  it("never lets a published English be written", () => {
+    expect(draftBlock({ ...draft, status: "PUBLISHED" }, draft.version)).toBe("EN_PUBLISHED");
+    expect(draftBlock({ ...draft, status: "PUBLISHED", aiDrafted: true }, null)).toBe("EN_PUBLISHED");
+  });
+
+  it("stops when a person saved or deleted English after the request, but not for an unreviewed AI draft", () => {
+    expect(draftBlock(null, "2026-12-09T01:00:00.000Z")).toBe("EN_CHANGED");
+    expect(draftBlock(draft, "2026-12-09T00:00:00.000Z")).toBe("EN_CHANGED");
+    expect(draftBlock(draft, null)).toBe("EN_CHANGED");
+    expect(draftBlock({ ...draft, aiDrafted: true }, "2026-12-09T00:00:00.000Z")).toBeNull();
   });
 });
