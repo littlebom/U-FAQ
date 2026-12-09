@@ -16,6 +16,7 @@ export { createCategory, deleteCategory, listCategories, reorderCategories, upda
 export { makeExcerpt, prepareArticle, sanitizeHtml, toPlainText } from "./_internal/html";
 export {
   getPublicArticle,
+  getPublicArticleLinks,
   getPublicCategory,
   listPublicArticles,
   listPublicCategories,

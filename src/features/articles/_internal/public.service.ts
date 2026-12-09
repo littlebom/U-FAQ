@@ -108,6 +108,18 @@ export async function listPublicArticles(params: {
   });
 }
 
+/** The links of these articles in `locale`, for search results: listed articles only (hidden categories and drafts are not). */
+export async function getPublicArticleLinks(locale: Locale, ids: readonly string[]): Promise<Map<string, PublicArticleLink>> {
+  const out = new Map<string, PublicArticleLink>();
+  if (ids.length === 0) return out;
+  const rows = await prisma.article.findMany({ where: { ...LISTED, id: { in: [...ids] } }, include: LINK_INCLUDE });
+  for (const row of rows) {
+    const link = toLink(row, locale);
+    if (link) out.set(row.id, link);
+  }
+  return out;
+}
+
 /**
  * The article for `/[locale]/a/[slug]` (spec §6, plan decision 9).
  * - A published translation in `locale` has this slug: found.
