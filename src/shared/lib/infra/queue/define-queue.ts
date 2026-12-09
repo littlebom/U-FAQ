@@ -34,6 +34,27 @@ export interface QueueDef {
   defaultJobOptions?: DefaultJobOptions;
   /** `globalThis` property that holds the in-process running set · omitted → a set in this module instance */
   inlineGlobalKey?: string;
+  /** how long `enqueue` waits for Redis to accept a job before it throws `QueueUnavailableError` · default 3000 ms */
+  enqueueTimeoutMs?: number;
+}
+
+const DEFAULT_ENQUEUE_TIMEOUT_MS = 3000;
+
+/** Redis did not accept the job in time. Carries the queue name only — never job data. */
+export class QueueUnavailableError extends Error {
+  constructor(queueName: string) {
+    super(`Queue "${queueName}" is unavailable (Redis did not respond in time)`);
+    this.name = "QueueUnavailableError";
+  }
+}
+
+/** Race `promise` against a timer; the timer is always cleared once either side settles. */
+export function withTimeout<R>(promise: Promise<R>, ms: number, onTimeout: () => Error): Promise<R> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(onTimeout()), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
 export interface WorkerDef<T> {
@@ -149,7 +170,9 @@ export function defineQueue<T>(def: QueueDef): QueueHandle<T> {
       const opts = spec.jobId !== undefined || spec.jobOptions ? { ...(spec.jobId !== undefined ? { jobId: spec.jobId } : {}), ...spec.jobOptions } : undefined;
       // BullMQ's generic name type is keyed on the data type; every module passes plain strings
       const add = q.add.bind(q) as unknown as (name: string, data: T, opts?: JobsOptions) => Promise<Job<T>>;
-      const job = opts ? await add(spec.jobName, data, opts) : await add(spec.jobName, data);
+      // ioredis retries forever (maxRetriesPerRequest: null), so a down Redis would leave `add` pending: fail fast instead
+      const adding = opts ? add(spec.jobName, data, opts) : add(spec.jobName, data);
+      const job = await withTimeout(adding, def.enqueueTimeoutMs ?? DEFAULT_ENQUEUE_TIMEOUT_MS, () => new QueueUnavailableError(def.name));
       return { status: "queued", job };
     },
 
