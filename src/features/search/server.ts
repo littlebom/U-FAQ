@@ -7,3 +7,4 @@ export { searchArticles, searchKnowledge } from "./_internal/search.service";
 export type { KnowledgeChunk, SearchHit, SearchResult } from "./_internal/types";
 export { checkSearchRateLimit } from "./_internal/rate-limit";
 export { searchApiQuery } from "./_internal/validation";
+export { SearchResults } from "./components/search-results";

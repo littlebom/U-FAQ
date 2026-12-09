@@ -1,13 +1,14 @@
 import { notFound } from "next/navigation";
 import { ArticleList, CategoryCards, listPublicArticles, listPublicCategories } from "@/features/articles/server";
 import { PortalHeader } from "@/shared/components/portal-header";
+import { SearchBox } from "@/shared/components/search-box";
 import { isLocale } from "@/shared/lib/i18n/config";
 import { makeT } from "@/shared/lib/i18n/translate";
 
 // The page reads the database: without this line Next prerenders /th and /en at build time (plan decision 10).
 export const dynamic = "force-dynamic";
 
-/** The Portal home: the categories and the most read articles. The search box comes with plan 1D. */
+/** The Portal home: the search box, the categories and the most read articles (spec §9). */
 export default async function PortalHome({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
@@ -26,6 +27,7 @@ export default async function PortalHome({ params }: { params: Promise<{ locale:
             <h1>{t("site.name")}</h1>
             <p className="sec-sub">{t("site.tagline")}</p>
           </div>
+          <SearchBox locale={locale} className="mt-5" />
         </div>
 
         <section className="faq" aria-labelledby="home-categories">

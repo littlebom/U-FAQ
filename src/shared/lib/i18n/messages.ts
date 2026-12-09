@@ -6,6 +6,7 @@ import { MESSAGES as account } from "./messages/account";
 import { MESSAGES as admin } from "./messages/admin";
 import { MESSAGES as content } from "./messages/content";
 import { MESSAGES as portal } from "./messages/portal";
+import { MESSAGES as search } from "./messages/search";
 
 /**
  * UI message dictionary (Thai / English): the one source of system UI strings. Not for content (articles, categories),
@@ -24,4 +25,5 @@ export const UI_MESSAGES: Record<string, Message> = {
   ...admin,
   ...content,
   ...portal,
+  ...search,
 };
