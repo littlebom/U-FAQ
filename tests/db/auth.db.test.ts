@@ -132,7 +132,7 @@ describe("email sign-in link: the link", () => {
 
 describe("password sign-in", () => {
   it("signs in a credential account and refuses it once it is inactive", async () => {
-    const user = await createCredentialUser({ email: "admin@example.com", password: "a-long-password-1", role: "ADMIN" });
+    const user = await createCredentialUser({ email: "admin@example.com", password: "a-long-password-1", role: "STAFF" });
     const ok = await auth.handler(authRequest("/sign-in/email", { body: { email: "admin@example.com", password: "a-long-password-1" } }));
     expect(ok.status).toBe(200);
     expect(cookiesOf(ok)).toContain("better-auth.session_token=");
@@ -177,7 +177,7 @@ describe("delete account", () => {
     const cookie = await signIn("only@example.com", "a-long-password-1");
 
     const res = await auth.handler(authRequest("/delete-user", { body: {}, cookie }));
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ code: "LAST_ADMIN" });
     expect(await prisma.user.count({ where: { id: admin.id } })).toBe(1);
   });

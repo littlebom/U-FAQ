@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { localeFromCallbackURL, magicLinkAllowed, mapMicrosoftProfile, wouldRemoveLastAdmin } from "./policies";
+import { leavesActiveAdmins, localeFromCallbackURL, magicLinkAllowed, mapMicrosoftProfile, wouldRemoveLastAdmin } from "./policies";
 
 describe("magicLinkAllowed", () => {
   it("allows an unknown address (it becomes a new USER) and an active USER", () => {
@@ -51,5 +51,22 @@ describe("wouldRemoveLastAdmin", () => {
     expect(wouldRemoveLastAdmin({ role: "ADMIN", isActive: true, activeAdminCount: 2 })).toBe(false);
     expect(wouldRemoveLastAdmin({ role: "ADMIN", isActive: false, activeAdminCount: 1 })).toBe(false);
     expect(wouldRemoveLastAdmin({ role: "STAFF", isActive: true, activeAdminCount: 1 })).toBe(false);
+  });
+});
+
+describe("leavesActiveAdmins", () => {
+  const admin = { role: "ADMIN", isActive: true } as const;
+
+  it("is true when an active ADMIN is demoted or closed", () => {
+    expect(leavesActiveAdmins(admin, { role: "STAFF", isActive: true })).toBe(true);
+    expect(leavesActiveAdmins(admin, { role: "USER", isActive: true })).toBe(true);
+    expect(leavesActiveAdmins(admin, { role: "ADMIN", isActive: false })).toBe(true);
+  });
+
+  it("is false when the account stays an active ADMIN, or was not one", () => {
+    expect(leavesActiveAdmins(admin, admin)).toBe(false);
+    expect(leavesActiveAdmins({ role: "ADMIN", isActive: false }, { role: "STAFF", isActive: false })).toBe(false);
+    expect(leavesActiveAdmins({ role: "STAFF", isActive: true }, { role: "USER", isActive: false })).toBe(false);
+    expect(leavesActiveAdmins({ role: "STAFF", isActive: true }, admin)).toBe(false);
   });
 });

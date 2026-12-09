@@ -56,6 +56,23 @@ describe("createAdmin", () => {
     expect(await verifyPassword({ hash: accounts[0].password!, password: "second-long-password" })).toBe(true);
   });
 
+  it("signs a former USER out and voids their email links when it makes them an ADMIN", async () => {
+    const reader = await prisma.user.create({ data: { email: "reader@example.com", name: "Reader", emailVerified: true } });
+    await prisma.session.create({ data: { userId: reader.id, token: "reader-session", expiresAt: new Date(Date.now() + 3_600_000) } });
+    await prisma.verification.create({
+      data: {
+        identifier: "magic-link:hash-1",
+        value: JSON.stringify({ type: "magic-link", email: "reader@example.com" }),
+        expiresAt: new Date(Date.now() + 900_000),
+      },
+    });
+
+    await createAdmin({ email: "reader@example.com", password: "a-very-long-password" });
+
+    expect(await prisma.session.count({ where: { userId: reader.id } })).toBe(0);
+    expect(await prisma.verification.count()).toBe(0);
+  });
+
   it("refuses a password shorter than 12 characters and a bad email", async () => {
     await expect(createAdmin({ email: "a@example.com", password: "short" })).rejects.toThrow(/12/);
     await expect(createAdmin({ email: "not-an-email", password: "a-very-long-password" })).rejects.toThrow(/email/i);

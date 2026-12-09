@@ -34,7 +34,12 @@ export function mapMicrosoftProfile(profile: { email?: string | null; preferred_
   return email ? { email, emailVerified: true } : {};
 }
 
-/** The rule shared by account deletion (here) and by disabling or demoting in /admin/users (plan 1F). */
+/** The rule shared by account deletion (auth.ts) and by closing or demoting in /admin/users (users.service.ts). */
 export function wouldRemoveLastAdmin(target: { role: Role; isActive: boolean; activeAdminCount: number }): boolean {
   return target.role === "ADMIN" && target.isActive && target.activeAdminCount <= 1;
+}
+
+/** Whether a change takes an account out of the set of active ADMINs. */
+export function leavesActiveAdmins(before: { role: Role; isActive: boolean }, after: { role: Role; isActive: boolean }): boolean {
+  return before.role === "ADMIN" && before.isActive && !(after.role === "ADMIN" && after.isActive);
 }
