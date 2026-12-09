@@ -1,0 +1,29 @@
+import type { Message } from "../messages";
+
+/** The public Portal: home, category and article pages. */
+export const MESSAGES: Record<string, Message> = {
+  "portal.account": { th: "บัญชีของฉัน", en: "My account" },
+  "portal.categories": { th: "หมวดหมู่", en: "Categories" },
+  "portal.noCategories": { th: "ยังไม่มีหมวดหมู่", en: "No categories yet" },
+  "portal.popular": { th: "บทความที่มีผู้อ่านมาก", en: "Most read" },
+  "portal.count": { th: "{count} บทความ", en: "{count} articles" },
+  "portal.countOne": { th: "{count} บทความ", en: "{count} article" },
+  "portal.empty": { th: "ยังไม่มีบทความในหมวดนี้", en: "No articles in this category yet" },
+  "portal.type.FAQ": { th: "คำถามที่พบบ่อย", en: "Frequently asked questions" },
+  "portal.type.GUIDE": { th: "คู่มือ", en: "Guides" },
+  "portal.back.home": { th: "กลับหน้าแรก", en: "Back to the home page" },
+  "portal.back.category": { th: "กลับไปหมวด {name}", en: "Back to {name}" },
+  "portal.toc": { th: "ในหน้านี้", en: "On this page" },
+  "portal.thaiOnly": {
+    th: "บทความนี้ยังไม่มีฉบับภาษาอังกฤษ จึงแสดงฉบับภาษาไทย",
+    en: "This article is not available in English yet. The Thai version is shown.",
+  },
+  "portal.thaiBadge": { th: "ภาษาไทย", en: "In Thai" },
+  "portal.updated": { th: "ปรับปรุงล่าสุด {date}", en: "Last updated {date}" },
+  "portal.related": { th: "บทความอื่นในหมวดนี้", en: "More in this category" },
+  "portal.notFound.title": { th: "ไม่พบหน้านี้", en: "Page not found" },
+  "portal.notFound.body": {
+    th: "หน้านี้อาจถูกย้าย ถูกลบ หรือยังไม่เผยแพร่",
+    en: "It may have been moved, removed, or not published yet.",
+  },
+};

@@ -5,20 +5,30 @@ Design: `docs/superpowers/specs/`. Plans: `docs/superpowers/plans/`.
 
 ## Requirements
 
-Node 22 and Docker.
+Node 22, PostgreSQL 16 or later with pgvector on localhost:5432, `redis-server`, and Mailpit
+(`brew install postgresql@17 pgvector redis mailpit`). Docker is needed only for the container deployment.
 
 ## First run
+
+Once, create the database user and databases (the user must be able to create the `vector` extension):
+
+```bash
+psql -h localhost -d postgres -c "CREATE ROLE ufaq LOGIN SUPERUSER PASSWORD 'ufaq'" \
+  -c "CREATE DATABASE ufaq OWNER ufaq" -c "CREATE DATABASE ufaq_test OWNER ufaq"
+```
+
+Then:
 
 ```bash
 cp .env.example .env
 npm install
-npm run db:up
+npm run services:local
 npm run db:migrate
 ADMIN_PASSWORD='choose-a-long-password' npm run admin:create -- --email you@example.com --name "Your Name"
 npm run dev
 ```
 
-Open http://localhost:3000. Mail sent in development is at http://localhost:8026.
+Open http://localhost:3010 (`npm run dev` serves port 3010; 3000 is left to other projects). Mail sent in development is at http://localhost:8026.
 
 Run the worker in a second terminal:
 
@@ -31,8 +41,8 @@ npm run worker
 | Command | What it does |
 |---|---|
 | `npm run check` | Type-check, lint and unit tests |
-| `npm run test:db` | Tests against the throwaway database, Redis and Mailpit (needs `npm run db:up`) |
-| `npm run test:e2e` | Browser tests on port 3011 against the throwaway database (needs `npm run db:up` and Google Chrome) |
+| `npm run test:db` | Tests against the throwaway database, Redis and Mailpit (needs `npm run services:local`) |
+| `npm run test:e2e` | Browser tests on port 3011 against the throwaway database (needs `npm run services:local` and Google Chrome) |
 | `npm run db:migrate` | Apply migrations to the database in `DATABASE_URL` |
 | `npm run mail:test -- you@example.com` | Send a test email through SMTP |
 | `npm run admin:create -- --email <email>` | Create an ADMIN (or reset one's password). Password from `ADMIN_PASSWORD` |
@@ -53,6 +63,17 @@ Never run `prisma migrate dev` without `--create-only`: on drift it resets the d
   Register the redirect URI `<APP_URL>/api/auth/callback/microsoft` in Entra ID. An admin adds staff by email first.
 - General users: Microsoft 365 or an email link (read it in Mailpit during development).
 - The backup admin: email and password, made by `npm run admin:create`.
+
+## Content
+
+Staff (STAFF and ADMIN) manage content in the admin area:
+
+- `/admin/categories`: add, rename, order, hide and delete categories. The slug is fixed once a category is created.
+- `/admin/articles`: list and filter articles; `/admin/articles/new` writes one. An article has a Thai text and an optional English one, each with its own status and its own address. English can be published only while Thai is published.
+
+Anyone reads published content on the Portal: `/th` and `/en` (home), `/<locale>/c/<category slug>`, `/<locale>/a/<article slug>`. Without a published English text, the English pages show the Thai one.
+
+Article HTML is sanitized when saved and again when shown (`src/features/articles/_internal/html.ts` holds the one allow-list).
 
 ## Running in containers
 
@@ -91,4 +112,10 @@ stops the app at start.
 
 ## Ports in development
 
-PostgreSQL 5433, Redis 6380, Mailpit SMTP 1026, Mailpit UI 8026, web 3000.
+PostgreSQL 5432 (the machine's own server), Redis 6380 and Mailpit SMTP 1026 / UI 8026 (both started by
+`npm run services:local`; Redis gets its own instance so queues never share the default 6379 with other projects), web
+3010, E2E 3011.
+
+Docker is optional in development. `npm run db:up` starts the same services in Docker instead, with PostgreSQL on 5433:
+then set `DATABASE_URL` to port 5433, and `UFAQ_TEST_DATABASE_URL` (read by both `npm run test:db` and
+`npm run test:e2e`) to the `ufaq_test` database on port 5433.

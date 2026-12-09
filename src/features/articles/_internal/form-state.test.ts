@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest";
+import { formProblem, hasEnglish, isBlankHtml, toFormState, toPayload, withStatus } from "./form-state";
+import type { AdminArticle } from "./types";
+
+const article: AdminArticle = {
+  id: "a1",
+  type: "GUIDE",
+  categoryId: "c1",
+  sortOrder: 4,
+  viewCount: 0,
+  updatedAt: "2026-12-09T00:00:00.000Z",
+  th: { title: "ไทย", slug: "ไทย-ab12cd", excerpt: null, content: "<p>ไทย</p>", status: "PUBLISHED", publishedAt: null, updatedAt: "" },
+  en: { title: "English", slug: "english-ab12cd", excerpt: "Short", content: "<p>English</p>", status: "DRAFT", publishedAt: null, updatedAt: "" },
+};
+
+describe("toFormState", () => {
+  it("starts a new article as an FAQ draft without a category", () => {
+    expect(toFormState(null)).toEqual({
+      type: "FAQ",
+      categoryId: "",
+      sortOrder: 0,
+      th: { title: "", excerpt: "", content: "", status: "DRAFT" },
+      en: { title: "", excerpt: "", content: "", status: "DRAFT" },
+    });
+  });
+
+  it("copies a saved article, with empty English fields when there is no English", () => {
+    expect(toFormState(article)).toMatchObject({
+      type: "GUIDE",
+      categoryId: "c1",
+      sortOrder: 4,
+      th: { title: "ไทย", excerpt: "", content: "<p>ไทย</p>", status: "PUBLISHED" },
+      en: { title: "English", excerpt: "Short", status: "DRAFT" },
+    });
+    expect(toFormState({ ...article, categoryId: null, en: null })).toMatchObject({ categoryId: "", en: { title: "", content: "" } });
+  });
+});
+
+describe("isBlankHtml and hasEnglish", () => {
+  it("treats the editor's empty document as blank", () => {
+    expect(isBlankHtml("")).toBe(true);
+    expect(isBlankHtml("<p></p>")).toBe(true);
+    expect(isBlankHtml("<p>&nbsp; </p><p><br></p>")).toBe(true);
+    expect(isBlankHtml("<p>ก</p>")).toBe(false);
+  });
+
+  it("says English exists once it has a title or content", () => {
+    const empty = toFormState(null);
+    expect(hasEnglish(empty)).toBe(false);
+    expect(hasEnglish({ ...empty, en: { ...empty.en, content: "<p></p>", title: " " } })).toBe(false);
+    expect(hasEnglish({ ...empty, en: { ...empty.en, title: "T" } })).toBe(true);
+    expect(hasEnglish({ ...empty, en: { ...empty.en, content: "<p>x</p>" } })).toBe(true);
+  });
+});
+
+describe("withStatus", () => {
+  it("takes English back to draft with Thai, and ignores publishing English beside a Thai draft", () => {
+    const both = withStatus(withStatus(toFormState(article), "th", "PUBLISHED"), "en", "PUBLISHED");
+    expect(both.en.status).toBe("PUBLISHED");
+    const draft = withStatus(both, "th", "DRAFT");
+    expect([draft.th.status, draft.en.status]).toEqual(["DRAFT", "DRAFT"]);
+    expect(withStatus(draft, "en", "PUBLISHED").en.status).toBe("DRAFT");
+  });
+});
+
+describe("formProblem", () => {
+  const filled = toFormState(article);
+
+  it("accepts a complete form and a new Thai draft with only a title", () => {
+    expect(formProblem(filled)).toBeNull();
+    const draft = toFormState(null);
+    expect(formProblem({ ...draft, th: { ...draft.th, title: "ก" } })).toBeNull();
+  });
+
+  it("names what is missing", () => {
+    expect(formProblem({ ...filled, th: { ...filled.th, title: " " } })).toBe("art.problem.thTitle");
+    expect(formProblem({ ...filled, en: { ...filled.en, title: "" } })).toBe("art.problem.enTitle");
+    expect(formProblem({ ...filled, th: { ...filled.th, content: "<p></p>" } })).toBe("content.error.contentRequired");
+    expect(formProblem({ ...filled, en: { ...filled.en, status: "PUBLISHED", content: "<p></p>" } })).toBe("content.error.contentRequired");
+    expect(formProblem({ ...filled, th: { ...filled.th, status: "DRAFT" }, en: { ...filled.en, status: "PUBLISHED" } })).toBe(
+      "content.error.enNeedsTh",
+    );
+  });
+});
+
+describe("toPayload", () => {
+  it("sends both languages when English is filled", () => {
+    expect(toPayload(toFormState(article), true)).toEqual({
+      type: "GUIDE",
+      categoryId: "c1",
+      sortOrder: 4,
+      th: { title: "ไทย", excerpt: "", content: "<p>ไทย</p>", status: "PUBLISHED" },
+      en: { title: "English", excerpt: "Short", content: "<p>English</p>", status: "DRAFT" },
+    });
+  });
+
+  it("leaves English out when it was never there, and sends null to delete one that was", () => {
+    const thaiOnly = toFormState({ ...article, categoryId: null, en: null });
+    expect(toPayload(thaiOnly, false)).toEqual({
+      type: "GUIDE",
+      categoryId: null,
+      sortOrder: 4,
+      th: { title: "ไทย", excerpt: "", content: "<p>ไทย</p>", status: "PUBLISHED" },
+    });
+    expect(toPayload(thaiOnly, true).en).toBeNull();
+  });
+});

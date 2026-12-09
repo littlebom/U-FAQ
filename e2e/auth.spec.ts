@@ -16,7 +16,8 @@ test("a visitor signs in with an email link, sees the account page and deletes t
   await expect(page.getByTestId("account-email")).toHaveText(email);
 
   // A signed-in USER is not staff: the admin area shows the "no access" view instead of redirecting.
-  await page.goto("/admin");
+  const adminResponse = await page.goto("/admin");
+  expect(adminResponse?.status()).toBe(403);
   await expect(page.getByTestId("admin-forbidden")).toBeVisible();
   await page.goto("/th/account");
   await expect(page.getByTestId("account-email")).toHaveText(email);
@@ -40,4 +41,20 @@ test("the language switch moves to the same page in English", async ({ page }) =
   await page.getByRole("button", { name: "English" }).click();
   await expect(page).toHaveURL(/\/en\/login$/);
   await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeVisible();
+});
+
+test("the login page keeps the return path across languages and drops ?error= on a retry", async ({ page }) => {
+  await page.goto("/th/login?error=invalid_token&callbackURL=%2Fth%2Faccount");
+  await expect(page.getByText("ลิงก์นี้ใช้ไปแล้วหรือหมดอายุ กรุณาขอลิงก์ใหม่")).toBeVisible();
+
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page).toHaveURL(/\/en\/login\?error=invalid_token&callbackURL=%2Fen%2Faccount$/);
+
+  const passwordForm = page.getByTestId("password-login");
+  await passwordForm.locator("summary").click();
+  await passwordForm.getByLabel("Email").fill("nobody@example.com");
+  await passwordForm.getByLabel("Password").fill("not-the-password-123");
+  await passwordForm.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(passwordForm.getByText("Wrong email or password.")).toBeVisible();
+  await expect(page).toHaveURL(/\/en\/login\?callbackURL=%2Fen%2Faccount$/);
 });

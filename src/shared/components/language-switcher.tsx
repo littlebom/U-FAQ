@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useLocale, useT } from "@/shared/lib/i18n/client";
-import { localeCookie, switchLocalePath } from "@/shared/lib/i18n/switch-locale";
+import { localeCookie, switchLocalePath, switchLocaleSearch } from "@/shared/lib/i18n/switch-locale";
 
 /** Switches to the same page in the other language and remembers the choice in NEXT_LOCALE. */
 export function LanguageSwitcher({ className }: { className?: string }) {
@@ -13,7 +13,7 @@ export function LanguageSwitcher({ className }: { className?: string }) {
 
   const go = () => {
     document.cookie = localeCookie(target);
-    window.location.assign(switchLocalePath(pathname, target) + window.location.search);
+    window.location.assign(switchLocalePath(pathname, target) + switchLocaleSearch(window.location.search, target));
   };
 
   return (

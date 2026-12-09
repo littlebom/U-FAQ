@@ -3,10 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": ">=22.0.0"
+    "node": "^22.13.0 || >=24.0.0"
   },
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -p 3010",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -21,16 +21,23 @@
     "mail:test": "tsx --conditions=react-server scripts/mail-test.ts",
     "sync:liyon": "tsx scripts/sync-liyon-theme.ts",
     "admin:create": "tsx --conditions=react-server scripts/admin-create.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "services:local": "sh scripts/local-services.sh"
   },
   "dependencies": {
     "@next/env": "16.1.6",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "@tiptap/extension-placeholder": "^3.20.1",
+    "@tiptap/pm": "^3.20.1",
+    "@tiptap/react": "^3.20.1",
+    "@tiptap/starter-kit": "^3.20.1",
     "better-auth": "1.7.14",
     "bullmq": "^5.71.0",
     "clsx": "^2.1.1",
     "ioredis": "^5.10.1",
+    "isomorphic-dompurify": "^3.7.1",
+    "lucide-react": "^0.576.0",
     "next": "16.4.6",
     "next-themes": "^0.4.6",
     "nodemailer": "^10.6.5",

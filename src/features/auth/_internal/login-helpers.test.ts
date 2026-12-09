@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loginErrorKey, safeCallbackPath } from "./login-helpers";
+import { loginErrorKey, safeCallbackPath, withoutErrorParam } from "./login-helpers";
 
 describe("safeCallbackPath", () => {
   it("keeps an internal path", () => {
@@ -31,5 +31,17 @@ describe("loginErrorKey", () => {
     expect(loginErrorKey("email_not_found")).toBe("auth.error.noEmail");
     expect(loginErrorKey("EMAIL_UNAVAILABLE")).toBe("auth.error.unavailable");
     expect(loginErrorKey("something_new")).toBe("auth.error.generic");
+  });
+});
+
+describe("withoutErrorParam", () => {
+  it("drops error and keeps the rest", () => {
+    expect(withoutErrorParam("?error=invalid_token&callbackURL=%2Fth%2Faccount")).toBe("?callbackURL=%2Fth%2Faccount");
+    expect(withoutErrorParam("?error=invalid_token")).toBe("");
+  });
+
+  it("returns a query without error unchanged", () => {
+    expect(withoutErrorParam("?callbackURL=%2Fadmin")).toBe("?callbackURL=%2Fadmin");
+    expect(withoutErrorParam("")).toBe("");
   });
 });

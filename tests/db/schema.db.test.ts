@@ -89,6 +89,14 @@ describe("database schema", () => {
     );
   });
 
+  it("indexes the author columns, so deleting a user does not scan the article tables", async () => {
+    const rows = await prisma.$queryRaw<{ indexname: string }[]>`
+      SELECT indexname FROM pg_indexes WHERE tablename IN ('articles', 'article_translations')`;
+    expect(rows.map((r) => r.indexname)).toEqual(
+      expect.arrayContaining(["articles_created_by_id_idx", "article_translations_updated_by_id_idx"]),
+    );
+  });
+
   it("deletes a translation's chunks with the translation", async () => {
     const { article, translation } = await createThaiArticle("บทความ");
     await insertChunk(translation.id, article.id, 0, 0);

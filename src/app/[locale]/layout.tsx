@@ -19,7 +19,11 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
-  return { title: translate(locale, "site.name"), description: translate(locale, "site.tagline") };
+  return {
+    ...(process.env.APP_URL ? { metadataBase: new URL(process.env.APP_URL) } : {}),
+    title: translate(locale, "site.name"),
+    description: translate(locale, "site.tagline"),
+  };
 }
 
 /** The root layout of the Portal: there is no src/app/layout.tsx, so `<html lang>` can follow the URL. */

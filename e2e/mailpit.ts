@@ -1,4 +1,4 @@
-const MAILPIT = process.env.MAILPIT_API ?? "http://localhost:8026";
+const MAILPIT = process.env.MAILPIT_API ?? "http://127.0.0.1:8026";
 
 type Search = { messages: Array<{ ID: string }> };
 

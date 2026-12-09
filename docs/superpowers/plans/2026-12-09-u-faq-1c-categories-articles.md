@@ -66,8 +66,8 @@ Each follows from the spec, from SRC, or from behaviour checked on Next 16.4.6 i
 
 - Node `>=22.0.0`. Install packages with the exact ranges given in each task (they are SRC's ranges).
 - Never modify `/Users/jira/Liyon-Theme` or `/Users/jira/SoftwareDev/U-Course-Builder`. Files under `src/shared/styles/liyon/` are generated: never edit them by hand.
-- Ports: PostgreSQL `5433`, Redis `6380`, Mailpit SMTP `1026`, Mailpit UI/API `8026`. Port 3000 belongs to another project: never use or stop it. Manual checks use the dev server on `3010` (`npx next dev -p 3010`; `.env` has `APP_URL=http://localhost:3010`). E2E uses `3011` with `NEXT_DIST_DIR=.next-e2e`. A `next build` on this checkout sets `NEXT_DIST_DIR=.next-e2e` (already in `.gitignore` and `tsconfig.json`, so the build changes no tracked file), and never runs while the E2E suite does.
-- The database, Redis and Mailpit must be up for `npm run test:db` and `npm run test:e2e`: `npm run db:up`. Never run `prisma migrate reset`, `docker compose down -v`, or any other command that deletes a database or volume.
+- Ports: PostgreSQL `5432` (the machine's own server, no Docker), Redis `6380`, Mailpit SMTP `1026`, Mailpit UI/API `8026`. Port 3000 belongs to another project: never use or stop it. Manual checks use the dev server on `3010` (`npx next dev -p 3010`; `.env` has `APP_URL=http://localhost:3010`). E2E uses `3011` with `NEXT_DIST_DIR=.next-e2e`. A `next build` on this checkout sets `NEXT_DIST_DIR=.next-e2e` (already in `.gitignore` and `tsconfig.json`, so the build changes no tracked file), and never runs while the E2E suite does.
+- The database, Redis and Mailpit must be up for `npm run test:db` and `npm run test:e2e`: `npm run services:local` (no Docker: Docker is not used in development on this machine). Never run `prisma migrate reset`, `docker compose down -v`, or any other command that deletes a database or volume.
 - `npm run test:db` and `npm run test:e2e` share the `ufaq_test` database. Never run them at the same time.
 - Never run `prisma migrate dev` without `--create-only`. Review the SQL, delete any `DROP INDEX "article_chunks_embedding_hnsw"` line, apply with `npm run db:migrate`, then run `npx prisma generate`.
 - Never download a browser. Playwright drives the installed Google Chrome (`channel: "chrome"`).
@@ -152,7 +152,7 @@ In `tests/db/schema.db.test.ts`, add this test inside `describe("database schema
 
 - [ ] **Step 2: Run it to see it fail**
 
-Run: `npm run db:up` (only if the containers are not running), then `npm run test:db`
+Run: `npm run services:local`, then `npm run test:db`
 Expected: FAIL in `schema.db.test.ts`, the new test only: the two index names are missing. Every other db test passes.
 
 - [ ] **Step 3: Add the indexes to the schema**

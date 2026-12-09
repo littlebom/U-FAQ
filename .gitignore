@@ -10,3 +10,9 @@ coverage
 test-results
 .next-e2e
 playwright-report
+
+# development services started without Docker (scripts/local-services.sh)
+.local-services
+
+# local Claude Code settings
+.claude/settings.local.json
