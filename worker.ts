@@ -17,11 +17,13 @@ async function main() {
   const { startEmailWorker } = await import("@/shared/lib/email/email.queue");
   const { startMagicLinkWorker } = await import("@/features/auth/server");
   const { startIndexSweep, startIndexWorker } = await import("@/features/search/worker");
+  const { startTranslateWorker } = await import("@/features/translation/worker");
 
   startEmailWorker();
   startMagicLinkWorker();
   startIndexWorker();
   startIndexSweep();
+  startTranslateWorker();
   logger.info("worker ready", { component: "worker" });
 
   let stopping = false;
