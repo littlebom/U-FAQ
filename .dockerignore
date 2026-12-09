@@ -8,3 +8,4 @@ tests
 coverage
 src/generated
 .superpowers
+.claude

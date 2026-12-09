@@ -25,4 +25,8 @@ describe("validateEnv", () => {
   it("rejects a port that is not a number", () => {
     expect(() => validateEnv({ ...good, SMTP_PORT: "abc" } as unknown as NodeJS.ProcessEnv)).toThrow(/SMTP_PORT/);
   });
+
+  it("rejects an APP_URL that is not a URL", () => {
+    expect(() => validateEnv({ ...good, APP_URL: "localhost" } as unknown as NodeJS.ProcessEnv)).toThrow(/APP_URL/);
+  });
 });

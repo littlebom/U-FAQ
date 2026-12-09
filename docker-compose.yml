@@ -72,6 +72,7 @@ services:
     profiles: ["app"]
     build: .
     restart: unless-stopped
+    stop_grace_period: 30s
     environment: *app-env
     command: node_modules/.bin/tsx --conditions=react-server worker.ts
     depends_on:
