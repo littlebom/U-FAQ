@@ -71,6 +71,30 @@ pending email links are void. Nothing is rewritten: sign in again, and save an a
 - General users: Microsoft 365 or an email link (read it in Mailpit during development).
 - The backup admin: email and password, made by `npm run admin:create`.
 
+## Admin home and frame
+
+Every `/admin` page sits in one frame: a floating top bar (theme, language, who is signed in, sign-out) and a side
+menu. Below 1024px the menu opens from the menu button as a dialog. The language button shows the code of the other
+language ("EN" / "TH"), here and in the Portal; screen readers hear the full name. "ผู้ใช้" and "ตั้งค่า" show for an admin only. The
+number beside "บทความ" counts AI translation drafts that no person has saved yet.
+
+`/admin` is the overview. Every number is read from the database when the page loads; nothing is cached.
+
+- **Figures:** articles (published means the Thai text is published), published translations per language, drafts,
+  AI drafts, categories, total views.
+- **ต้องดำเนินการ:** three groups, counted per article: Thai published with no English text, AI drafts waiting for a
+  save, a published text whose index failed. The headline counts an article once even when it is in two groups.
+  "ดูทั้งหมด" opens `/admin/articles?needs=any|noEnglish|aiDraft|indexFailed`; the same `needs`
+  parameter works on `GET /api/v1/admin/articles`.
+- **ดัชนีค้นหา:** published translations by index state. "ทำดัชนีที่ล้มเหลวใหม่" calls
+  `POST /api/v1/admin/articles/reindex-failed` (staff and admins; at most 500 translations per call).
+- **การใช้ AI 30 วันล่าสุด:** calls per day by feature, from the `ai_usage` table. A day is a Bangkok day (the database
+  session is UTC). Embedding calls report no tokens, so token totals are translation only.
+- **ผู้ใช้:** counts per role and closed accounts, for an admin only. No name or email is shown.
+
+The chart is plain SVG; the project has no chart package. If the numbers cannot be read, the page says so and the
+rest of the admin area keeps working.
+
 ## Users and settings
 
 Only an admin sees these two pages; staff get "for administrators only" (HTTP 403).
