@@ -19,6 +19,8 @@ test("a visitor signs in with an email link, sees the account page and deletes t
   const adminResponse = await page.goto("/admin");
   expect(adminResponse?.status()).toBe(403);
   await expect(page.getByTestId("admin-forbidden")).toBeVisible();
+  // The frame (top bar, side menu) is for staff: this person gets the message alone.
+  await expect(page.getByTestId("admin-frame")).toHaveCount(0);
   await page.goto("/th/account");
   await expect(page.getByTestId("account-email")).toHaveText(email);
 
@@ -38,6 +40,8 @@ test("the admin area sends an anonymous visitor to the login page", async ({ pag
 
 test("the language switch moves to the same page in English", async ({ page }) => {
   await page.goto("/th/login");
+  // The switch shows the short code of the other language; its accessible name is the full name.
+  await expect(page.getByTestId("language-switch")).toHaveText("EN");
   await page.getByRole("button", { name: "English" }).click();
   await expect(page).toHaveURL(/\/en\/login$/);
   await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeVisible();

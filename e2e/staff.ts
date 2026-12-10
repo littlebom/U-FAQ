@@ -8,23 +8,48 @@ export const E2E_ADMIN = {
   name: "E2E Admin",
 };
 
+/**
+ * The STAFF account of the E2E run. Staff normally sign in with Microsoft 365, which a test cannot do, so global-setup
+ * makes this account with `admin:create` (the one script that sets a password): it starts every run as an ADMIN, and
+ * a test that needs a STAFF member calls lowerStaffAccount() first.
+ */
+export const E2E_STAFF = {
+  email: "e2e-staff@example.com",
+  password: "e2e-only-password-9876543210",
+  name: "E2E Staff",
+};
+
 /** Signs in through the password form of the login page and lands on `callback`. */
-export async function signInAsAdmin(page: Page, callback = "/admin"): Promise<void> {
+export async function signIn(page: Page, account: { email: string; password: string }, callback = "/admin"): Promise<void> {
   await page.goto(`/th/login?callbackURL=${encodeURIComponent(callback)}`);
   const form = page.getByTestId("password-login");
   await form.locator("summary").click();
-  await form.getByLabel("อีเมล").fill(E2E_ADMIN.email);
-  await form.getByLabel("รหัสผ่าน").fill(E2E_ADMIN.password);
+  await form.getByLabel("อีเมล").fill(account.email);
+  await form.getByLabel("รหัสผ่าน").fill(account.password);
   await form.getByRole("button", { name: "เข้าสู่ระบบ", exact: true }).click();
   await page.waitForURL((url) => url.pathname === callback);
+}
+
+export async function signInAsAdmin(page: Page, callback = "/admin"): Promise<void> {
+  await signIn(page, E2E_ADMIN, callback);
 }
 
 /**
  * Calls the admin API with the signed-in page's session, to prepare data for a test without clicking through forms.
  * The Origin header is what the API's same-origin check looks at; a browser adds it by itself, this client does not.
  */
-export async function adminApi<T>(page: Page, method: "post" | "patch" | "put", path: string, data: unknown): Promise<T> {
+export async function adminApi<T>(page: Page, method: "post" | "patch" | "put", path: string, data?: unknown): Promise<T> {
   const response = await page.request[method](path, { data, headers: { origin: E2E_ENV.APP_URL } });
   if (!response.ok()) throw new Error(`${method} ${path} answered ${response.status()}: ${await response.text()}`);
   return ((await response.json()) as { data: T }).data;
+}
+
+/** Makes E2E_STAFF an active STAFF member. `adminPage` is signed in as E2E_ADMIN. Safe to call again. */
+export async function lowerStaffAccount(adminPage: Page): Promise<void> {
+  const response = await adminPage.request.get(`/api/v1/admin/users?role=all&q=${encodeURIComponent(E2E_STAFF.email)}`);
+  if (!response.ok()) throw new Error(`the user list answered ${response.status()}`);
+  const { data } = (await response.json()) as { data: { users: Array<{ id: string; email: string }> } };
+  const user = data.users.find((candidate) => candidate.email === E2E_STAFF.email);
+  if (!user) throw new Error("the E2E staff account is missing: e2e/global-setup.ts creates it");
+  await adminApi(adminPage, "patch", `/api/v1/admin/users/${user.id}`, { role: "STAFF", isActive: true });
 }
