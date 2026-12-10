@@ -133,22 +133,22 @@ export function DraftButton({
           {shown.kind === "failed" ? t("art.draft.retry") : t("art.draft.button")}
         </button>
         {working ? (
-          <span role="status" className="text-[14px] font-semibold text-ink-2" data-testid="draft-status">
+          <span role="status" className="text-body font-semibold text-ink-2" data-testid="draft-status">
             {t("art.draft.running")}
           </span>
         ) : null}
         {!working && shown.kind === "done" ? (
-          <span role="status" className="text-[14px] font-semibold text-ink-2" data-testid="draft-status">
+          <span role="status" className="text-body font-semibold text-ink-2" data-testid="draft-status">
             {t("art.draft.done")}
           </span>
         ) : null}
       </div>
       {!working && shown.kind === "failed" ? (
-        <p role="alert" className="text-[14px] font-semibold text-[var(--tone-red-ink)]" data-testid="draft-failed">
+        <p role="alert" className="text-body font-semibold text-[var(--tone-red-ink)]" data-testid="draft-failed">
           {t(shown.message)}
         </p>
       ) : null}
-      <p className="text-[13.5px] text-ink-2">{t(problem ?? "art.draft.hint")}</p>
+      <p className="text-body text-ink-2">{t(problem ?? "art.draft.hint")}</p>
     </div>
   );
 }

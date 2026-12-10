@@ -44,7 +44,7 @@ export function ArticleRows({
               className={`group -mx-2 flex items-center gap-4 rounded-[10px] px-2 py-3.5 hover:bg-soft ${FOCUS_RING}`}
             >
               {ranked ? (
-                <span aria-hidden className="w-5 shrink-0 text-center text-[14px] font-bold text-brand-ink">
+                <span aria-hidden className="w-5 shrink-0 text-center text-body font-bold text-brand-ink">
                   {index + 1}
                 </span>
               ) : null}
@@ -56,7 +56,7 @@ export function ArticleRows({
                   {item.contentLocale !== locale ? <span className="st info">{translate(locale, "portal.thaiBadge")}</span> : null}
                 </span>
                 {meta ? (
-                  <span className={`text-[13px] text-ink-muted ${detail === "excerpt" ? "line-clamp-2" : ""}`} lang={detail === "excerpt" ? item.contentLocale : undefined}>
+                  <span className={`text-note text-ink-muted ${detail === "excerpt" ? "line-clamp-2" : ""}`} lang={detail === "excerpt" ? item.contentLocale : undefined}>
                     {meta}
                   </span>
                 ) : null}

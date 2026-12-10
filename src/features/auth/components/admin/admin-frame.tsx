@@ -18,16 +18,16 @@ const WIDE = "(min-width: 1024px)";
 
 const CARD = "border border-line bg-surface shadow-[var(--shadow-float)]";
 const TILE = `grid size-10 shrink-0 place-items-center rounded-[10px] text-ink-2 hover:bg-soft hover:text-ink ${FOCUS_RING}`;
-const LANGUAGE = `flex h-10 shrink-0 items-center rounded-[10px] px-3 text-[13px] font-semibold text-ink-2 hover:bg-soft hover:text-ink ${FOCUS_RING}`;
+const LANGUAGE = `flex h-10 shrink-0 items-center rounded-[10px] px-3 text-note font-semibold text-ink-2 hover:bg-soft hover:text-ink ${FOCUS_RING}`;
 
 function Brand() {
   const t = useT();
   return (
     <>
-      <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-[8px] bg-brand-deep text-[13px] font-bold text-on-brand">
+      <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-[8px] bg-brand-deep text-note font-bold text-on-brand">
         U
       </span>
-      <span className="text-[17px] font-bold text-ink">{t("brand.wordmark")}</span>
+      <span className="text-card font-bold text-ink">{t("brand.wordmark")}</span>
     </>
   );
 }
@@ -94,7 +94,7 @@ export function AdminFrame({ user, aiDrafts, children }: { user: AdminFrameUser;
         >
           <Link href="/admin" className={`flex min-w-0 items-center gap-2.5 rounded-[10px] ${FOCUS_RING}`}>
             <Brand />
-            <span className="hidden truncate text-[13px] text-ink-muted xl:inline">{t("site.name")}</span>
+            <span className="hidden truncate text-note text-ink-muted xl:inline">{t("site.name")}</span>
           </Link>
           <div role="group" aria-label={t("admin.tools.label")} className="flex shrink-0 items-center gap-1 lg:gap-2">
             <ThemeToggle className={TILE} />

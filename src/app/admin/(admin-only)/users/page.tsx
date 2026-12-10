@@ -10,7 +10,7 @@ export default async function AdminUsersPage() {
   return (
     <section className="flex flex-col gap-6">
       <div>
-        <h1 className="text-[26px] font-bold">{translate(locale, "users.title")}</h1>
+        <h1 className="text-title font-bold">{translate(locale, "users.title")}</h1>
         <p className="text-ink-2">{translate(locale, "users.sub")}</p>
       </div>
       <UserManager initial={await listUsers(userListQuery.parse({}))} meId={me.id} />

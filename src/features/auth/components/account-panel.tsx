@@ -15,8 +15,8 @@ export interface AccountPanelUser {
 }
 
 const FIELD =
-  "h-11 w-full rounded-[10px] border border-transparent bg-soft px-3.5 text-[15px] text-ink outline-none focus:border-brand focus:bg-surface";
-const BUTTON = "flex h-11 items-center justify-center rounded-[12px] px-5 text-[15px] font-bold disabled:opacity-60";
+  "h-11 w-full rounded-[10px] border border-transparent bg-soft px-3.5 text-field text-ink outline-none focus:border-brand focus:bg-surface";
+const BUTTON = "flex h-11 items-center justify-center rounded-[12px] px-5 text-body font-bold disabled:opacity-60";
 
 /** true when the server saved the change; false on a refusal or a network failure (never throws) */
 async function patchAccount(body: { name?: string; locale?: Locale }): Promise<boolean> {
@@ -88,7 +88,7 @@ export function AccountPanel({ user, locale }: { user: AccountPanelUser; locale:
 
   return (
     <AuthCard title={t("account.title")} sub={t("account.sub")}>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-[12px] bg-soft px-4 py-3 text-[14px]">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-[12px] bg-soft px-4 py-3 text-body">
         <dt className="text-ink-muted">{t("account.email")}</dt>
         <dd className="font-semibold break-all" data-testid="account-email">
           {user.email}
@@ -98,7 +98,7 @@ export function AccountPanel({ user, locale }: { user: AccountPanelUser; locale:
       </dl>
 
       <form onSubmit={(event) => void saveName(event)} className="flex flex-col gap-2">
-        <label className="flex flex-col gap-1.5 text-[13.5px] font-semibold">
+        <label className="flex flex-col gap-1.5 text-body font-semibold">
           {t("account.name")}
           <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} className={FIELD} />
         </label>
@@ -106,14 +106,14 @@ export function AccountPanel({ user, locale }: { user: AccountPanelUser; locale:
           <button type="submit" disabled={nameState === "saving"} className={`${BUTTON} bg-brand-deep text-on-brand`}>
             {t("account.save")}
           </button>
-          <span role="status" className="text-[13.5px] text-ink-muted">
+          <span role="status" className="text-note text-ink-muted">
             {nameState === "saved" ? t("account.saved") : nameState === "failed" ? t("account.saveFailed") : ""}
           </span>
         </div>
       </form>
 
       <div className="flex flex-col gap-1.5">
-        <label className="flex flex-col gap-1.5 text-[13.5px] font-semibold">
+        <label className="flex flex-col gap-1.5 text-body font-semibold">
           {t("account.language")}
           <select
             value={user.locale}
@@ -128,7 +128,7 @@ export function AccountPanel({ user, locale }: { user: AccountPanelUser; locale:
             ))}
           </select>
         </label>
-        <span role="status" className="text-[13.5px] text-ink-muted">
+        <span role="status" className="text-note text-ink-muted">
           {languageState === "failed" ? t("account.languageFailed") : ""}
         </span>
       </div>
@@ -155,13 +155,13 @@ export function AccountPanel({ user, locale }: { user: AccountPanelUser; locale:
           </button>
         ) : (
           <div className="flex flex-col gap-3 rounded-[12px] bg-[var(--tone-red-bg)] px-4 py-4" data-testid="delete-confirm">
-            <p className="text-[14px] font-semibold text-[var(--tone-red-ink)]">{t("account.delete.warning")}</p>
-            <label className="flex items-center gap-2 text-[14px]">
+            <p className="text-body font-semibold text-[var(--tone-red-ink)]">{t("account.delete.warning")}</p>
+            <label className="flex items-center gap-2 text-body">
               <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
               {t("account.delete.understand")}
             </label>
             {deleteError ? (
-              <p role="alert" className="text-[13.5px] font-semibold text-[var(--tone-red-ink)]">
+              <p role="alert" className="text-body font-semibold text-[var(--tone-red-ink)]">
                 {t(deleteError)}
               </p>
             ) : null}

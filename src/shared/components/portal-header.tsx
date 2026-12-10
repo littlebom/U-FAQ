@@ -8,7 +8,7 @@ import { ThemeToggle } from "./theme-toggle";
 import { FOCUS_RING } from "./ui";
 
 const TILE = `grid size-10 shrink-0 place-items-center rounded-[10px] text-ink-2 hover:bg-soft hover:text-ink ${FOCUS_RING}`;
-const LANGUAGE = `flex h-10 shrink-0 items-center rounded-[10px] px-3 text-[13px] font-semibold text-ink-2 hover:bg-soft hover:text-ink ${FOCUS_RING}`;
+const LANGUAGE = `flex h-10 shrink-0 items-center rounded-[10px] px-3 text-note font-semibold text-ink-2 hover:bg-soft hover:text-ink ${FOCUS_RING}`;
 
 /**
  * The header of every Portal content page, a floating card like the admin's top bar: the brand (a link home), the
@@ -26,7 +26,7 @@ export function PortalHeader({ locale }: { locale: Locale }) {
         <span aria-hidden className="mx-1 hidden h-6 w-px bg-line sm:block" />
         <Link
           href={`/${locale}/account`}
-          className={`flex h-10 items-center gap-2 rounded-[10px] px-2.5 text-[13.5px] font-semibold text-ink-2 hover:bg-soft hover:text-ink sm:px-3 ${FOCUS_RING}`}
+          className={`flex h-10 items-center gap-2 rounded-[10px] px-2.5 text-body font-semibold text-ink-2 hover:bg-soft hover:text-ink sm:px-3 ${FOCUS_RING}`}
         >
           <CircleUserRound aria-hidden className="size-[18px]" />
           <span className="sr-only sm:not-sr-only">{translate(locale, "portal.account")}</span>

@@ -45,7 +45,7 @@ export function SearchBox({
       >
         {label}
         <Search aria-hidden className="size-5 shrink-0 text-ink-2" />
-        <input {...field} className="h-11 min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-ink-muted" />
+        <input {...field} className="h-11 min-w-0 flex-1 bg-transparent text-field text-ink outline-none placeholder:text-ink-muted" />
         <button type="submit" className={`${BTN_PRIMARY} h-11 shrink-0 px-5`}>
           {translate(locale, "search.submit")}
         </button>

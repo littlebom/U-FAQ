@@ -16,7 +16,7 @@ const TONE: Record<NeedKind, string> = {
   aiDraft: "bg-[var(--tone-amber-bg)] text-[var(--tone-amber-ink)]",
   indexFailed: "bg-[var(--tone-red-bg)] text-[var(--tone-red-ink)]",
 };
-const PILL = `inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold ${FOCUS_RING}`;
+const PILL = `inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-note font-semibold ${FOCUS_RING}`;
 /** The pressed pill: the page's text colour as the background, the card's surface as the text, in both themes. */
 const PILL_ON = "bg-ink text-[var(--isl-surface)]";
 
@@ -90,10 +90,10 @@ export function NeedsCard({
                 <li key={row.key} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4" data-testid="dash-needs-row">
                   <div className="min-w-0">
                     <p className="font-semibold text-ink">{row.title}</p>
-                    <p className="text-[13px] text-ink-muted">{row.detail}</p>
+                    <p className="text-note text-ink-muted">{row.detail}</p>
                   </div>
                   <div className="flex shrink-0 items-center justify-between gap-4">
-                    <span className={`rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${TONE[row.kind]}`}>{t(`dash.needs.kind.${row.kind}`)}</span>
+                    <span className={`rounded-full px-2.5 py-0.5 text-tag font-semibold ${TONE[row.kind]}`}>{t(`dash.needs.kind.${row.kind}`)}</span>
                     <Link href={row.href} className={CARD_LINK}>
                       {t(`dash.needs.go.${row.kind}`)}
                       <span className="sr-only">{row.title}</span>
@@ -105,7 +105,7 @@ export function NeedsCard({
             </ul>
           )}
           {inGroup > shownArticles ? (
-            <p className="text-[13px] text-ink-muted" data-testid="dash-needs-more">
+            <p className="text-note text-ink-muted" data-testid="dash-needs-more">
               {t("dash.needs.more", { shown: shownArticles, total: countLabels[filter] })}
             </p>
           ) : null}

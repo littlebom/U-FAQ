@@ -40,7 +40,7 @@ export default async function AdminArticlesPage({ searchParams }: Props) {
   return (
     <section className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[26px] font-bold">{t("art.title")}</h1>
+        <h1 className="text-title font-bold">{t("art.title")}</h1>
         <Link href="/admin/articles/new" className={BTN_PRIMARY}>
           {t("art.new")}
         </Link>

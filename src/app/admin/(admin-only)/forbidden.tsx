@@ -7,7 +7,7 @@ export default async function AdminOnlyForbidden() {
   const locale = await getCookieLocale();
   return (
     <section className="mx-auto flex max-w-xl flex-col gap-3 px-6 py-16" data-testid="admin-only-forbidden">
-      <h1 className="text-[24px] font-bold">{translate(locale, "admin.adminOnly.title")}</h1>
+      <h1 className="text-title font-bold">{translate(locale, "admin.adminOnly.title")}</h1>
       <p className="text-ink-2">{translate(locale, "admin.adminOnly.body")}</p>
       <Link href="/admin" className="self-start font-semibold text-brand-ink hover:underline">
         {translate(locale, "admin.adminOnly.back")}

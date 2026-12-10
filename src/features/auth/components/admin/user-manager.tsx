@@ -107,8 +107,8 @@ export function UserManager({ initial, meId }: { initial: AdminUserList; meId: s
     <div className="flex flex-col gap-6">
       <form onSubmit={(event) => void add(event)} className="flex flex-col gap-4 rounded-[16px] bg-surface px-6 py-6">
         <div>
-          <h2 className="text-[18px] font-bold">{t("users.add.title")}</h2>
-          <p className="text-[14px] text-ink-2">{t("users.add.hint")}</p>
+          <h2 className="text-card font-bold">{t("users.add.title")}</h2>
+          <p className="text-body text-ink-2">{t("users.add.hint")}</p>
         </div>
         <div className="form-grid">
           <div className="field">
@@ -141,14 +141,14 @@ export function UserManager({ initial, meId }: { initial: AdminUserList; meId: s
             {t("users.add.submit")}
           </button>
           {/* Always in the page, so a screen reader announces the text when it is filled in */}
-          <span role="status" className="text-[14px] text-ink-2" data-testid="users-notice">
+          <span role="status" className="text-body text-ink-2" data-testid="users-notice">
             {notice ?? ""}
           </span>
         </div>
       </form>
 
       {problem ? (
-        <p role="alert" className="text-[14px] font-semibold text-[var(--tone-red-ink)]" data-testid="users-problem">
+        <p role="alert" className="text-body font-semibold text-[var(--tone-red-ink)]" data-testid="users-problem">
           {t(problem)}
         </p>
       ) : null}
@@ -262,7 +262,7 @@ export function UserManager({ initial, meId }: { initial: AdminUserList; meId: s
       </div>
 
       {list.total > list.users.length ? (
-        <p className="text-[14px] text-ink-2" data-testid="users-more">
+        <p className="text-body text-ink-2" data-testid="users-more">
           {t("users.more", { shown: list.users.length, total: list.total })}
         </p>
       ) : null}

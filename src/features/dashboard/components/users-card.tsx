@@ -17,22 +17,22 @@ export function UsersCard({ users, locale }: { users: UserCounts; locale: Locale
     <Card
       id="dash-users"
       title={t("dash.users.title")}
-      aside={<span className="rounded-[6px] bg-soft px-2 py-0.5 text-[11px] font-bold text-ink-2">{t("dash.users.adminOnly")}</span>}
+      aside={<span className="rounded-[6px] bg-soft px-2 py-0.5 text-tag font-bold text-ink-2">{t("dash.users.adminOnly")}</span>}
     >
       <dl aria-label={t("dash.users.active")} className="grid grid-cols-3 gap-3">
         {ROLES.map((role) => (
           // The term comes first in the markup and the number shows above it.
           <div key={role} className="flex flex-col-reverse rounded-[12px] bg-soft px-4 py-3" data-testid={`dash-users-${role}`}>
-            <dt className="flex flex-col text-[12px] font-semibold text-ink-2">
+            <dt className="flex flex-col text-tag font-semibold text-ink-2">
               {role}
               <span className="font-normal text-ink-muted">{t(`account.role.${role}`)}</span>
             </dt>
-            <dd className="text-[22px] font-bold text-ink">{n(users.active[role])}</dd>
+            <dd className="text-section font-bold text-ink">{n(users.active[role])}</dd>
           </div>
         ))}
       </dl>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
-        <span className="text-[13.5px] text-ink-muted" data-testid="dash-users-closed">
+        <span className="text-note text-ink-muted" data-testid="dash-users-closed">
           {t("dash.users.closed", { n: n(users.closed) })}
         </span>
         <Link href="/admin/users" className={CARD_LINK}>

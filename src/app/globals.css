@@ -14,6 +14,8 @@
 @import "../shared/styles/liyon/liyon-auth.css" layer(liyon);
 @import "../shared/styles/liyon/liyon-admin.css" layer(liyon);
 @import "../shared/styles/liyon/liyon-pages.css" layer(liyon);
+@import "../shared/styles/type-scale-liyon.css" layer(liyon);
+@import "../shared/styles/type-scale.css";
 @import "../shared/styles/article-content.css" layer(components);
 
 @custom-variant dark (&:is(.dark *));

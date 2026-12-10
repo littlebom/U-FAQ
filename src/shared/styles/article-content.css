@@ -26,11 +26,11 @@
   pointer-events: none;
 }
 
-/* The Portal article page: a larger reading size and styled list markers, quotes and images. */
-.portal-article { font-size: 1.0625rem; line-height: 1.8; color: var(--text-2); overflow-wrap: break-word; }
+/* The Portal article page: the reading size and styled list markers, quotes and images. */
+.portal-article { font-size: var(--text-reading); line-height: 1.8; color: var(--text-2); overflow-wrap: break-word; }
 .portal-article > * + * { margin-top: 18px; }
-.portal-article h2 { font-size: 1.375rem; font-weight: 700; line-height: 1.45; color: var(--text); margin-top: 36px; scroll-margin-top: 112px; }
-.portal-article h3 { font-size: 1.125rem; font-weight: 700; line-height: 1.5; color: var(--text); margin-top: 28px; scroll-margin-top: 112px; }
+.portal-article h2 { font-size: var(--text-section); font-weight: 700; line-height: 1.45; color: var(--text); margin-top: 36px; scroll-margin-top: 112px; }
+.portal-article h3 { font-size: var(--text-card); font-weight: 700; line-height: 1.5; color: var(--text); margin-top: 28px; scroll-margin-top: 112px; }
 .portal-article > :first-child { margin-top: 0; }
 .portal-article ul, .portal-article ol { display: grid; gap: 10px; padding-left: 1.6em; }
 .portal-article ul > li::marker { color: var(--brand-deep); }

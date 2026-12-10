@@ -43,11 +43,11 @@ export function IndexCard({ index, translations, locale }: { index: DashboardDat
           </div>
           <dl className="flex flex-col gap-2">
             {ORDER.map((state) => (
-              <div key={state} className="flex items-center justify-between gap-3 text-[14px]">
+              <div key={state} className="flex items-center justify-between gap-3 text-body">
                 <dt className="flex items-center gap-2.5 text-ink">
                   <span aria-hidden className={`size-2.5 shrink-0 rounded-[3px] ${FILL[state]}`} />
                   {t(`dash.index.${state}`)}
-                  <span className="text-[11.5px] text-ink-muted">{state}</span>
+                  <span className="text-tag text-ink-muted">{state}</span>
                 </dt>
                 <dd className={`font-bold ${state === "FAILED" && index.FAILED > 0 ? "text-[var(--tone-red-ink)]" : "text-ink"}`} data-testid={`dash-index-${state}`}>
                   {n(index[state])}

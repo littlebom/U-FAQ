@@ -34,10 +34,10 @@ export function CategoryNav({
       className="relative max-h-[calc(100dvh-136px)] overflow-y-auto rounded-[16px] border border-line bg-surface px-3 py-4 shadow-[var(--shadow-float)] lg:sticky lg:top-[112px]"
     >
       <div className="px-2 pb-3">
-        <h2 id="category-nav-title" className="text-[17px] font-bold text-ink">
+        <h2 id="category-nav-title" className="text-card font-bold text-ink">
           {label}
         </h2>
-        {summary ? <p className="mt-0.5 text-[13px] text-ink-muted">{summary}</p> : null}
+        {summary ? <p className="mt-0.5 text-note text-ink-muted">{summary}</p> : null}
       </div>
       <ul className="flex flex-col gap-1">
         {categories.map((category) => {
@@ -47,20 +47,20 @@ export function CategoryNav({
               <Link
                 href={categoryPath(locale, category.slug)}
                 aria-current={current ? "page" : undefined}
-                className={`flex items-center gap-3 rounded-[12px] px-2.5 py-2 text-[14.5px] ${
+                className={`flex items-center gap-3 rounded-[12px] px-2.5 py-2 text-body ${
                   current ? "bg-brand-deep font-semibold text-on-brand" : "text-ink hover:bg-soft"
                 } ${FOCUS_RING}`}
               >
                 <span
                   aria-hidden
-                  className={`grid h-8 min-w-8 shrink-0 place-items-center rounded-[9px] px-1 text-[12.5px] font-bold ${
+                  className={`grid h-8 min-w-8 shrink-0 place-items-center rounded-[9px] px-1 text-tag font-bold ${
                     current ? "bg-white/20 text-on-brand" : "bg-[color-mix(in_srgb,var(--brand)_14%,transparent)] text-brand-ink"
                   }`}
                 >
                   {badgeOf(category)}
                 </span>
                 <span className="min-w-0 flex-1 leading-snug">{category.name}</span>
-                <span className={`shrink-0 text-[12.5px] ${current ? "text-on-brand" : "text-ink-muted"}`}>
+                <span className={`shrink-0 text-tag ${current ? "text-on-brand" : "text-ink-muted"}`}>
                   <span aria-hidden>{category.articleCount}</span>
                   <span className="sr-only">{articleCount(locale, category.articleCount)}</span>
                 </span>
@@ -90,12 +90,12 @@ export function CategoryStrip({ locale, categories, currentSlug }: { locale: Loc
               <Link
                 href={categoryPath(locale, category.slug)}
                 aria-current={current ? "page" : undefined}
-                className={`flex h-10 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-[14px] font-semibold ${
+                className={`flex h-10 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-body font-semibold ${
                   current ? "border-transparent bg-brand-deep text-on-brand" : "border-line bg-surface text-ink-2 hover:text-ink"
                 } ${FOCUS_RING}`}
               >
                 {category.name}
-                <span className={`text-[12.5px] font-normal ${current ? "text-on-brand" : "text-ink-muted"}`}>
+                <span className={`text-tag font-normal ${current ? "text-on-brand" : "text-ink-muted"}`}>
                   <span aria-hidden>{category.articleCount}</span>
                   <span className="sr-only">{articleCount(locale, category.articleCount)}</span>
                 </span>

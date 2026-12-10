@@ -36,14 +36,14 @@ export function UsageCard({ usage, locale }: { usage: DashboardData["usage"]; lo
       aside={
         <dl className="flex gap-6 text-right">
           <div className="flex flex-col-reverse">
-            <dt className="text-[12px] text-ink-muted">{t("dash.usage.calls")}</dt>
-            <dd className="text-[22px] font-bold leading-tight text-ink" data-testid="dash-usage-calls">
+            <dt className="text-tag text-ink-muted">{t("dash.usage.calls")}</dt>
+            <dd className="text-section font-bold leading-tight text-ink" data-testid="dash-usage-calls">
               {n(totals.allCalls)}
             </dd>
           </div>
           <div className="flex flex-col-reverse">
-            <dt className="text-[12px] text-ink-muted">{t("dash.usage.tokens")}</dt>
-            <dd className="text-[22px] font-bold leading-tight text-ink" data-testid="dash-usage-tokens">
+            <dt className="text-tag text-ink-muted">{t("dash.usage.tokens")}</dt>
+            <dd className="text-section font-bold leading-tight text-ink" data-testid="dash-usage-tokens">
               {compactNumber(locale, totals.allTokens)}
             </dd>
           </div>
@@ -79,7 +79,7 @@ export function UsageCard({ usage, locale }: { usage: DashboardData["usage"]; lo
                 )),
               )}
             </svg>
-            <div aria-hidden className="relative h-4 text-[11.5px] text-ink-muted">
+            <div aria-hidden className="relative h-4 text-tag text-ink-muted">
               {labelled.map((index, position) => {
                 const first = position === 0;
                 const last = position === labelled.length - 1;
@@ -95,7 +95,7 @@ export function UsageCard({ usage, locale }: { usage: DashboardData["usage"]; lo
                 );
               })}
             </div>
-            <figcaption className="text-[13px] text-ink-2" data-testid="dash-usage-summary">
+            <figcaption className="text-note text-ink-2" data-testid="dash-usage-summary">
               {t("dash.usage.summary", {
                 calls: n(totals.allCalls),
                 tokens: compactNumber(locale, totals.allTokens),
@@ -104,7 +104,7 @@ export function UsageCard({ usage, locale }: { usage: DashboardData["usage"]; lo
               })}
             </figcaption>
           </figure>
-          <ul className="flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-ink-2">
+          <ul className="flex flex-wrap gap-x-6 gap-y-2 text-note text-ink-2">
             {USAGE_FEATURES.map((name) => (
               <li key={name} className="flex items-center gap-2" data-testid={`dash-usage-legend-${name}`}>
                 <span aria-hidden className="size-2.5 shrink-0 rounded-[3px]" style={{ background: COLOR[name] }} />
@@ -114,9 +114,9 @@ export function UsageCard({ usage, locale }: { usage: DashboardData["usage"]; lo
               </li>
             ))}
           </ul>
-          <p className="text-[12.5px] text-ink-muted">{t("dash.usage.tokensNote")}</p>
+          <p className="text-tag text-ink-muted">{t("dash.usage.tokensNote")}</p>
           <details data-testid="dash-usage-table">
-            <summary className="cursor-pointer text-[13.5px] font-semibold text-brand-ink">{t("dash.usage.table")}</summary>
+            <summary className="cursor-pointer text-body font-semibold text-brand-ink">{t("dash.usage.table")}</summary>
             <div className="dt-wrap mt-3">
               <div className="scroll">
                 <table className="dt">

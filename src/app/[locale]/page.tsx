@@ -33,18 +33,18 @@ export default async function PortalHome({ params }: { params: Promise<{ locale:
       <PortalHeader locale={locale} />
       <main className="mx-auto w-[calc(100%-24px)] max-w-[1296px] pb-16 lg:w-[calc(100%-96px)]">
         <section className="flex flex-col items-center px-2 pb-4 pt-14 text-center lg:pt-20">
-          <h1 className="text-[30px] font-bold leading-tight text-ink lg:text-[44px]">{t("portal.home.title")}</h1>
-          <p className="mt-3 text-[16px] text-ink-2 lg:text-[17px]">{t("site.tagline")}</p>
+          <h1 className="text-display font-bold leading-tight text-ink">{t("portal.home.title")}</h1>
+          <p className="mt-3 text-reading text-ink-2">{t("site.tagline")}</p>
           <SearchBox locale={locale} hero className="mt-8" />
         </section>
 
         <section className="mt-14" aria-labelledby="home-categories">
           <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="home-categories" className="text-[22px] font-bold text-ink">
+            <h2 id="home-categories" className="text-section font-bold text-ink">
               {t("portal.categories")}
             </h2>
             {categories.length > 0 ? (
-              <p className="text-[13.5px] text-ink-muted">
+              <p className="text-note text-ink-muted">
                 {t("portal.home.summary", { categories: number.format(categories.length), articles: number.format(articles) })}
               </p>
             ) : null}
@@ -55,14 +55,14 @@ export default async function PortalHome({ params }: { params: Promise<{ locale:
         {popular.length > 0 ? (
           <div className="mt-12 grid items-start gap-6 lg:grid-cols-[7fr_5fr]">
             <section className={CARD} aria-labelledby="home-popular">
-              <h2 id="home-popular" className="mb-4 flex items-center gap-2.5 text-[19px] font-bold text-ink">
+              <h2 id="home-popular" className="mb-4 flex items-center gap-2.5 text-card font-bold text-ink">
                 <TrendingUp aria-hidden className="size-5 text-ink-2" />
                 {t("portal.popular")}
               </h2>
               <ArticleRows locale={locale} items={popular} ranked />
             </section>
             <section className={CARD} aria-labelledby="home-recent">
-              <h2 id="home-recent" className="mb-4 flex items-center gap-2.5 text-[19px] font-bold text-ink">
+              <h2 id="home-recent" className="mb-4 flex items-center gap-2.5 text-card font-bold text-ink">
                 <Clock aria-hidden className="size-5 text-ink-2" />
                 {t("portal.recent")}
               </h2>
@@ -82,10 +82,10 @@ export default async function PortalHome({ params }: { params: Promise<{ locale:
                 <MessageCircleQuestion className="size-6" />
               </span>
               <div>
-                <h2 id="home-help" className="text-[19px] font-bold text-ink">
+                <h2 id="home-help" className="text-card font-bold text-ink">
                   {t("portal.help.title")}
                 </h2>
-                <p className="mt-1 text-[14.5px] [overflow-wrap:anywhere] text-ink-2">{t("portal.help.body", { email: settings.contactEmail })}</p>
+                <p className="mt-1 text-body [overflow-wrap:anywhere] text-ink-2">{t("portal.help.body", { email: settings.contactEmail })}</p>
               </div>
             </div>
             <a href={`mailto:${settings.contactEmail}`} className={`${BTN_SECONDARY} shrink-0`}>

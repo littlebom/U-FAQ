@@ -12,11 +12,11 @@ export interface AdminFrameUser {
   role: Role;
 }
 
-const ROW = `flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-left text-[14px] font-semibold hover:bg-soft ${FOCUS_RING}`;
+const ROW = `flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-left text-body font-semibold hover:bg-soft ${FOCUS_RING}`;
 
 function RoleBadge({ role }: { role: Role }) {
   return (
-    <span className="rounded-[6px] bg-[var(--rose)] px-1.5 py-0.5 text-[10.5px] font-bold tracking-wide text-brand-ink" data-testid="admin-role">
+    <span className="rounded-[6px] bg-[var(--rose)] px-1.5 py-0.5 text-tag font-bold tracking-wide text-brand-ink" data-testid="admin-role">
       {role}
     </span>
   );
@@ -27,7 +27,7 @@ export function UserIdentity({ user }: { user: AdminFrameUser }) {
   return (
     <span className="flex min-w-0 items-center gap-2.5" data-testid="admin-user">
       <InitialsAvatar name={user.name} />
-      <span className="min-w-0 truncate text-[14px] font-semibold text-ink">{user.name}</span>
+      <span className="min-w-0 truncate text-body font-semibold text-ink">{user.name}</span>
       <RoleBadge role={user.role} />
     </span>
   );
