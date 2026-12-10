@@ -7,6 +7,7 @@ import type { NeedItem, NeedKind } from "./types";
 export interface NeedRow {
   key: string;
   kind: NeedKind;
+  articleId: string;
   /** the article's edit page */
   href: string;
   title: string;
@@ -28,6 +29,7 @@ export function needRows(locale: Locale, items: readonly NeedItem[], now: Date):
   return items.map((item) => ({
     key: `${item.kind}-${item.articleId}-${item.locale ?? "th"}`,
     kind: item.kind,
+    articleId: item.articleId,
     href: `/admin/articles/${item.articleId}`,
     title: item.title,
     detail: `${item.categoryName ?? translate(locale, "art.noCategory")} · ${reason(locale, item, now)}`,

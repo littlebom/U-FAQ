@@ -7,7 +7,6 @@ export {
   findArticle,
   getArticle,
   listArticles,
-  REINDEX_FAILED_LIMIT,
   requestReindex,
   requestReindexFailed,
   updateArticle,

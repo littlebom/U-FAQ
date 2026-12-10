@@ -7,7 +7,7 @@ import { FOCUS_RING } from "@/shared/components/ui";
 import { useT } from "@/shared/lib/i18n/client";
 import type { NeedRow } from "../_internal/need-rows";
 import type { NeedKind } from "../_internal/types";
-import { NEED_KINDS, needsHref, visibleNeeds, type NeedFilter } from "../_internal/view";
+import { articlesIn, NEED_KINDS, needsHref, visibleNeeds, type NeedFilter } from "../_internal/view";
 import { Card, CARD_LINK, EMPTY } from "./card";
 
 /** Background and text of a kind's pill and chip: Liyon's tone tokens, which have their own dark values. */
@@ -23,23 +23,36 @@ const PILL_ON = "bg-ink text-[var(--isl-surface)]";
 /**
  * "ต้องดำเนินการ": what staff should look at, with a pill per group. `rows` holds the newest rows of every group and
  * `counts` the real number of articles per group; `total` counts an article once even when it is in two groups (what
- * "see all" lists). A pill only chooses which rows show, nothing is fetched.
+ * "see all" lists). `countLabels` holds those numbers formatted for the reader's language on the server. A pill only
+ * chooses which rows show, nothing is fetched.
  */
-export function NeedsCard({ rows, counts, total }: { rows: NeedRow[]; counts: Record<NeedKind, number>; total: number }) {
+export function NeedsCard({
+  rows,
+  counts,
+  total,
+  countLabels,
+}: {
+  rows: NeedRow[];
+  counts: Record<NeedKind, number>;
+  total: number;
+  countLabels: Record<NeedFilter, string>;
+}) {
   const t = useT();
   const [filter, setFilter] = useState<NeedFilter>("all");
   const shown = visibleNeeds(rows, filter);
+  // Under "all" an article in two groups has two rows, so the rows shown are counted as articles, like `total`.
+  const shownArticles = articlesIn(shown);
   const inGroup = filter === "all" ? total : counts[filter];
-  const pills: Array<{ id: NeedFilter; label: string; count: number; tone: string }> = [
-    { id: "all", label: t("dash.needs.filter.all"), count: total, tone: "bg-soft text-ink-2" },
-    ...NEED_KINDS.map((kind) => ({ id: kind, label: t(`dash.needs.kind.${kind}`), count: counts[kind], tone: TONE[kind] })),
+  const pills: Array<{ id: NeedFilter; label: string; tone: string }> = [
+    { id: "all", label: t("dash.needs.filter.all"), tone: "bg-soft text-ink-2" },
+    ...NEED_KINDS.map((kind) => ({ id: kind, label: t(`dash.needs.kind.${kind}`), tone: TONE[kind] })),
   ];
 
   return (
     <Card
       id="dash-needs"
       title={t("dash.needs.title")}
-      count={String(total)}
+      count={countLabels.all}
       aside={
         total > 0 ? (
           <Link href={needsHref(filter)} className={CARD_LINK} data-testid="dash-needs-all">
@@ -64,8 +77,8 @@ export function NeedsCard({ rows, counts, total }: { rows: NeedRow[]; counts: Re
                 className={`${PILL} ${filter === pill.id ? PILL_ON : pill.tone}`}
                 data-testid={`dash-needs-pill-${pill.id}`}
               >
-                {pill.label}
-                <span>{pill.count}</span>
+                {pill.label}{" "}
+                <span>{countLabels[pill.id]}</span>
               </button>
             ))}
           </div>
@@ -91,9 +104,9 @@ export function NeedsCard({ rows, counts, total }: { rows: NeedRow[]; counts: Re
               ))}
             </ul>
           )}
-          {inGroup > shown.length ? (
+          {inGroup > shownArticles ? (
             <p className="text-[13px] text-ink-muted" data-testid="dash-needs-more">
-              {t("dash.needs.more", { shown: shown.length, total: inGroup })}
+              {t("dash.needs.more", { shown: shownArticles, total: countLabels[filter] })}
             </p>
           ) : null}
         </>

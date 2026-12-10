@@ -14,6 +14,11 @@ export function visibleNeeds<T extends { kind: NeedKind }>(items: readonly T[], 
   return items.filter((item) => filter === "all" || item.kind === filter).slice(0, limit);
 }
 
+/** How many articles `rows` covers: under "all" an article in two groups has a row in each, but it counts once. */
+export function articlesIn(rows: readonly { articleId: string }[]): number {
+  return new Set(rows.map((row) => row.articleId)).size;
+}
+
 /** The article list with the same filter: where "see all" leads. */
 export function needsHref(filter: NeedFilter): string {
   return `/admin/articles?needs=${filter === "all" ? "any" : filter}`;

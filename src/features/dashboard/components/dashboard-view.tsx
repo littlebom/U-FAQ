@@ -55,7 +55,17 @@ export function DashboardView({ data, locale, userName }: { data: DashboardData;
       </div>
 
       <KpiCards data={data} locale={locale} />
-      <NeedsCard rows={needRows(locale, data.needs.items, now)} counts={data.needs.counts} total={data.needs.total} />
+      <NeedsCard
+        rows={needRows(locale, data.needs.items, now)}
+        counts={data.needs.counts}
+        total={data.needs.total}
+        countLabels={{
+          all: wholeNumber(locale, data.needs.total),
+          noEnglish: wholeNumber(locale, data.needs.counts.noEnglish),
+          aiDraft: wholeNumber(locale, data.needs.counts.aiDraft),
+          indexFailed: wholeNumber(locale, data.needs.counts.indexFailed),
+        }}
+      />
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="flex flex-col gap-6">
           <IndexCard index={data.index} translations={data.translations} locale={locale} />

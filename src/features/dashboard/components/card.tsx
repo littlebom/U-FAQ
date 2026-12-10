@@ -33,9 +33,12 @@ export function Card({
           <h2 id={`${id}-title`} className="text-[18px] font-bold text-ink">
             {title}
             {count !== undefined ? (
-              <span className="ml-2 text-[14px] font-semibold text-ink-muted" data-testid={`${id}-count`}>
-                {count}
-              </span>
+              <>
+                {" "}
+                <span className="ml-1 text-[14px] font-semibold text-ink-muted" data-testid={`${id}-count`}>
+                  {count}
+                </span>
+              </>
             ) : null}
           </h2>
           {sub ? <p className="text-[13px] text-ink-muted">{sub}</p> : null}

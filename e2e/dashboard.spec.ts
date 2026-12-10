@@ -22,7 +22,8 @@ test("an admin sees the overview: figures, what needs action, the index, recent 
   await expect(page.getByRole("heading", { level: 1, name: `สวัสดี ${E2E_ADMIN.name}` })).toBeVisible();
   // A Thai date with the Buddhist year: 2569 for 2026.
   await expect(page.getByTestId("dash-date")).toHaveText(/^วัน\S+ที่ \d{1,2} \S+ 25\d\d$/);
-  await expect(page.getByTestId("dash-summary")).toContainText("รายการที่ต้องดำเนินการ");
+  // The Thai-only article just published needs an English version, so the summary counts at least one item.
+  await expect(page.getByTestId("dash-summary")).toHaveText(/^วันนี้มี [\d,]+ รายการที่ต้องดำเนินการ/);
   for (const kpi of KPIS) await expect(page.getByTestId(`dash-kpi-${kpi}-value`), kpi).toHaveText(/^[\d,.]+( ล้าน)?$/);
   await expect(page.getByRole("link", { name: "เขียนบทความใหม่" })).toHaveAttribute("href", "/admin/articles/new");
   await expect(page.getByRole("link", { name: "เพิ่มหมวดหมู่" })).toHaveAttribute("href", "/admin/categories");

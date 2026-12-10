@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { latestPerArticle, NEED_KINDS, needsHref, retryErrorKey, visibleNeeds } from "./view";
+import { articlesIn, latestPerArticle, NEED_KINDS, needsHref, retryErrorKey, visibleNeeds } from "./view";
 
 const items = [
   { kind: "aiDraft" as const, id: 1 },
@@ -23,6 +23,19 @@ describe("the needs-action card", () => {
   it("links to the article list with the same filter", () => {
     expect(needsHref("all")).toBe("/admin/articles?needs=any");
     expect(needsHref("aiDraft")).toBe("/admin/articles?needs=aiDraft");
+  });
+});
+
+describe("articlesIn", () => {
+  it("counts an article once when it has a row in two groups", () => {
+    const rows = [
+      { kind: "noEnglish" as const, articleId: "a" },
+      { kind: "indexFailed" as const, articleId: "a" },
+      { kind: "aiDraft" as const, articleId: "b" },
+    ];
+    expect(articlesIn(visibleNeeds(rows, "all"))).toBe(2);
+    expect(articlesIn(visibleNeeds(rows, "noEnglish"))).toBe(1);
+    expect(articlesIn([])).toBe(0);
   });
 });
 
