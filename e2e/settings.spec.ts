@@ -81,10 +81,14 @@ test("the site name an admin sets shows across the Portal, and the closing strip
 
     const visitor = await page.context().newPage();
     await visitor.goto("/th");
-    await expect(visitor.getByRole("heading", { level: 1, name })).toBeVisible();
     await expect(visitor).toHaveTitle(name);
     await expect(visitor.getByTestId("brand-mark")).toContainText(name);
 
+    // The home page gives the contact address in its help band; the other Portal pages give it in the strip.
+    const help = visitor.getByTestId("portal-help");
+    await expect(help).toContainText("help@example.com");
+    await expect(help.getByRole("link", { name: "ติดต่อเจ้าหน้าที่" })).toHaveAttribute("href", "mailto:help@example.com");
+    await visitor.goto("/th/privacy");
     const strip = visitor.getByTestId("portal-footer");
     await expect(strip.getByRole("link", { name: "help@example.com" })).toHaveAttribute("href", "mailto:help@example.com");
     await strip.getByRole("link", { name: "นโยบายความเป็นส่วนตัว" }).click();
@@ -93,7 +97,8 @@ test("the site name an admin sets shows across the Portal, and the closing strip
 
     // English has no name of its own: it keeps the built-in one.
     await visitor.goto("/en");
-    await expect(visitor.getByRole("heading", { level: 1, name: "U-FAQ Help Center" })).toBeVisible();
+    await expect(visitor).toHaveTitle("U-FAQ Help Center");
+    await expect(visitor.getByRole("heading", { level: 1, name: "How can we help?" })).toBeVisible();
     await expect(visitor.getByTestId("portal-footer").getByRole("link", { name: "Privacy policy" })).toHaveAttribute("href", "/en/privacy");
 
     // The login card links the policy too (a visitor without a session; this context is signed in, so use a new one).

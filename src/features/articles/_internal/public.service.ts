@@ -62,6 +62,7 @@ function toLink(row: LinkRow, locale: Locale): PublicArticleLink | null {
     excerpt: makeExcerpt(text.excerpt, text.contentText),
     contentLocale: text.locale,
     category: categoryLink(row.category, locale),
+    updatedAt: row.updatedAt.toISOString(),
   };
 }
 
@@ -79,12 +80,19 @@ export async function getPublicCategory(locale: Locale, slug: string): Promise<P
   return row ? toPublicCategory(row, locale) : null;
 }
 
+const ORDER = {
+  manual: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+  views: [{ viewCount: "desc" }, { createdAt: "desc" }],
+  updated: [{ updatedAt: "desc" }, { createdAt: "desc" }],
+} satisfies Record<string, Prisma.ArticleOrderByWithRelationInput[]>;
+
 /** Published articles as links, without those of a hidden category. In `/en` an article without a published English translation appears with its Thai text. */
 export async function listPublicArticles(params: {
   locale: Locale;
   categoryId?: string;
   type?: ArticleType;
-  orderBy?: "manual" | "views";
+  /** manual: staff's order; views: the most read first; updated: the most recently edited first */
+  orderBy?: "manual" | "views" | "updated";
   limit?: number;
   excludeId?: string;
 }): Promise<PublicArticleLink[]> {
@@ -95,10 +103,7 @@ export async function listPublicArticles(params: {
       ...(params.type ? { type: params.type } : {}),
       ...(params.excludeId ? { id: { not: params.excludeId } } : {}),
     },
-    orderBy:
-      params.orderBy === "views"
-        ? [{ viewCount: "desc" }, { createdAt: "desc" }]
-        : [{ sortOrder: "asc" }, { createdAt: "desc" }],
+    orderBy: ORDER[params.orderBy ?? "manual"],
     take: Math.min(params.limit ?? 100, 100),
     include: LINK_INCLUDE,
   });

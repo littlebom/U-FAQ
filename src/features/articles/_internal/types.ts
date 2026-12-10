@@ -75,6 +75,8 @@ export interface PublicArticleLink {
   excerpt: string | null;
   contentLocale: Locale;
   category: { slug: string; name: string } | null;
+  /** when the article was last edited (ISO) */
+  updatedAt: string;
 }
 
 export interface TocItem {

@@ -13,7 +13,7 @@ export function PortalFooter({ locale, contactEmail }: { locale: Locale; contact
     <div
       role="contentinfo"
       aria-label={translate(locale, "portal.footer.label")}
-      className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line bg-surface px-6 py-4 text-[13.5px] text-ink-2"
+      className="mx-auto flex w-[calc(100%-24px)] max-w-[1296px] flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line px-1 py-6 text-[13.5px] text-ink-2 lg:w-[calc(100%-96px)]"
       data-testid="portal-footer"
     >
       <Link href={`/${locale}/privacy`} className={link}>

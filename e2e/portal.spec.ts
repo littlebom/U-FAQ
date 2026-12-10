@@ -21,7 +21,7 @@ test("anyone reads a published article in Thai and in English, and the language 
   // A visitor who is not signed in.
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto("/th");
-  await visitor.getByRole("link", { name: new RegExp(`หมวดพอร์ทัล ${stamp}`) }).click();
+  await visitor.getByRole("link", { name: new RegExp(`^หมวดพอร์ทัล ${stamp}`) }).click();
   await expect(visitor).toHaveURL(new RegExp(`/th/c/e2e-portal-${stamp}$`));
   await expect(visitor.getByRole("heading", { level: 1, name: `หมวดพอร์ทัล ${stamp}` })).toBeVisible();
   await expect(visitor.getByRole("heading", { level: 2, name: "คู่มือ" })).toBeVisible();
