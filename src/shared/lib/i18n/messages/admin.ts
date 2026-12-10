@@ -2,7 +2,8 @@ import type { Message } from "../messages";
 
 export const MESSAGES: Record<string, Message> = {
   "admin.title": { th: "หลังบ้าน", en: "Admin" },
-  "admin.account": { th: "บัญชีของฉัน", en: "My account" },
+  "admin.userMenu.label": { th: "เมนูบัญชี", en: "Account menu" },
+  "admin.userMenu.settings": { th: "ตั้งค่าบัญชี", en: "Account settings" },
   "admin.skip": { th: "ข้ามไปยังเนื้อหา", en: "Skip to the content" },
   "admin.nav.label": { th: "เมนูหลังบ้าน", en: "Admin sections" },
   "admin.nav.home": { th: "ภาพรวม", en: "Overview" },

@@ -2,15 +2,16 @@
 
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { LogOut, Menu, X } from "lucide-react";
-import { InitialsAvatar } from "@/shared/components/initials-avatar";
+import { Menu, X } from "lucide-react";
 import { LanguageSwitcher } from "@/shared/components/language-switcher";
 import { ThemeToggle } from "@/shared/components/theme-toggle";
 import { FOCUS_RING } from "@/shared/components/ui";
 import { useLocale, useT } from "@/shared/lib/i18n/client";
-import type { Role } from "../../_internal/policies";
 import { authClient } from "../../auth-client";
 import { AdminNavList } from "./admin-nav-list";
+import { AccountActions, UserIdentity, UserMenu, type AdminFrameUser } from "./user-menu";
+
+export type { AdminFrameUser };
 
 /** The width from which the sidebar shows and the menu button hides: Tailwind's `lg`. */
 const WIDE = "(min-width: 1024px)";
@@ -18,13 +19,6 @@ const WIDE = "(min-width: 1024px)";
 const CARD = "border border-line bg-surface shadow-[var(--shadow-float)]";
 const TILE = `grid size-10 shrink-0 place-items-center rounded-[10px] text-ink-2 hover:bg-soft hover:text-ink ${FOCUS_RING}`;
 const LANGUAGE = `flex h-10 shrink-0 items-center rounded-[10px] px-3 text-[13px] font-semibold text-ink-2 hover:bg-soft hover:text-ink ${FOCUS_RING}`;
-/** White text on --isl-ink-panel: both ends of that gradient pass 4.5:1 (chula-pink.test.ts). No display class: each use adds its own. */
-const SIGN_OUT = `h-10 items-center justify-center gap-2 rounded-[10px] bg-[image:var(--isl-ink-panel)] px-4 text-[14px] font-bold text-on-brand shadow-[var(--shadow-btn)] hover:brightness-110 ${FOCUS_RING}`;
-
-export interface AdminFrameUser {
-  name: string;
-  role: Role;
-}
 
 function Brand() {
   const t = useT();
@@ -35,22 +29,6 @@ function Brand() {
       </span>
       <span className="text-[17px] font-bold text-ink">{t("brand.wordmark")}</span>
     </>
-  );
-}
-
-/** The avatar, the name and the role, as a link to the person's account page (a Portal page: a full page load). */
-function UserLink({ user, className }: { user: AdminFrameUser; className: string }) {
-  const t = useT();
-  const locale = useLocale();
-  return (
-    <a href={`/${locale}/account`} className={`${className} ${FOCUS_RING}`} data-testid="admin-user">
-      <InitialsAvatar name={user.name} />
-      <span className="min-w-0 truncate text-[14px] font-semibold text-ink">{user.name}</span>
-      <span className="rounded-[6px] bg-[var(--rose)] px-1.5 py-0.5 text-[10.5px] font-bold tracking-wide text-brand-ink" data-testid="admin-role">
-        {user.role}
-      </span>
-      <span className="sr-only">{t("admin.account")}</span>
-    </a>
   );
 }
 
@@ -122,11 +100,7 @@ export function AdminFrame({ user, aiDrafts, children }: { user: AdminFrameUser;
             <ThemeToggle className={TILE} />
             <LanguageSwitcher className={LANGUAGE} />
             <span aria-hidden className="mx-1 hidden h-6 w-px bg-line lg:block" />
-            <UserLink user={user} className="hidden max-w-[20rem] items-center gap-2.5 rounded-[10px] px-1.5 py-1 hover:bg-soft lg:flex" />
-            <button type="button" onClick={() => void signOut()} className={`${SIGN_OUT} hidden lg:inline-flex`}>
-              <LogOut className="size-4" aria-hidden />
-              {t("account.signOut")}
-            </button>
+            <UserMenu user={user} onSignOut={() => void signOut()} className="hidden lg:block" />
             <button
               type="button"
               onClick={openMenu}
@@ -172,12 +146,13 @@ export function AdminFrame({ user, aiDrafts, children }: { user: AdminFrameUser;
             </button>
           </div>
           <AdminNavList role={user.role} aiDrafts={aiDrafts} onNavigate={closeMenu} />
-          <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
-            <UserLink user={user} className="flex items-center gap-2.5 rounded-[10px] px-1.5 py-1 hover:bg-soft" />
-            <button type="button" onClick={() => void signOut()} className={`${SIGN_OUT} flex w-full`}>
-              <LogOut className="size-4" aria-hidden />
-              {t("account.signOut")}
-            </button>
+          <div className="mt-auto flex flex-col gap-2 border-t border-line pt-4">
+            <div className="px-1.5 py-1">
+              <UserIdentity user={user} />
+            </div>
+            <div className="flex flex-col">
+              <AccountActions onSignOut={() => void signOut()} />
+            </div>
           </div>
         </div>
       </dialog>
