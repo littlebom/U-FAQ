@@ -10,25 +10,28 @@ const DATE_TAG: Record<Locale, string> = { th: "th-TH", en: "en-GB" };
 
 /**
  * A compact list of article links for the home page cards: one row each with the title and, under it, the category
- * (and the date of the last edit when `showDate`). `ranked` numbers the rows; the list is then an <ol>.
+ * (and the date of the last edit when `showDate`), or the title alone when `titlesOnly`. `ranked` numbers the rows; the list is then an <ol>.
  */
 export function ArticleRows({
   locale,
   items,
   ranked = false,
   showDate = false,
+  titlesOnly = false,
 }: {
   locale: Locale;
   items: PublicArticleLink[];
   ranked?: boolean;
   showDate?: boolean;
+  /** only the titles, without the category and date line */
+  titlesOnly?: boolean;
 }) {
   const List = ranked ? "ol" : "ul";
   const date = new Intl.DateTimeFormat(DATE_TAG[locale], { dateStyle: "medium", timeZone: "Asia/Bangkok" });
   return (
     <List className="divide-y divide-line border-t border-line">
       {items.map((item, index) => {
-        const meta = [item.category?.name, showDate ? date.format(new Date(item.updatedAt)) : null].filter(Boolean).join(" · ");
+        const meta = titlesOnly ? "" : [item.category?.name, showDate ? date.format(new Date(item.updatedAt)) : null].filter(Boolean).join(" · ");
         return (
           <li key={item.id}>
             <Link

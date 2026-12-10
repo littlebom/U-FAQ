@@ -12,7 +12,6 @@ export const MESSAGES: Record<string, Message> = {
   "portal.type.FAQ": { th: "คำถามที่พบบ่อย", en: "Frequently asked questions" },
   "portal.type.GUIDE": { th: "คู่มือ", en: "Guides" },
   "portal.back.home": { th: "กลับหน้าแรก", en: "Back to the home page" },
-  "portal.back.category": { th: "กลับไปหมวด {name}", en: "Back to {name}" },
   "portal.toc": { th: "ในหน้านี้", en: "On this page" },
   "portal.thaiOnly": {
     th: "บทความนี้ยังไม่มีฉบับภาษาอังกฤษ จึงแสดงฉบับภาษาไทย",
@@ -41,4 +40,9 @@ export const MESSAGES: Record<string, Message> = {
   "portal.help.title": { th: "ไม่พบคำตอบที่ต้องการ?", en: "Can't find what you need?" },
   "portal.help.body": { th: "ส่งอีเมลถึงเจ้าหน้าที่ได้ที่ {email}", en: "Email our staff at {email}" },
   "portal.help.action": { th: "ติดต่อเจ้าหน้าที่", en: "Contact staff" },
+  "portal.home": { th: "หน้าแรก", en: "Home" },
+  "portal.breadcrumb": { th: "ตำแหน่งของหน้านี้", en: "You are here" },
+  "portal.kind.FAQ": { th: "คำถามที่พบบ่อย", en: "FAQ" },
+  "portal.kind.GUIDE": { th: "คู่มือ", en: "Guide" },
+  "portal.seeCategory": { th: "ดูทั้งหมวด", en: "See all" },
 };

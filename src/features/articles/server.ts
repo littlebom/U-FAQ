@@ -48,4 +48,5 @@ export {
 export { ArticleList } from "./components/portal/article-list";
 export { ArticleRows } from "./components/portal/article-rows";
 export { CategoryCards } from "./components/portal/category-cards";
+export { TocNav } from "./components/portal/toc-nav";
 export { groupByType, hreflangPaths } from "./_internal/portal-view";

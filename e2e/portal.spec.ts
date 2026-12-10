@@ -42,7 +42,10 @@ test("anyone reads a published article in Thai and in English, and the language 
   await expect(visitor.getByRole("heading", { level: 1, name: `How to use ${stamp}` })).toBeVisible();
   await expect(visitor.getByTestId("article-body")).toContainText("English content");
   await expect(visitor.getByTestId("translation-notice")).toHaveCount(0);
-  await expect(visitor.getByRole("link", { name: `Back to Portal cat ${stamp}` })).toBeVisible();
+  await expect(visitor.getByRole("navigation", { name: "You are here" }).getByRole("link", { name: `Portal cat ${stamp}` })).toHaveAttribute(
+    "href",
+    `/en/c/e2e-portal-${stamp}`,
+  );
   await visitor.context().close();
 });
 
