@@ -46,7 +46,8 @@ export {
   type UpdateCategoryInput,
 } from "./_internal/validation";
 export { ArticleRows } from "./components/portal/article-rows";
-export { CategoryCards } from "./components/portal/category-cards";
-export { CategoryNav, CategoryStrip } from "./components/portal/category-nav";
+export { CategoryPills } from "./components/portal/category-pills";
+export { FaqCard } from "./components/portal/faq-card";
+export { GuideCard } from "./components/portal/guide-card";
 export { TocNav } from "./components/portal/toc-nav";
-export { groupByType, hreflangPaths } from "./_internal/portal-view";
+export { articleCount, groupByType, hreflangPaths } from "./_internal/portal-view";
