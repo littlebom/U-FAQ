@@ -34,6 +34,12 @@ describe("chula-pink palette", () => {
       expect(contrastRatio(tokens["--on-brand"], tokens["--brand-deep"])).toBeGreaterThanOrEqual(4.5);
     });
 
+    it(`${mode}: every chart series reaches 3:1 as a graphic on cards`, () => {
+      for (const series of ["--chart-index", "--chart-search", "--chart-translate"]) {
+        expect(contrastRatio(tokens[series], tokens["--isl-surface"]), series).toBeGreaterThanOrEqual(3);
+      }
+    });
+
     it(`${mode}: white text reaches 4.5:1 on both ends of the sign-out button's gradient (--isl-ink-panel)`, () => {
       const ends = tokens["--isl-ink-panel"].match(/#[0-9a-f]{6}/gi) ?? [];
       expect(ends).toHaveLength(2);
