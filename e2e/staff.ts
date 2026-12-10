@@ -23,7 +23,7 @@ export async function signInAsAdmin(page: Page, callback = "/admin"): Promise<vo
  * Calls the admin API with the signed-in page's session, to prepare data for a test without clicking through forms.
  * The Origin header is what the API's same-origin check looks at; a browser adds it by itself, this client does not.
  */
-export async function adminApi<T>(page: Page, method: "post" | "patch", path: string, data: unknown): Promise<T> {
+export async function adminApi<T>(page: Page, method: "post" | "patch" | "put", path: string, data: unknown): Promise<T> {
   const response = await page.request[method](path, { data, headers: { origin: E2E_ENV.APP_URL } });
   if (!response.ok()) throw new Error(`${method} ${path} answered ${response.status()}: ${await response.text()}`);
   return ((await response.json()) as { data: T }).data;

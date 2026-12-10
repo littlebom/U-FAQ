@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { AccountPanel } from "@/features/auth";
 import { getCurrentUser } from "@/features/auth/server";
+import { getSettings, siteNameOf } from "@/features/settings/server";
 import { isLocale } from "@/shared/lib/i18n/config";
 import { translate } from "@/shared/lib/i18n/translate";
 
@@ -10,7 +11,7 @@ type Props = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
-  return { title: `${translate(locale, "account.title")} · ${translate(locale, "site.name")}` };
+  return { title: `${translate(locale, "account.title")} · ${siteNameOf(await getSettings(), locale)}` };
 }
 
 export default async function AccountPage({ params }: Props) {

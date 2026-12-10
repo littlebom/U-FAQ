@@ -24,7 +24,17 @@ export function switchLocaleSearch(search: string, target: Locale): string {
   return `?${params.toString()}`;
 }
 
-/** document.cookie value that remembers the language for `/` and /admin (spec §6). */
-export function localeCookie(locale: Locale): string {
-  return `${LOCALE_COOKIE}=${locale}; Path=/; Max-Age=31536000; SameSite=Lax`;
+const ONE_YEAR = 60 * 60 * 24 * 365;
+
+/**
+ * document.cookie value that remembers the language for `/` and /admin (spec §6). `secure`: the page is on https.
+ * The cookie holds no secret; Secure keeps a network attacker on plain http from planting a value for the https site.
+ */
+export function localeCookie(locale: Locale, secure = false): string {
+  return `${LOCALE_COOKIE}=${locale}; Path=/; Max-Age=${ONE_YEAR}; SameSite=Lax${secure ? "; Secure" : ""}`;
+}
+
+/** The same cookie as options for a route handler's `cookies.set`. Secure exactly when the app's own address is https. */
+export function localeCookieOptions(appUrl: string): { path: "/"; maxAge: number; sameSite: "lax"; secure: boolean } {
+  return { path: "/", maxAge: ONE_YEAR, sameSite: "lax", secure: appUrl.startsWith("https://") };
 }

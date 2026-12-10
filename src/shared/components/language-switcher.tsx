@@ -12,7 +12,7 @@ export function LanguageSwitcher({ className }: { className?: string }) {
   const target = locale === "th" ? "en" : "th";
 
   const go = () => {
-    document.cookie = localeCookie(target);
+    document.cookie = localeCookie(target, window.location.protocol === "https:");
     window.location.assign(switchLocalePath(pathname, target) + switchLocaleSearch(window.location.search, target));
   };
 

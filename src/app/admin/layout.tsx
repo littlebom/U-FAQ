@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "../globals.css";
 import { AdminHeader } from "@/features/auth";
 import { authorize, getCurrentUser, STAFF_ROLES } from "@/features/auth/server";
+import { getSettings, siteNameOf } from "@/features/settings/server";
 import { ThemeProvider } from "@/shared/components/theme-provider";
 import { fontVariables } from "@/shared/lib/fonts";
 import { I18nProvider } from "@/shared/lib/i18n/client";
@@ -10,7 +11,7 @@ import { translate } from "@/shared/lib/i18n/translate";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getCookieLocale();
-  return { title: `${translate(locale, "admin.title")} · ${translate(locale, "site.name")}`, robots: { index: false } };
+  return { title: `${translate(locale, "admin.title")} · ${siteNameOf(await getSettings(), locale)}`, robots: { index: false } };
 }
 
 /**
@@ -21,12 +22,13 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const locale = await getCookieLocale();
   const staff = authorize(await getCurrentUser(), STAFF_ROLES);
+  const siteName = siteNameOf(await getSettings(), locale);
 
   return (
     <html lang={locale} data-palette="chula-pink" suppressHydrationWarning>
       <body className={`${fontVariables} min-h-screen bg-bg-light font-sans text-ink antialiased`}>
         <ThemeProvider>
-          <I18nProvider locale={locale}>
+          <I18nProvider locale={locale} overrides={{ "site.name": siteName }}>
             {staff.ok ? (
               <>
                 <AdminHeader user={{ name: staff.user.name, role: staff.user.role }} />

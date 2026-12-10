@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { ArticleList, CategoryCards, listPublicArticles, listPublicCategories } from "@/features/articles/server";
+import { getSettings, siteNameOf } from "@/features/settings/server";
+import { PortalFooter } from "@/shared/components/portal-footer";
 import { PortalHeader } from "@/shared/components/portal-header";
 import { SearchBox } from "@/shared/components/search-box";
 import { isLocale } from "@/shared/lib/i18n/config";
@@ -13,6 +15,7 @@ export default async function PortalHome({ params }: { params: Promise<{ locale:
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const t = makeT(locale);
+  const settings = await getSettings();
   const [categories, popular] = await Promise.all([
     listPublicCategories(locale),
     listPublicArticles({ locale, orderBy: "views", limit: 8 }),
@@ -24,7 +27,7 @@ export default async function PortalHome({ params }: { params: Promise<{ locale:
       <main className="page pb-16">
         <div className="page-head">
           <div className="head-row">
-            <h1>{t("site.name")}</h1>
+            <h1>{siteNameOf(settings, locale)}</h1>
             <p className="sec-sub">{t("site.tagline")}</p>
           </div>
           <SearchBox locale={locale} className="mt-5" />
@@ -42,6 +45,7 @@ export default async function PortalHome({ params }: { params: Promise<{ locale:
           </section>
         ) : null}
       </main>
+      <PortalFooter locale={locale} contactEmail={settings.contactEmail} />
     </>
   );
 }

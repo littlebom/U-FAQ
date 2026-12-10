@@ -1,6 +1,6 @@
 # U-FAQ handoff
 
-This file lets a new Claude Code session or account carry on without the earlier conversation. It was written on 2026-12-09, after plan 1E was merged into `main`. Read it first, then the spec.
+This file lets a new Claude Code session or account carry on without the earlier conversation. It was written on 2026-12-10, after plan 1F was merged into `main`. Spec 1 (foundation and content) is complete. Read it first, then the spec.
 
 ## What U-FAQ is
 
@@ -15,7 +15,7 @@ The UI uses the Liyon theme with the Chula pink palette `chula-pink` (#DA5F8E). 
 |---|---|
 | Spec (binding authority, in Thai) | `docs/superpowers/specs/2026-12-09-u-faq-1-foundation-design.md`. Build order is §13; open external facts to confirm are §15. |
 | Overview | `docs/superpowers/specs/2026-12-09-u-faq-overview.md` |
-| Plans, done and merged | `docs/superpowers/plans/2026-12-09-u-faq-1a-skeleton.md`, `…-1b-auth-theme.md`, `…-1c-categories-articles.md`, `…-1d-index-search.md`, `…-1e-translation-drafts.md` |
+| Plans, done and merged | `docs/superpowers/plans/2026-12-09-u-faq-1a-skeleton.md`, `…-1b-auth-theme.md`, `…-1c-categories-articles.md`, `…-1d-index-search.md`, `…-1e-translation-drafts.md`, `…-1f-users-settings.md` |
 | Lessons carried from 1B to 1C (still useful) | `docs/superpowers/plans/1c-carry-over.md` |
 | Setup and commands | `README.md` |
 
@@ -28,9 +28,10 @@ The UI uses the Liyon theme with the Chula pink palette `chula-pink` (#DA5F8E). 
 | 1C categories and articles: admin pages and APIs, TipTap editor, bilingual Portal, public API, no search | merged (81a3451) |
 | 1D index and search: AI provider (Gemini/fake), chunker, index jobs and sweep, admin index status and re-index, hybrid search, public search API with a per-IP limit, Portal search page | merged |
 | 1E AI translation drafts: translator (segments, markup checks), `translate-draft` job and worker, draft storage with `aiDrafted`, admin API, draft button in the article form, E2E path 1 complete | merged |
-| **1F users and settings (`/admin/users`, `/admin/settings`, policy page) plus deferred production hardening** | **next** |
+| 1F users and settings: `/admin/users` (ADMIN only, last-ADMIN guard in the service and a database trigger), `/admin/settings` (site name, contact email, privacy policy), `/[locale]/privacy`, site name and contact across the Portal, UTC database sessions, production hardening | merged |
+| **Spec 2 (questions, attachments)** | **next: brainstorm with the user** |
 
-Tests on `main`: 270 unit (`npm run check`), 122 db (`npm run test:db`), 14 E2E (`npm run test:e2e`). The production build passes.
+All six steps of spec §13 are done. Tests on `main`: 347 unit (`npm run check`), 167 db (`npm run test:db`), 17 E2E (`npm run test:e2e`). The production build passes; `npm audit --omit=dev` reports 0.
 
 ## How the work was run
 
@@ -53,7 +54,9 @@ The user asked that plans be written with Fable and development be done with Opu
   - `npm run dev` serves U-FAQ on 3010, and `.env` has `APP_URL=http://localhost:3010`. Mutations from any other origin get 403.
   - E2E uses 3011.
   - `next build` runs only with `NEXT_DIST_DIR=.next-e2e`, so it doesn't overwrite the running dev server's `.next`.
-  - E2E's `next dev` uses that same `.next-e2e`. After a `next build`, move `.next-e2e` aside (or delete only that folder) before `npm run test:e2e`; a leftover production build makes the E2E pages reload in a loop.
+  - E2E's `next dev` uses that same `.next-e2e`. Delete only that folder before **every** `npm run test:e2e`: a leftover production build or a stale dev cache makes the E2E pages reload in a loop. `e2e/global-setup.ts` warms the routes up, so a cold run passes.
+  - Write E2E logs outside the worktree (for example the session scratchpad) while the run lasts: `next dev` watches the worktree and reloads pages when a log in it changes.
+  - A Mac going to sleep mid-run spoils an E2E run; run long suites under `caffeinate -dims`.
 - **No Docker in development.**
   - Run `npm run services:local` after every reboot. It starts U-FAQ's own Redis on 127.0.0.1:6380 and Mailpit on 127.0.0.1:1026/8026.
   - PostgreSQL is the Homebrew server on 5432 (pgvector 0.8.2), with role `ufaq`/`ufaq` and databases `ufaq` and `ufaq_test`.
@@ -77,10 +80,10 @@ The user asked that plans be written with Fable and development be done with Opu
     - `server.ts`: server-only.
     - a small public module such as `features/auth/env.ts`.
   - Portal pages and public routes import the articles feature only from `server.ts`.
-  - Nothing reachable from `worker.ts` may statically import `next/navigation`, because the worker runs under plain `tsx --conditions=react-server`. This is why `page-guard.ts` uses a dynamic import.
+  - Nothing reachable from `worker.ts` may statically import `next/navigation`, `next/link` or a component, because the worker runs under plain `tsx --conditions=react-server`. `tests/worker-imports.test.ts` walks the graph from `worker.ts` and fails on these and on any unresolved local import. `page-guard.ts` keeps its dynamic import because `admin:create` also loads `features/auth/server.ts`.
 - **Admin access:**
-  - Every `/admin` page starts with `await requireStaffPage(...)`.
-  - Every admin route handler calls `requireRole(STAFF_ROLES, request.headers)`.
+  - Every `/admin` page starts with `await requireStaffPage(...)`; ADMIN-only pages live in `src/app/admin/(admin-only)/` and call `requireAdminPage(...)`.
+  - Every admin route handler calls `requireRole(STAFF_ROLES, request.headers)`; `/api/v1/admin/users` and `/api/v1/admin/settings` call `requireRole(ADMIN_ROLES, ...)`.
   - Every mutation calls `assertSameOrigin` first, then `readJson`, then zod, inside `handleApiError`.
   - `tests/access-guards.test.ts` enforces these checks.
 
@@ -100,7 +103,7 @@ Pieces later plans build on:
 - **Switching provider:** after changing `AI_PROVIDER`, run `npm run index:rebuild` with the worker running.
 
 Environment facts found during 1D:
-- **Time zone:** the local Postgres session runs in Asia/Bangkok, and the pg adapter writes JS Dates as local wall time. Prisma-only round trips are consistent, but raw `now()` (used for `indexed_at` and chunk timestamps) reads 7 hours ahead through Prisma. In db tests, never compare raw `now()` with Prisma-written timestamps. Fix it at the adapter (`-c TimeZone=UTC`) or the database before any feature shows or compares these times; note that existing local rows will then shift.
+- **Time zone (fixed in 1F):** every connection now runs its session in UTC (`options: "-c TimeZone=UTC"` in `pgAdapterConfig`), so raw `now()` and Prisma-written times agree. Don't put `options=` in `DATABASE_URL`. Rows written to a development database before 1F hold times a few hours early; they were not rewritten.
 - **Thai word search** needs a database whose LC_CTYPE is not `C`/`POSIX` (README "Search index"). Both local databases are en_US.UTF-8.
 - **Prisma in `next dev`:** pages and route handlers each bundle their own copy of `@/generated/prisma`, so `src/shared/lib/infra/prisma.ts` keeps one dev client per copy. Do not go back to a single global client: nested `Prisma.sql` fragments from the other copy fail with a `$1` syntax error.
 
@@ -129,43 +132,43 @@ Translation backlog (from the 1E plan and reviews):
 - `art.draft.needThai` and `content.error.thContentRequired` hold the same text.
 - `segments.ts` lists only `br`/`hr` as void tags, because the sanitizer admits no other; add any new void tag there if the allow-list grows.
 
-## Deferred to 1F (users, settings, production)
+## What 1F left for the next plans
 
-From the 1B review:
-- **Rate limits and client IP:**
-  - Production must sit behind a reverse proxy, with `CLIENT_IP_HEADER` / `TRUSTED_PROXIES` set (README "Production: client IP and rate limits"). Exposed directly, `X-Forwarded-For` can be spoofed.
-  - Compose publishes the web port on all interfaces. Bind it to 127.0.0.1, or put a proxy in front.
-- **Disabling accounts:** revoke verifications and sessions on disable. Until then, a disabled user who clicks a still-valid link sees raw 403 JSON.
-- **Last-admin check:** move it into a transaction when demoting or deleting.
-- **Secrets at boot:** `validateAuthEnv` should refuse the example and build-placeholder `BETTER_AUTH_SECRET` when `NODE_ENV=production`.
-- **Microsoft account linking:** decide whether to reject guest (B2B) accounts, or check the email domain, before linking a Microsoft account to an existing email.
-- **Link scanners:** test email links against Chula's mailbox link scanners (Defender Safe Links). If scanners use up the single-use links, add a page that signs in with a POST.
-- **Email queue data:** the `send-email` queue keeps finished jobs (holding the link URL) in Redis. Remove them by age.
-- **Worker entry:** give the worker its own auth entry, so it doesn't build the better-auth instance and page-guard needn't use a dynamic import.
-- **Small fixes:**
-  - The `NEXT_LOCALE` cookie lacks the `Secure` flag.
-  - `admin:create` flag parsing is loose, for example `--name --email x`.
-  - Compose requires `BETTER_AUTH_SECRET` for every command.
+Pieces later plans build on:
+- **Users:** `features/auth` users service (`listUsers`, `addStaff`, `updateUser`) takes advisory lock 7203105; the trigger `ufaq_keep_one_admin` (SQLSTATE `UF001`, migration `20261210000000_last_admin_guard`) keeps one active ADMIN even for psql and scripts. Closing or demoting removes sessions and pending email links in the same transaction. A deadlock is retried once, then answers 409 `CONFLICT`. better-auth's own delete goes through `closeAdminBeforeDelete`.
+- **Settings:** `@/features/settings/server`: `getSettings()` (tolerant, React `cache`, for pages and the worker email) and `readSettings()` (strict, for the admin form). The policy is sanitized when saved and when shown.
+- **Hardening done in 1F:** closing accounts revokes sessions and links (T2); last-ADMIN check in a transaction plus a trigger (T2); production refuses the published `BETTER_AUTH_SECRET` values, also with spaces or quotes around them (T9); the worker has its own auth entry and runs `validateAuthEnv` (T9); `send-email` jobs are removed when done and failed ones after an hour (T9); `NEXT_LOCALE` is `Secure` on https (T9); `admin:create` parses its flags strictly (T9); compose binds ports to `BIND_ADDRESS` (default 127.0.0.1) and requires no secret for every command (T10); `effect` lifted with an `overrides` entry, audit 0 (T10); `access-guards` catches `export const GET` (T1); UTC sessions (T8).
 
-From the 1C review:
-- `npm audit` reports 3 high advisories in `effect` 3.20.0, which comes in through `prisma` → `@prisma/config`. It is CLI-only and not exploitable at request time.
-  - Never run `npm audit fix --force`: it downgrades Prisma to 6.
-  - Fix it with `"overrides": { "effect": "^3.22.6" }`, then run `prisma generate`, test:db and the build, or wait for a Prisma release.
+Open questions of plan 1F (no answers yet):
+1. Who supplies the privacy policy text (Thai, and English if wanted), and should it name a data protection officer's contact? Until then `/[locale]/privacy` says no policy is published.
+2. When Chula IT sends the `ENTRA_*` values: are there guest (B2B) accounts in the tenant, and should sign-in be limited to named email domains (for example `chula.ac.th`, `student.chula.ac.th`)?
+3. Do Chula mailboxes run a link scanner (Defender Safe Links) that opens links in incoming mail? If yes, email sign-in links need a confirm page that signs in with a POST before production.
+
+Production and deployment (not code): production must sit behind a reverse proxy with `CLIENT_IP_HEADER` / `TRUSTED_PROXIES` set (README "Production checklist"); never set `BIND_ADDRESS=0.0.0.0` for the database or Redis.
+
+Backlog (from 1C and 1F; none blocks production):
 - `updateArticle` checks the language rule against a read made outside its transaction, so two concurrent saves can store English published beside a Thai draft. The Portal still hides it.
-- In the category manager, an empty English name silently drops the English description.
-- Tabs and the editor toolbar have no arrow-key (roving tabindex) navigation; everything is still reachable with Tab.
-- `normalizeLinkHref` turns `mailto:123@x` into `https://…`, an edge case.
-- No db test covers the `updateCategory` P2003/P2025 race; it is mapped to 404 but hard to reproduce.
-- `tests/access-guards.test.ts` is a text search: handlers written only as `export const GET = …` are reported as "no handler found".
+- Content-editing polish: the category manager drops an English description without an English name; tabs and the toolbar have no arrow-key navigation; `normalizeLinkHref` turns `mailto:123@x` into `https://…`; no db test for the `updateCategory` P2003/P2025 race.
+- `/admin/users` has no paging (200 rows and a search). Nobody but the person can delete an account; an admin can only close it.
+- Settings are read on every request with no shared cache; revisit only if the Portal's database load shows it.
+- `deleteEmailLinks` depends on better-auth's storage format (`magic-link:` prefix, JSON `{email}`); add a db test that creates a link through the real handler, then promotes the user.
+- No db test drives a real 40P01 deadlock through the users service (the mapping was verified by reading `@prisma/adapter-pg`).
+- The last-ADMIN trigger assumes READ COMMITTED; an ADMIN stays closed if better-auth's delete fails after `closeAdminBeforeDelete`.
+- Users page: a failed refetch is reported as an action error; `retire()` in `finally` is unguarded; users E2E covers the main path only (db tests cover the rules). Origin tests cover one variant per handler.
+- Unused `pageProblems`/`routeProblems` exports; `apiErrorCode` NETWORK case untested; the page/layout settings read-failure path has no unit test.
+- No guard against `options=` already in `DATABASE_URL`.
+- The email queue test checks the retention constant, not that `defineQueue` receives it; https detection for the Secure cookie is case-sensitive.
+- The `effect` override can go once `@prisma/config` itself requires `effect` 3.22.6 or later.
 
 ## Still needed from the user
 
+- The privacy policy text, to paste into `/admin/settings` (open question 1).
 - The Chula logo as SVG. `BrandMark` is a text wordmark until then.
-- `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID` and `ENTRA_CLIENT_SECRET` from Chula IT. The Microsoft 365 button stays hidden until all three are set, and the tenant must be a GUID.
+- `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID` and `ENTRA_CLIENT_SECRET` from Chula IT. The Microsoft 365 button stays hidden until all three are set, and the tenant must be a GUID. Then do one real Microsoft sign-in of a staff row an ADMIN added first: the linking path has only run against better-auth's own handlers in tests.
 - `GEMINI_API_KEY` (and confirmation of the text model, default `gemini-4-hydrogen`) to switch `AI_PROVIDER` to `gemini`. The user types the key in; never echo it. With it, try one real draft of a long article and read the English: the prompts in `src/features/translation/_internal/prompt.ts` have only run against the fake and test providers.
 
 ## Starting in a new session
 
 ```text
-Read docs/superpowers/HANDOFF.md. If docs/superpowers/plans/2026-12-09-u-faq-1f-users-settings.md is on main, execute it with subagent-driven-development; otherwise write plan 1F (users and settings) with the writing-plans skill.
+Read docs/superpowers/HANDOFF.md. Spec 1 is complete. Brainstorm spec 2 (questions, attachments) with the user using the brainstorming skill.
 ```

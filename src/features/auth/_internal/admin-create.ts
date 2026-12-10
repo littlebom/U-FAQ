@@ -2,6 +2,7 @@ import "server-only";
 import { hashPassword } from "better-auth/crypto";
 import { z } from "zod";
 import { prisma } from "@/shared/lib/infra/prisma";
+import { deleteEmailLinks } from "./email-links";
 
 const input = z.object({
   email: z.email({ message: "a valid email is required" }).transform((value) => value.trim().toLowerCase()),
@@ -19,7 +20,7 @@ export async function createAdmin(raw: { email: string; password: string; name?:
   const hash = await hashPassword(password);
 
   return prisma.$transaction(async (tx) => {
-    const existing = await tx.user.findUnique({ where: { email }, select: { id: true } });
+    const existing = await tx.user.findUnique({ where: { email }, select: { id: true, role: true } });
     const user = existing
       ? await tx.user.update({
           where: { id: existing.id },
@@ -30,6 +31,11 @@ export async function createAdmin(raw: { email: string; password: string; name?:
           data: { email, name: name ?? email.split("@")[0], role: "ADMIN", isActive: true, emailVerified: true },
           select: { id: true },
         });
+
+    // Spec §5: email links are for USER only. A former USER loses the sessions made with them, and the address
+    // loses its pending links, as when /admin/users makes someone staff.
+    if (existing?.role === "USER") await tx.session.deleteMany({ where: { userId: user.id } });
+    await deleteEmailLinks(tx, email);
 
     const account = await tx.account.findFirst({ where: { userId: user.id, providerId: "credential" }, select: { id: true } });
     if (account) {

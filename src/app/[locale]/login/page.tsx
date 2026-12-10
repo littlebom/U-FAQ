@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { LoginCard } from "@/features/auth";
 import { getCurrentUser, isMicrosoftEnabled, safeCallbackPath } from "@/features/auth/server";
+import { getSettings, siteNameOf } from "@/features/settings/server";
 import { isLocale } from "@/shared/lib/i18n/config";
 import { translate } from "@/shared/lib/i18n/translate";
 
@@ -15,7 +16,7 @@ const first = (value: string | string[] | undefined) => (Array.isArray(value) ? 
 export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
-  return { title: `${translate(locale, "auth.login.title")} · ${translate(locale, "site.name")}` };
+  return { title: `${translate(locale, "auth.login.title")} · ${siteNameOf(await getSettings(), locale)}` };
 }
 
 /** Spec §9: one login page for every role. A signed-in visitor goes straight on to where they were heading. */

@@ -23,6 +23,7 @@ export const E2E_ENV: Record<string, string> = {
 export default defineConfig({
   testDir: "e2e",
   timeout: 60_000,
+  expect: { timeout: 10_000 },
   workers: 1,
   reporter: [["list"], ["html", { open: "never" }]],
   globalSetup: "./e2e/global-setup.ts",

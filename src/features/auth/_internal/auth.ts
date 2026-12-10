@@ -6,10 +6,12 @@ import { nextCookies } from "better-auth/next-js";
 import { magicLink } from "better-auth/plugins";
 import { prisma } from "@/shared/lib/infra/prisma";
 import { QueueUnavailableError } from "@/shared/lib/infra/queue/define-queue";
+import { AppError, isWriteConflict } from "@/shared/lib/utils/errors";
 import { readAuthEnv } from "./auth-env";
 import { MAGIC_LINK_MINUTES } from "./magic-link-mail";
 import { enqueueMagicLink } from "./magic-link-queue";
-import { mapMicrosoftProfile, wouldRemoveLastAdmin } from "./policies";
+import { mapMicrosoftProfile } from "./policies";
+import { closeAdminBeforeDelete } from "./users.service";
 
 const env = readAuthEnv(process.env);
 
@@ -53,12 +55,20 @@ export const auth = betterAuth({
     },
     deleteUser: {
       enabled: true,
+      // The check and the step that takes the ADMIN away are one transaction under the admin lock (users.service.ts):
+      // two ADMINs who delete their accounts at the same moment cannot both pass.
       beforeDelete: async (user) => {
-        const target = await prisma.user.findUnique({ where: { id: user.id }, select: { role: true, isActive: true } });
-        if (!target) return;
-        const activeAdminCount = await prisma.user.count({ where: { role: "ADMIN", isActive: true } });
-        if (wouldRemoveLastAdmin({ ...target, activeAdminCount })) {
-          throw new APIError("BAD_REQUEST", { code: "LAST_ADMIN", message: "The last active admin cannot delete their account" });
+        try {
+          await closeAdminBeforeDelete(user.id);
+        } catch (error) {
+          if (error instanceof AppError && error.code === "LAST_ADMIN") {
+            throw new APIError("CONFLICT", { code: "LAST_ADMIN", message: "The last active admin cannot delete their account" });
+          }
+          // runAdminSetChange retries a deadlock once; a second one is a conflict to try again, not a server error
+          if (isWriteConflict(error)) {
+            throw new APIError("CONFLICT", { code: "CONFLICT", message: "Another change to the admins ran at the same time; try again" });
+          }
+          throw error;
         }
       },
     },

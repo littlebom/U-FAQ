@@ -39,8 +39,39 @@ async function stopWorker(worker: ChildProcess): Promise<void> {
 }
 
 /**
- * Before the run: apply migrations to the throwaway database, then start the worker (it sends the sign-in emails) and
- * wait for "worker ready". The returned function stops the worker after the run. If the worker does not become ready,
+ * Routes the specs open. `next dev` compiles a route on its first request, which on a cold `.next-e2e` can outlast an
+ * expect timeout, so each is requested once before the tests start. A 404, 302 or 401 still compiles the route.
+ */
+const WARM_UP_PATHS = [
+  "/th/login",
+  "/en/login",
+  "/th",
+  "/th/c/warmup",
+  "/th/a/warmup",
+  "/th/search?q=warm",
+  "/th/privacy",
+  "/th/account",
+  "/admin",
+  "/admin/users",
+  "/admin/settings",
+  "/api/auth/get-session",
+];
+
+/** Request each route once, one at a time; the answer and any error are ignored. Playwright starts webServer before globalSetup. */
+async function warmUpRoutes(baseUrl: string): Promise<void> {
+  for (const route of WARM_UP_PATHS) {
+    try {
+      const res = await fetch(new URL(route, baseUrl), { redirect: "manual", signal: AbortSignal.timeout(120_000) });
+      await res.arrayBuffer();
+    } catch {
+      // Only the compile matters.
+    }
+  }
+}
+
+/**
+ * Before the run: apply migrations to the throwaway database, create the staff account, warm up the routes, then start
+ * the worker (it sends the sign-in emails) and wait for "worker ready". The returned function stops the worker after the run. If the worker does not become ready,
  * it is stopped before the error is rethrown, so it cannot keep consuming jobs on Redis db 14.
  */
 export default async function globalSetup(): Promise<() => Promise<void>> {
@@ -53,6 +84,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     env: { ...env, ADMIN_PASSWORD: E2E_ADMIN.password },
     stdio: "inherit",
   });
+
+  await warmUpRoutes(E2E_ENV.APP_URL);
 
   const worker = spawn(tsx, ["--conditions=react-server", "worker.ts"], {
     env,

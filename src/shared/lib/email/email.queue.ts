@@ -1,3 +1,4 @@
+import type { DefaultJobOptions } from "bullmq";
 import { z } from "zod";
 import type { Locale } from "@/shared/lib/i18n/config";
 import { logger } from "@/shared/lib/infra/logger";
@@ -19,15 +20,19 @@ const errFields = (err: unknown): Record<string, unknown> => {
   return { err: err.name, ...(code !== undefined ? { code } : {}), ...(responseCode !== undefined ? { responseCode } : {}) };
 };
 
-const emailQueue = defineQueue<SendEmailJob>({
-  name: "send-email",
-  defaultJobOptions: {
-    attempts: 3,
-    backoff: { type: "exponential", delay: 5_000 },
-    removeOnComplete: 100,
-    removeOnFail: 500,
-  },
-});
+/**
+ * A job holds the recipient's address, and for a sign-in email the link itself. A finished job is removed at once; a
+ * failed one is kept for debugging for an hour at most. BullMQ removes aged jobs when a later job fails (it has no
+ * timer), so failed jobs are also capped at 100.
+ */
+export const EMAIL_JOB_OPTIONS: DefaultJobOptions = {
+  attempts: 3,
+  backoff: { type: "exponential", delay: 5_000 },
+  removeOnComplete: true,
+  removeOnFail: { age: 3600, count: 100 },
+};
+
+const emailQueue = defineQueue<SendEmailJob>({ name: "send-email", defaultJobOptions: EMAIL_JOB_OPTIONS });
 
 /** Render and send. Throws on failure so BullMQ retries. Safe to repeat: the worst case is a duplicate message. */
 export async function processEmailJob(job: SendEmailJob): Promise<void> {

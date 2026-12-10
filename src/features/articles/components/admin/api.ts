@@ -1,33 +1,8 @@
 /** Calls to /api/v1/admin/* from the admin client components. The browser adds the Origin header the API checks. */
 
-export class ApiCallError extends Error {
-  constructor(
-    public readonly code: string,
-    public readonly status: number,
-  ) {
-    super(code);
-    this.name = "ApiCallError";
-  }
-}
+import { adminFetch, ApiCallError } from "@/shared/lib/http/admin-fetch";
 
-type Envelope = { success?: boolean; data?: unknown; error?: { code?: string } } | null;
-
-/** Returns `data` of the API's `{ success: true, data }`; throws ApiCallError for anything else. */
-export async function adminFetch<T = void>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(path, {
-      method,
-      headers: body === undefined ? undefined : { "content-type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  } catch {
-    throw new ApiCallError("NETWORK", 0);
-  }
-  const json = (await response.json().catch(() => null)) as Envelope;
-  if (!response.ok || !json?.success) throw new ApiCallError(json?.error?.code ?? "UNKNOWN", response.status);
-  return json.data as T;
-}
+export { adminFetch, ApiCallError };
 
 const ERROR_KEYS: Record<string, string> = {
   SLUG_TAKEN: "content.error.slugTaken",

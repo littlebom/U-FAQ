@@ -6,7 +6,7 @@ import { BrandMark } from "@/shared/components/brand-mark";
 import { LanguageSwitcher } from "@/shared/components/language-switcher";
 import { FOCUS_RING } from "@/shared/components/ui";
 import { useLocale, useT } from "@/shared/lib/i18n/client";
-import { ADMIN_NAV, isCurrentNav } from "../_internal/admin-nav";
+import { isCurrentNav, navFor } from "../_internal/admin-nav";
 import { authClient } from "../auth-client";
 
 const ITEM = `rounded-[10px] px-3 py-2 text-ink-2 hover:bg-soft ${FOCUS_RING}`;
@@ -30,7 +30,7 @@ export function AdminHeader({ user }: { user: { name: string; role: "USER" | "ST
         <BrandMark />
         <span className="rounded-[8px] bg-soft px-2.5 py-1 text-[13px] text-brand-ink">{t("admin.title")}</span>
         <nav aria-label={t("admin.nav.label")} className="flex items-center gap-1">
-          {ADMIN_NAV.map((item) => {
+          {navFor(user.role).map((item) => {
             const current = isCurrentNav(pathname, item.href);
             return (
               <Link

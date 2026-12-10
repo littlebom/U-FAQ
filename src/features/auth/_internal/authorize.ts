@@ -11,6 +11,9 @@ export interface CurrentUser {
 
 export const STAFF_ROLES: readonly Role[] = ["STAFF", "ADMIN"];
 
+/** Who manages users and settings (spec §5). */
+export const ADMIN_ROLES: readonly Role[] = ["ADMIN"];
+
 export type Authorization = { ok: true; user: CurrentUser } | { ok: false; reason: "unauthenticated" | "forbidden" };
 
 /** The one access rule (spec §5): `roles` lists who may pass; an empty list means any signed-in user. */

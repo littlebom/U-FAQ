@@ -71,6 +71,8 @@ describe("PATCH /api/v1/account", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ data: { name: "Malee", locale: "en" } });
     expect(res.headers.get("set-cookie")).toMatch(/NEXT_LOCALE=en/);
+    // APP_URL of the db tests is http: the cookie must not be Secure, or a browser on http would drop it.
+    expect(res.headers.get("set-cookie")).not.toMatch(/secure/i);
     expect(await prisma.user.findUniqueOrThrow({ where: { email: "user@example.com" } })).toMatchObject({ name: "Malee", locale: "en" });
   });
 

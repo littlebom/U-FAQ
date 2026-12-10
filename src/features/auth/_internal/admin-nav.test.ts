@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ADMIN_NAV, isCurrentNav } from "./admin-nav";
+import { ADMIN_NAV, isCurrentNav, navFor, type AdminNavItem } from "./admin-nav";
 
 describe("isCurrentNav", () => {
   it("marks /admin only on the admin home", () => {
@@ -19,5 +19,24 @@ describe("ADMIN_NAV", () => {
     expect(ADMIN_NAV[0]).toEqual({ href: "/admin", key: "admin.nav.home" });
     expect(new Set(ADMIN_NAV.map((item) => item.href)).size).toBe(ADMIN_NAV.length);
     expect(ADMIN_NAV.every((item) => item.href === "/admin" || item.href.startsWith("/admin/"))).toBe(true);
+  });
+});
+
+describe("navFor", () => {
+  const items: AdminNavItem[] = [
+    { href: "/admin", key: "admin.nav.home" },
+    { href: "/admin/users", key: "admin.nav.users", adminOnly: true },
+  ];
+
+  it("shows every entry to an ADMIN", () => {
+    expect(navFor("ADMIN", items)).toEqual(items);
+  });
+
+  it("hides the admin-only entries from STAFF", () => {
+    expect(navFor("STAFF", items)).toEqual([{ href: "/admin", key: "admin.nav.home" }]);
+  });
+
+  it("uses ADMIN_NAV by default", () => {
+    expect(navFor("ADMIN")).toEqual([...ADMIN_NAV]);
   });
 });

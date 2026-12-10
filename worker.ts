@@ -11,11 +11,13 @@ loadEnvConfig(process.cwd(), process.env.NODE_ENV !== "production");
 async function main() {
   const { validateEnv } = await import("@/shared/lib/env");
   validateEnv();
+  const { validateAuthEnv } = await import("@/features/auth/env");
+  validateAuthEnv();
 
   const { logger } = await import("@/shared/lib/infra/logger");
   const { runShutdownHooks } = await import("@/shared/lib/infra/shutdown");
   const { startEmailWorker } = await import("@/shared/lib/email/email.queue");
-  const { startMagicLinkWorker } = await import("@/features/auth/server");
+  const { startMagicLinkWorker } = await import("@/features/auth/worker");
   const { startIndexSweep, startIndexWorker } = await import("@/features/search/worker");
   const { startTranslateWorker } = await import("@/features/translation/worker");
 
