@@ -35,68 +35,73 @@ export default async function PortalHome({ params }: { params: Promise<{ locale:
   return (
     <div className="min-h-screen bg-[var(--isl-page)] bg-[image:var(--isl-page-glow)] bg-no-repeat">
       <PortalHeader locale={locale} />
-      <main className="mx-auto grid w-[calc(100%-24px)] max-w-[1296px] grid-cols-[minmax(0,1fr)] items-start gap-8 pb-16 pt-6 lg:w-[calc(100%-96px)] lg:grid-cols-[260px_minmax(0,1fr)] lg:pt-8">
-        <div className="hidden self-stretch lg:block">
-          <CategoryNav locale={locale} categories={categories} summary={summary} />
+      <main className="mx-auto w-[calc(100%-24px)] max-w-[1296px] pb-16 lg:w-[calc(100%-96px)]">
+        <section className="flex flex-col items-center px-2 pb-4 pt-14 text-center lg:pt-20">
+          <h1 className="text-[30px] font-bold leading-tight text-ink lg:text-[44px]">{t("portal.home.title")}</h1>
+          <p className="mt-3 text-[16px] text-ink-2 lg:text-[17px]">{t("site.tagline")}</p>
+          <SearchBox locale={locale} hero className="mt-8" />
+        </section>
+        <div className="mt-8 lg:hidden">
+          <CategoryStrip locale={locale} categories={categories} />
         </div>
-        <div className="min-w-0">
-          <section className="flex flex-col items-center px-2 pb-4 pt-8 text-center lg:pt-12">
-            <h1 className="text-[30px] font-bold leading-tight text-ink lg:text-[44px]">{t("portal.home.title")}</h1>
-            <p className="mt-3 text-[16px] text-ink-2 lg:text-[17px]">{t("site.tagline")}</p>
-            <SearchBox locale={locale} hero className="mt-8" />
-          </section>
-          <div className="mt-8 lg:hidden">
-            <CategoryStrip locale={locale} categories={categories} />
-          </div>
-          {categories.length === 0 ? <p className="mt-10 text-center text-ink-2">{t("portal.noCategories")}</p> : null}
+        {categories.length === 0 ? <p className="mt-10 text-center text-ink-2">{t("portal.noCategories")}</p> : null}
 
-          {popular.length > 0 ? (
-            <div className="mt-12 grid items-start gap-6 xl:grid-cols-[7fr_5fr]">
-              <section className={CARD} aria-labelledby="home-popular">
-                <h2 id="home-popular" className="mb-4 flex items-center gap-2.5 text-[19px] font-bold text-ink">
-                  <TrendingUp aria-hidden className="size-5 text-ink-2" />
-                  {t("portal.popular")}
-                </h2>
-                <ArticleRows locale={locale} items={popular} ranked />
-              </section>
-              <section className={CARD} aria-labelledby="home-recent">
-                <h2 id="home-recent" className="mb-4 flex items-center gap-2.5 text-[19px] font-bold text-ink">
-                  <Clock aria-hidden className="size-5 text-ink-2" />
-                  {t("portal.recent")}
-                </h2>
-                <ArticleRows locale={locale} items={recent} showDate />
-              </section>
+        {/* The category menu starts on the row of the most read articles, below the search. */}
+        <div className="mt-12 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+          {categories.length > 0 ? (
+            <div className="hidden self-stretch lg:block">
+              <CategoryNav locale={locale} categories={categories} summary={summary} />
             </div>
           ) : null}
-
-          {settings.contactEmail ? (
-            <section
-              aria-labelledby="home-help"
-              data-testid="portal-help"
-              className="mt-12 flex flex-col gap-5 rounded-[16px] border border-line bg-[color-mix(in_srgb,var(--brand)_8%,var(--isl-surface))] p-6 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="flex items-start gap-4">
-                <span
-                  aria-hidden
-                  className="grid size-12 shrink-0 place-items-center rounded-[14px] bg-surface text-ink shadow-[var(--shadow-float)]"
-                >
-                  <MessageCircleQuestion className="size-6" />
-                </span>
-                <div>
-                  <h2 id="home-help" className="text-[19px] font-bold text-ink">
-                    {t("portal.help.title")}
+          <div className={`min-w-0 ${categories.length === 0 ? "lg:col-span-2" : ""}`}>
+            {popular.length > 0 ? (
+              <div className="grid items-start gap-6 xl:grid-cols-[7fr_5fr]">
+                <section className={CARD} aria-labelledby="home-popular">
+                  <h2 id="home-popular" className="mb-4 flex items-center gap-2.5 text-[19px] font-bold text-ink">
+                    <TrendingUp aria-hidden className="size-5 text-ink-2" />
+                    {t("portal.popular")}
                   </h2>
-                  <p className="mt-1 text-[14.5px] [overflow-wrap:anywhere] text-ink-2">
-                    {t("portal.help.body", { email: settings.contactEmail })}
-                  </p>
-                </div>
+                  <ArticleRows locale={locale} items={popular} ranked />
+                </section>
+                <section className={CARD} aria-labelledby="home-recent">
+                  <h2 id="home-recent" className="mb-4 flex items-center gap-2.5 text-[19px] font-bold text-ink">
+                    <Clock aria-hidden className="size-5 text-ink-2" />
+                    {t("portal.recent")}
+                  </h2>
+                  <ArticleRows locale={locale} items={recent} showDate />
+                </section>
               </div>
-              <a href={`mailto:${settings.contactEmail}`} className={`${BTN_SECONDARY} shrink-0`}>
-                <Mail aria-hidden className="size-4" />
-                {t("portal.help.action")}
-              </a>
-            </section>
-          ) : null}
+            ) : null}
+
+            {settings.contactEmail ? (
+              <section
+                aria-labelledby="home-help"
+                data-testid="portal-help"
+                className={`${popular.length > 0 ? "mt-6" : ""} flex flex-col gap-5 rounded-[16px] border border-line bg-[color-mix(in_srgb,var(--brand)_8%,var(--isl-surface))] p-6 sm:flex-row sm:items-center sm:justify-between`}
+              >
+                <div className="flex items-start gap-4">
+                  <span
+                    aria-hidden
+                    className="grid size-12 shrink-0 place-items-center rounded-[14px] bg-surface text-ink shadow-[var(--shadow-float)]"
+                  >
+                    <MessageCircleQuestion className="size-6" />
+                  </span>
+                  <div>
+                    <h2 id="home-help" className="text-[19px] font-bold text-ink">
+                      {t("portal.help.title")}
+                    </h2>
+                    <p className="mt-1 text-[14.5px] [overflow-wrap:anywhere] text-ink-2">
+                      {t("portal.help.body", { email: settings.contactEmail })}
+                    </p>
+                  </div>
+                </div>
+                <a href={`mailto:${settings.contactEmail}`} className={`${BTN_SECONDARY} shrink-0`}>
+                  <Mail aria-hidden className="size-4" />
+                  {t("portal.help.action")}
+                </a>
+              </section>
+            ) : null}
+          </div>
         </div>
       </main>
       {/* The help band above already gives the address: the strip below keeps only the policy link. */}
