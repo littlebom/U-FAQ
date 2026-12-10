@@ -105,7 +105,7 @@ export function CategoryManager({ initial }: { initial: AdminCategory[] }) {
   return (
     <div className="flex flex-col gap-6">
       <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-4 rounded-[16px] bg-surface px-6 py-6">
-        <h2 className="text-[18px] font-bold">{editing ? t("cat.edit", { name: editing.th.name }) : t("cat.new")}</h2>
+        <h2 className="text-card font-bold">{editing ? t("cat.edit", { name: editing.th.name }) : t("cat.new")}</h2>
         <div className="form-grid">
           <TextField label={t("cat.field.thName")} value={draft.thName} onChange={(thName) => set({ thName })} maxLength={255} lang="th" />
           <TextField
@@ -141,12 +141,12 @@ export function CategoryManager({ initial }: { initial: AdminCategory[] }) {
           />
           <TextField label={t("cat.field.icon")} hint={t("cat.field.iconHint")} value={draft.icon} onChange={(icon) => set({ icon })} maxLength={50} />
         </div>
-        <label className="flex items-center gap-2 text-[14px] font-semibold">
+        <label className="flex items-center gap-2 text-body font-semibold">
           <input type="checkbox" checked={draft.isActive} onChange={(event) => set({ isActive: event.target.checked })} className="size-4" />
           {t("cat.field.active")}
         </label>
         {problem ? (
-          <p role="alert" className="text-[14px] font-semibold text-[var(--tone-red-ink)]" data-testid="category-problem">
+          <p role="alert" className="text-body font-semibold text-[var(--tone-red-ink)]" data-testid="category-problem">
             {t(problem)}
           </p>
         ) : null}

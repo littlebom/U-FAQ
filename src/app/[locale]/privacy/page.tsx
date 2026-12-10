@@ -52,7 +52,7 @@ export default async function PrivacyPage({ params }: Props) {
         </div>
 
         {policy && policy.contentLocale !== locale ? (
-          <p role="note" className="mt-6 rounded-[12px] bg-soft px-4 py-3 text-[14px] font-semibold text-ink-2" data-testid="policy-notice">
+          <p role="note" className="mt-6 rounded-[12px] bg-soft px-4 py-3 text-body font-semibold text-ink-2" data-testid="policy-notice">
             {t("portal.privacy.thaiOnly")}
           </p>
         ) : null}
@@ -72,7 +72,7 @@ export default async function PrivacyPage({ params }: Props) {
         )}
 
         {settings.contactEmail ? (
-          <p className="mt-8 text-[14.5px] text-ink-2" data-testid="policy-contact">
+          <p className="mt-8 text-body text-ink-2" data-testid="policy-contact">
             {t("portal.privacy.contact")}{" "}
             <a href={`mailto:${settings.contactEmail}`} className={`font-semibold text-brand-ink hover:underline ${FOCUS_RING}`}>
               {settings.contactEmail}

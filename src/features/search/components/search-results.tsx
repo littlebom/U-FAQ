@@ -16,10 +16,10 @@ export function SearchResults({ locale, hits }: { locale: Locale; hits: SearchHi
                 {hit.title}
               </span>
               {hit.contentLocale !== locale ? <span className="st info">{translate(locale, "portal.thaiBadge")}</span> : null}
-              {hit.category ? <span className="text-[13px] text-ink-2">{hit.category.name}</span> : null}
+              {hit.category ? <span className="text-note text-ink-2">{hit.category.name}</span> : null}
             </span>
             {hit.snippet ? (
-              <span className="text-[14px] text-ink-2" lang={hit.contentLocale}>
+              <span className="text-body text-ink-2" lang={hit.contentLocale}>
                 {hit.snippet}
               </span>
             ) : null}

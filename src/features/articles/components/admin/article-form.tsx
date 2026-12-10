@@ -122,11 +122,11 @@ export function ArticleForm({ article, categories }: { article: AdminArticle | n
   return (
     <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <Link href="/admin/articles" className={`inline-flex items-center gap-1.5 self-start text-[14px] font-semibold text-ink-2 hover:text-ink ${FOCUS_RING}`}>
+        <Link href="/admin/articles" className={`inline-flex items-center gap-1.5 self-start text-body font-semibold text-ink-2 hover:text-ink ${FOCUS_RING}`}>
           <ArrowLeft className="size-4" aria-hidden />
           {t("art.back")}
         </Link>
-        <h1 className="text-[26px] font-bold">{saved ? t("art.editTitle") : t("art.newTitle")}</h1>
+        <h1 className="text-title font-bold">{saved ? t("art.editTitle") : t("art.newTitle")}</h1>
       </div>
 
       <div className="form-grid rounded-[16px] bg-surface px-6 py-6">
@@ -185,7 +185,7 @@ export function ArticleForm({ article, categories }: { article: AdminArticle | n
               hidden={tab !== locale}
               className="flex flex-col gap-4"
             >
-              {locale === "en" ? <p className="text-[14px] text-ink-2">{t("art.enHint")}</p> : null}
+              {locale === "en" ? <p className="text-body text-ink-2">{t("art.enHint")}</p> : null}
               {locale === "en" ? <DraftButton article={saved} dirty={dirty} onRunning={setDrafting} onDrafted={applyDraft} /> : null}
               {/* While a draft is made, the English fields take no input: the draft will replace them. */}
               <div className={`flex flex-col gap-4 ${locked ? "opacity-60" : ""}`} inert={locked} aria-busy={locked}>
@@ -205,7 +205,7 @@ export function ArticleForm({ article, categories }: { article: AdminArticle | n
                   lang={locale}
                 />
                 <div className="field" lang={locale}>
-                  <span className="text-[13.5px] font-semibold">{t("art.field.content")}</span>
+                  <span className="text-body font-semibold">{t("art.field.content")}</span>
                   <RichTextEditor
                     key={locale === "en" ? `en-${enRevision}` : "th"}
                     value={state[locale].content}
@@ -221,13 +221,13 @@ export function ArticleForm({ article, categories }: { article: AdminArticle | n
                   options={statusOptions(locale)}
                 />
                 {locale === "en" && aiDraft ? (
-                  <p className="text-[13.5px] font-semibold text-ink-2" data-testid="ai-draft-note">
+                  <p className="text-body font-semibold text-ink-2" data-testid="ai-draft-note">
                     {t("art.draft.needsReview")}
                   </p>
                 ) : null}
               </div>
               {translation ? (
-                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] text-ink-2">
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-ink-2">
                   <span>{t("art.slug")}:</span>
                   <code data-testid={`slug-${locale}`}>{translation.slug}</code>
                   {translation.status === "PUBLISHED" ? (
@@ -250,7 +250,7 @@ export function ArticleForm({ article, categories }: { article: AdminArticle | n
       </div>
 
       {problem ? (
-        <p role="alert" className="text-[14px] font-semibold text-[var(--tone-red-ink)]" data-testid="article-problem">
+        <p role="alert" className="text-body font-semibold text-[var(--tone-red-ink)]" data-testid="article-problem">
           {t(problem)}
         </p>
       ) : null}
@@ -259,7 +259,7 @@ export function ArticleForm({ article, categories }: { article: AdminArticle | n
           {t("art.save")}
         </button>
         {done ? (
-          <span role="status" className="text-[14px] font-semibold text-ink-2" data-testid="article-saved">
+          <span role="status" className="text-body font-semibold text-ink-2" data-testid="article-saved">
             {t("content.saved")}
           </span>
         ) : null}

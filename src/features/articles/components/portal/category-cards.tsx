@@ -20,14 +20,14 @@ export function CategoryCards({ locale, categories }: { locale: Locale; categori
           >
             <span
               aria-hidden
-              className="grid h-11 min-w-11 place-items-center self-start rounded-[12px] bg-[color-mix(in_srgb,var(--brand)_14%,transparent)] px-2 text-[15px] font-bold text-brand-ink"
+              className="grid h-11 min-w-11 place-items-center self-start rounded-[12px] bg-[color-mix(in_srgb,var(--brand)_14%,transparent)] px-2 text-body font-bold text-brand-ink"
             >
               {category.icon ?? Array.from(category.name)[0]}
             </span>
-            <h3 className="mt-4 text-[17px] font-bold text-ink">{category.name}</h3>
-            {category.description ? <p className="mt-1 line-clamp-2 text-[14px] text-ink-2">{category.description}</p> : null}
+            <h3 className="mt-4 text-card font-bold text-ink">{category.name}</h3>
+            {category.description ? <p className="mt-1 line-clamp-2 text-body text-ink-2">{category.description}</p> : null}
             <span className="mt-auto flex items-center justify-between gap-3 pt-5">
-              <span className="text-[13px] text-ink-muted">{articleCount(locale, category.articleCount)}</span>
+              <span className="text-note text-ink-muted">{articleCount(locale, category.articleCount)}</span>
               <span
                 aria-hidden
                 className="grid size-8 place-items-center rounded-full bg-soft text-ink-2 transition group-hover:bg-brand-deep group-hover:text-on-brand"

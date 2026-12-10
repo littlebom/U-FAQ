@@ -29,7 +29,7 @@ export function LanguageSwitcher({ className }: { className?: string }) {
       data-testid="language-switch"
       className={
         className ??
-        "flex h-9 items-center rounded-[10px] bg-soft px-3 text-[13px] font-semibold text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
+        "flex h-9 items-center rounded-[10px] bg-soft px-3 text-note font-semibold text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
       }
     >
       <span aria-hidden>{t(`lang.short.${target}`)}</span>

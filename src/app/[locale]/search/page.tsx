@@ -81,7 +81,7 @@ export default async function SearchPage({ params, searchParams }: Props) {
           ) : null}
           {view.kind === "results" && view.result.hits.length > 0 ? (
             <>
-              <p className="mb-3 text-[14px] text-ink-2">
+              <p className="mb-3 text-body text-ink-2">
                 {t(view.result.hits.length === 1 ? "search.countOne" : "search.count", { count: view.result.hits.length })}
               </p>
               <SearchResults locale={locale} hits={view.result.hits} />

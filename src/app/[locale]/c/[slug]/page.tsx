@@ -70,7 +70,7 @@ export default async function CategoryPage({ params }: Props) {
           <CategoryNav locale={locale} categories={categories} currentSlug={category.slug} />
         </div>
         <div className="min-w-0">
-          <nav aria-label={t("portal.breadcrumb")} className="text-[14px] text-ink-2">
+          <nav aria-label={t("portal.breadcrumb")} className="text-body text-ink-2">
             <ol className="flex items-center gap-2">
               <li>
                 <Link href={`/${locale}`} className={`rounded-[6px] hover:text-ink hover:underline ${FOCUS_RING}`}>
@@ -85,8 +85,8 @@ export default async function CategoryPage({ params }: Props) {
               </li>
             </ol>
           </nav>
-          <h1 className="mt-4 text-[26px] font-bold leading-snug text-ink lg:text-[36px]">{category.name}</h1>
-          {category.description ? <p className="mt-2 max-w-[720px] text-[16px] text-ink-2">{category.description}</p> : null}
+          <h1 className="mt-4 text-title font-bold leading-snug text-ink">{category.name}</h1>
+          {category.description ? <p className="mt-2 max-w-[720px] text-body text-ink-2">{category.description}</p> : null}
           <div className="mt-6 lg:hidden">
             <CategoryStrip locale={locale} categories={categories} currentSlug={category.slug} />
           </div>
@@ -98,7 +98,7 @@ export default async function CategoryPage({ params }: Props) {
               aria-labelledby={`group-${group.type}`}
               className="mt-6 rounded-[16px] border border-line bg-surface p-6 shadow-[var(--shadow-float)]"
             >
-              <h2 id={`group-${group.type}`} className="mb-4 flex items-center gap-2.5 text-[19px] font-bold text-ink">
+              <h2 id={`group-${group.type}`} className="mb-4 flex items-center gap-2.5 text-card font-bold text-ink">
                 {group.type === "GUIDE" ? (
                   <BookOpen aria-hidden className="size-5 text-ink-2" />
                 ) : (

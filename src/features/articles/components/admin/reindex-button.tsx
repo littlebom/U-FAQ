@@ -32,7 +32,7 @@ export function ReindexButton({ articleId, title, disabled = false }: { articleI
         {t("art.reindex")}
       </button>
       {error ? (
-        <span role="alert" className="text-[13px] font-semibold text-[var(--tone-red-ink)]">
+        <span role="alert" className="text-note font-semibold text-[var(--tone-red-ink)]">
           {error}
         </span>
       ) : null}

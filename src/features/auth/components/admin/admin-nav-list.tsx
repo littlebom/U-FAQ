@@ -17,11 +17,11 @@ const ICONS: Record<AdminNavIcon, LucideIcon> = {
   settings: Settings,
 };
 
-const ROW = `flex h-[46px] items-center gap-3 rounded-[12px] px-[18px] text-[15px] ${FOCUS_RING}`;
+const ROW = `flex h-[46px] items-center gap-3 rounded-[12px] px-[18px] text-body ${FOCUS_RING}`;
 const ROW_IDLE = "text-ink hover:bg-soft";
 const ROW_CURRENT = "bg-brand-deep font-semibold text-on-brand";
-const GROUP_LABEL = "px-1 pb-1.5 pt-4 text-[13.5px] text-ink-muted";
-const BADGE = "grid h-5 min-w-[22px] place-items-center rounded-[6px] px-1 text-[11px] font-semibold";
+const GROUP_LABEL = "px-1 pb-1.5 pt-4 text-note text-ink-muted";
+const BADGE = "grid h-5 min-w-[22px] place-items-center rounded-[6px] px-1 text-tag font-semibold";
 
 /**
  * The admin menu: the groups this role sees, the current page marked, and the link to the Portal. Drawn twice, in the

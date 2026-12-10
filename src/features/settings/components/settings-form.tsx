@@ -58,7 +58,7 @@ export function SettingsForm({ initial }: { initial: SiteSettings }) {
   return (
     <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-6">
       <div className="flex flex-col gap-4 rounded-[16px] bg-surface px-6 py-6">
-        <h2 className="text-[18px] font-bold">{t("settings.site.title")}</h2>
+        <h2 className="text-card font-bold">{t("settings.site.title")}</h2>
         <div className="form-grid">
           <div className="field">
             <label htmlFor={siteThId}>{t("settings.field.siteTh")}</label>
@@ -111,19 +111,19 @@ export function SettingsForm({ initial }: { initial: SiteSettings }) {
 
       <div className="flex flex-col gap-4 rounded-[16px] bg-surface px-6 py-6">
         <div>
-          <h2 className="text-[18px] font-bold">{t("settings.policy.title")}</h2>
-          <p className="text-[14px] text-ink-2">{t("settings.policy.hint")}</p>
+          <h2 className="text-card font-bold">{t("settings.policy.title")}</h2>
+          <p className="text-body text-ink-2">{t("settings.policy.hint")}</p>
           <a
             href={`/${locale}/privacy`}
             target="_blank"
             rel="noopener noreferrer"
-            className={`text-[14px] font-semibold text-brand-ink hover:underline ${FOCUS_RING}`}
+            className={`text-body font-semibold text-brand-ink hover:underline ${FOCUS_RING}`}
           >
             {t("settings.policy.view")}
           </a>
         </div>
         <div className="field" lang="th">
-          <span className="text-[13.5px] font-semibold">{t("settings.policy.th")}</span>
+          <span className="text-body font-semibold">{t("settings.policy.th")}</span>
           <RichTextEditor
             value={initial.privacyPolicy.th}
             onChange={edit(setPolicyTh)}
@@ -132,7 +132,7 @@ export function SettingsForm({ initial }: { initial: SiteSettings }) {
           />
         </div>
         <div className="field" lang="en">
-          <span className="text-[13.5px] font-semibold">{t("settings.policy.en")}</span>
+          <span className="text-body font-semibold">{t("settings.policy.en")}</span>
           <RichTextEditor
             value={initial.privacyPolicy.en}
             onChange={edit(setPolicyEn)}
@@ -143,7 +143,7 @@ export function SettingsForm({ initial }: { initial: SiteSettings }) {
       </div>
 
       {problem ? (
-        <p role="alert" className="text-[14px] font-semibold text-[var(--tone-red-ink)]" data-testid="settings-problem">
+        <p role="alert" className="text-body font-semibold text-[var(--tone-red-ink)]" data-testid="settings-problem">
           {t(problem)}
         </p>
       ) : null}
@@ -152,7 +152,7 @@ export function SettingsForm({ initial }: { initial: SiteSettings }) {
           {state === "saving" ? t("settings.saving") : t("settings.save")}
         </button>
         {state === "saved" ? (
-          <span role="status" className="text-[14px] text-ink-2" data-testid="settings-saved">
+          <span role="status" className="text-body text-ink-2" data-testid="settings-saved">
             {t("settings.saved")}
           </span>
         ) : null}

@@ -71,7 +71,7 @@ export default async function ArticlePage({ params }: Props) {
     <div className="min-h-screen bg-[var(--isl-page)] bg-[image:var(--isl-page-glow)] bg-no-repeat">
       <PortalHeader locale={locale} />
       <main className="mx-auto w-[calc(100%-24px)] max-w-[1172px] pb-16 pt-8 lg:w-[calc(100%-96px)] lg:pt-10">
-        <nav aria-label={t("portal.breadcrumb")} className="text-[14px] text-ink-2">
+        <nav aria-label={t("portal.breadcrumb")} className="text-body text-ink-2">
           {article.category ? (
             <>
               {/* A phone shows only the way back to the category. */}
@@ -104,24 +104,24 @@ export default async function ArticlePage({ params }: Props) {
         </nav>
 
         <div className="mt-6 flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[color-mix(in_srgb,var(--brand)_12%,transparent)] px-3 py-1 text-[13px] font-semibold text-brand-ink">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[color-mix(in_srgb,var(--brand)_12%,transparent)] px-3 py-1 text-note font-semibold text-brand-ink">
             {article.type === "GUIDE" ? <BookOpen aria-hidden className="size-3.5" /> : <CircleHelp aria-hidden className="size-3.5" />}
             {t(`portal.kind.${article.type}`)}
           </span>
           {article.category ? (
-            <span className="rounded-full border border-line bg-surface px-3 py-1 text-[13px] font-semibold text-ink-2">{article.category.name}</span>
+            <span className="rounded-full border border-line bg-surface px-3 py-1 text-note font-semibold text-ink-2">{article.category.name}</span>
           ) : null}
         </div>
-        <h1 lang={article.contentLocale} className="mt-4 text-[26px] font-bold leading-snug text-ink lg:text-[36px]">
+        <h1 lang={article.contentLocale} className="mt-4 text-title font-bold leading-snug text-ink">
           {article.title}
         </h1>
-        <p className="mt-3 flex items-center gap-1.5 text-[14px] text-ink-muted">
+        <p className="mt-3 flex items-center gap-1.5 text-body text-ink-muted">
           <CalendarClock aria-hidden className="size-4" />
           {t("portal.updated", { date: updated })}
         </p>
 
         {article.contentLocale !== locale ? (
-          <p role="note" className="mt-6 rounded-[12px] bg-soft px-4 py-3 text-[14px] font-semibold text-ink-2" data-testid="translation-notice">
+          <p role="note" className="mt-6 rounded-[12px] bg-soft px-4 py-3 text-body font-semibold text-ink-2" data-testid="translation-notice">
             {t("portal.thaiOnly")}
           </p>
         ) : null}
@@ -156,11 +156,11 @@ export default async function ArticlePage({ params }: Props) {
                   className={`rounded-[16px] border border-line bg-surface p-5 shadow-[var(--shadow-float)] ${article.toc.length === 0 ? "lg:sticky lg:top-[112px]" : ""}`}
                 >
                   <div className="mb-3 flex items-baseline justify-between gap-3">
-                    <h2 id="related-title" className="text-[18px] font-bold text-ink">
+                    <h2 id="related-title" className="text-card font-bold text-ink">
                       {t("portal.related")}
                     </h2>
                     {article.category ? (
-                      <Link href={categoryPath(locale, article.category.slug)} className={`shrink-0 text-[13.5px] font-semibold text-brand-ink hover:underline ${FOCUS_RING}`}>
+                      <Link href={categoryPath(locale, article.category.slug)} className={`shrink-0 text-body font-semibold text-brand-ink hover:underline ${FOCUS_RING}`}>
                         {t("portal.seeCategory")}
                       </Link>
                     ) : null}

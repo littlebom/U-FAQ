@@ -40,7 +40,7 @@ export function MicrosoftButton({ callbackPath, onError, onStart }: { callbackPa
       type="button"
       onClick={() => void start()}
       disabled={busy}
-      className="flex h-12 items-center justify-center gap-2.5 rounded-[12px] border border-line bg-surface px-5 text-[15px] font-bold text-ink hover:bg-soft disabled:opacity-60"
+      className="flex h-12 items-center justify-center gap-2.5 rounded-[12px] border border-line bg-surface px-5 text-body font-bold text-ink hover:bg-soft disabled:opacity-60"
     >
       {MicrosoftLogo}
       {t("auth.microsoft")}

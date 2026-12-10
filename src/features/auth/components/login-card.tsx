@@ -31,7 +31,7 @@ export function LoginCard({ microsoftEnabled, callbackPath, initialError }: Logi
   return (
     <AuthCard title={t("auth.login.title")} sub={t("auth.login.sub")}>
       {message ? (
-        <p className="rounded-[10px] bg-[var(--tone-red-bg)] px-3.5 py-3 text-[14px] font-semibold text-[var(--tone-red-ink)]" role="alert">
+        <p className="rounded-[10px] bg-[var(--tone-red-bg)] px-3.5 py-3 text-body font-semibold text-[var(--tone-red-ink)]" role="alert">
           {message}
         </p>
       ) : null}
@@ -39,8 +39,8 @@ export function LoginCard({ microsoftEnabled, callbackPath, initialError }: Logi
       {microsoftEnabled ? (
         <>
           <MicrosoftButton callbackPath={callbackPath} onError={setError} onStart={clearError} />
-          <p className="text-[13px] text-ink-muted">{t("auth.staffNote")}</p>
-          <div className="flex items-center gap-3 text-[12.5px] text-ink-muted">
+          <p className="text-note text-ink-muted">{t("auth.staffNote")}</p>
+          <div className="flex items-center gap-3 text-tag text-ink-muted">
             <span className="h-px flex-1 bg-line" aria-hidden />
             {t("auth.or")}
             <span className="h-px flex-1 bg-line" aria-hidden />

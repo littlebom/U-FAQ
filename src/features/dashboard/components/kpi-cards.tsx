@@ -52,17 +52,17 @@ export function KpiCards({ data, locale }: { data: DashboardData; locale: Locale
       <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
         {cards.map((card) => (
           <div key={card.id} className={`${CARD} flex flex-col gap-2 p-4 sm:p-5`} data-testid={`dash-kpi-${card.id}`}>
-            <dt className="flex items-center gap-2.5 text-[13.5px] font-semibold text-ink-2">
+            <dt className="flex items-center gap-2.5 text-body font-semibold text-ink-2">
               <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-[var(--rose)] text-brand-ink">
                 <card.icon className="size-4" />
               </span>
               {card.label}
             </dt>
             <dd className="flex flex-col gap-1">
-              <span className="text-[30px] font-bold leading-tight text-ink" data-testid={`dash-kpi-${card.id}-value`}>
+              <span className="text-section font-bold leading-tight text-ink" data-testid={`dash-kpi-${card.id}-value`}>
                 {card.value}
               </span>
-              <span className="text-[12.5px] text-ink-muted">{card.sub}</span>
+              <span className="text-tag text-ink-muted">{card.sub}</span>
             </dd>
           </div>
         ))}

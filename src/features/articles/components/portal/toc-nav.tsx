@@ -57,7 +57,7 @@ export function TocNav({
 
   return (
     <nav aria-labelledby={headingId} className="rounded-[16px] border border-line bg-surface p-5 shadow-[var(--shadow-float)]">
-      <h2 id={headingId} className="mb-3 text-[18px] font-bold text-ink">
+      <h2 id={headingId} className="mb-3 text-card font-bold text-ink">
         {title}
       </h2>
       <ul className="flex flex-col gap-0.5">
@@ -69,7 +69,7 @@ export function TocNav({
                 href={`#${item.id}`}
                 lang={contentLocale}
                 aria-current={active ? "location" : undefined}
-                className={`block rounded-[8px] border-l-2 py-2 pr-3 text-[14px] leading-snug ${item.level === 3 ? "pl-6" : "pl-3"} ${
+                className={`block rounded-[8px] border-l-2 py-2 pr-3 text-body leading-snug ${item.level === 3 ? "pl-6" : "pl-3"} ${
                   active ? "border-brand bg-[color-mix(in_srgb,var(--brand)_12%,transparent)] font-semibold text-brand-ink" : "border-transparent text-ink-2 hover:bg-soft hover:text-ink"
                 } ${FOCUS_RING}`}
               >

@@ -34,12 +34,12 @@ export function RecentCard({ items, locale, now }: { items: RecentEdit[]; locale
                 <Link href={`/admin/articles/${item.articleId}`} className={`font-semibold text-ink hover:underline ${FOCUS_RING}`}>
                   {item.title}
                 </Link>
-                <p className="text-[13px] text-ink-muted">
+                <p className="text-note text-ink-muted">
                   {item.categoryName ?? t("art.noCategory")} · {item.locales.map((language) => t(`dash.lang.${language}`)).join(", ")}
                 </p>
               </div>
               <div className="flex items-center justify-between gap-4 sm:w-[320px] sm:shrink-0">
-                <span className="flex min-w-0 items-center gap-2 text-[13.5px] text-ink-2">
+                <span className="flex min-w-0 items-center gap-2 text-body text-ink-2">
                   {item.byAi ? (
                     <>
                       <Sparkles className="size-4 shrink-0 text-brand-ink" aria-hidden />
@@ -54,7 +54,7 @@ export function RecentCard({ items, locale, now }: { items: RecentEdit[]; locale
                     t("dash.recent.unknown")
                   )}
                 </span>
-                <time dateTime={item.updatedAt} className="shrink-0 text-[13px] text-ink-muted">
+                <time dateTime={item.updatedAt} className="shrink-0 text-note text-ink-muted">
                   {relativeTime(locale, item.updatedAt, now)}
                 </time>
               </div>

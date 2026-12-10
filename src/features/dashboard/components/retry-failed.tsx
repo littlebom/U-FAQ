@@ -8,7 +8,7 @@ import { adminFetch, apiErrorCode } from "@/shared/lib/http/admin-fetch";
 import { useT } from "@/shared/lib/i18n/client";
 import { retryErrorKey } from "../_internal/view";
 
-const BUTTON = `inline-flex h-10 w-full items-center justify-center gap-2 rounded-[12px] border border-[var(--tone-red-solid)] bg-[var(--tone-red-bg)] px-4 text-[14px] font-semibold text-[var(--tone-red-ink)] hover:brightness-95 disabled:opacity-60 ${FOCUS_RING}`;
+const BUTTON = `inline-flex h-10 w-full items-center justify-center gap-2 rounded-[12px] border border-[var(--tone-red-solid)] bg-[var(--tone-red-bg)] px-4 text-body font-semibold text-[var(--tone-red-ink)] hover:brightness-95 disabled:opacity-60 ${FOCUS_RING}`;
 
 /**
  * "ทำดัชนีที่ล้มเหลวใหม่ (N)": queues every published translation whose index FAILED, then reloads the numbers. The
@@ -52,7 +52,7 @@ export function RetryFailed({ failed }: { failed: number }) {
         ref={status}
         role="status"
         tabIndex={-1}
-        className={`min-h-5 rounded-[6px] text-[13px] font-semibold ${FOCUS_RING} ${result?.ok === false ? "text-[var(--tone-red-ink)]" : "text-[var(--tone-green-ink)]"}`}
+        className={`min-h-5 rounded-[6px] text-note font-semibold ${FOCUS_RING} ${result?.ok === false ? "text-[var(--tone-red-ink)]" : "text-[var(--tone-green-ink)]"}`}
         data-testid="dash-retry-result"
       >
         {result?.text}

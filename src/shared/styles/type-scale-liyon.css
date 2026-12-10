@@ -1,0 +1,10 @@
+/* Liyon's own sizes, put on U-FAQ's type scale (type-scale.css). The liyon/ files are generated, so the sizes are
+   overridden here: imported last in the same layer, same selectors. */
+body { font-size: var(--text-body); }
+.head-row h1 { font-size: var(--text-title); }
+.back, .btn-sm, .btn-danger, .tab, .pager .at, .dt, .field > label { font-size: var(--text-body); }
+.dt thead th, .st, .field .err, .field .hint { font-size: var(--text-tag); }
+.input, .textarea, .select, .field input, .field select, .field textarea, .field .selw select { font-size: var(--text-field); }
+.ly-prose { font-size: var(--text-reading); }
+.ly-prose h2 { font-size: var(--text-section); }
+.ly-prose h3 { font-size: var(--text-card); }

@@ -18,11 +18,11 @@ export function AuthCard({ title, sub, children }: { title: string; sub?: ReactN
           <LanguageSwitcher />
         </header>
         <div className="flex flex-col gap-1">
-          <h1 className="text-[26px] font-bold">{title}</h1>
-          {sub ? <p className="text-[14.5px] text-ink-muted">{sub}</p> : null}
+          <h1 className="text-title font-bold">{title}</h1>
+          {sub ? <p className="text-body text-ink-muted">{sub}</p> : null}
         </div>
         {children}
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[13.5px]">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-body">
           <Link href={`/${locale}`} className="font-semibold text-brand-ink hover:underline">
             {t("auth.backHome")}
           </Link>

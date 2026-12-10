@@ -11,7 +11,7 @@ export default async function AdminSettingsPage() {
   return (
     <section className="flex flex-col gap-6">
       <div>
-        <h1 className="text-[26px] font-bold">{translate(locale, "settings.title")}</h1>
+        <h1 className="text-title font-bold">{translate(locale, "settings.title")}</h1>
         <p className="text-ink-2">{translate(locale, "settings.sub")}</p>
       </div>
       <SettingsForm initial={await readSettings()} />
