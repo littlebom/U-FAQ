@@ -7,7 +7,9 @@ export {
   findArticle,
   getArticle,
   listArticles,
+  REINDEX_FAILED_LIMIT,
   requestReindex,
+  requestReindexFailed,
   updateArticle,
   type SavedArticle,
 } from "./_internal/article.service";
