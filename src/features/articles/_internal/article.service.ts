@@ -9,7 +9,7 @@ import { buildPaginationMeta, type PaginationMeta } from "@/shared/types";
 import { sanitizeHtml, toPlainText } from "./html";
 import { publishFields, resolveEnglishStatus } from "./rules";
 import type { AdminArticle, AdminArticleRow, AdminTranslation, ArticleStatus } from "./types";
-import type { ArticleListQuery, CreateArticleInput, TranslationInput, UpdateArticleInput } from "./validation";
+import type { ArticleListQuery, ArticleNeed, CreateArticleInput, TranslationInput, UpdateArticleInput } from "./validation";
 
 const INCLUDE = { translations: true } satisfies Prisma.ArticleInclude;
 type Row = Prisma.ArticleGetPayload<{ include: typeof INCLUDE }>;
@@ -104,11 +104,27 @@ async function writing<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * The articles a "needs action" filter keeps (plan 1G decisions 3 and 6), the same three groups the admin home counts,
+ * per article: Thai published with no English text at all; an AI draft no person has saved; a published text whose
+ * index FAILED. The home counts them in SQL (features/dashboard); tests/db/article-needs.db.test.ts keeps both in step.
+ */
+const NEEDS: Record<Exclude<ArticleNeed, "any">, Prisma.ArticleWhereInput> = {
+  noEnglish: { translations: { some: { locale: "th", status: "PUBLISHED" }, none: { locale: "en" } } },
+  aiDraft: { translations: { some: { aiDrafted: true } } },
+  indexFailed: { translations: { some: { status: "PUBLISHED", indexStatus: "FAILED" } } },
+};
+
+function needsFilter(need: ArticleNeed): Prisma.ArticleWhereInput {
+  return need === "any" ? { OR: Object.values(NEEDS) } : NEEDS[need];
+}
+
 export async function listArticles(query: ArticleListQuery): Promise<{ data: AdminArticleRow[]; meta: PaginationMeta }> {
   // status and indexStatus each match an article with a translation in that state; AND keeps both conditions.
   const translationFilters: Prisma.ArticleWhereInput[] = [
     ...(query.status ? [{ translations: { some: { status: query.status } } }] : []),
     ...(query.indexStatus ? [{ translations: { some: { indexStatus: query.indexStatus } } }] : []),
+    ...(query.needs ? [needsFilter(query.needs)] : []),
   ];
   const where: Prisma.ArticleWhereInput = {
     ...(query.type ? { type: query.type } : {}),
@@ -320,4 +336,26 @@ export async function requestReindex(id: string): Promise<string[]> {
   const exists = await prisma.article.findUnique({ where: { id }, select: { id: true } });
   if (!exists) throw errors.notFound("ไม่พบบทความ");
   throw new AppError("NOTHING_TO_INDEX", "บทความนี้ยังไม่มีฉบับที่เผยแพร่", 422);
+}
+
+/** The most translations one "re-index the failed ones" request queues; a second click takes the rest. */
+export const REINDEX_FAILED_LIMIT = 500;
+
+/**
+ * "ทำดัชนีที่ล้มเหลวใหม่" (plan 1G): every published translation whose index FAILED waits for the index again, oldest
+ * first, at most REINDEX_FAILED_LIMIT in one call. Raw SQL, so `updated_at` keeps meaning "last edited by a person".
+ * Rows another request is changing right now are skipped, not waited for. Returns the ids to queue; none is not an error.
+ */
+export async function requestReindexFailed(): Promise<string[]> {
+  const rows = await prisma.$queryRaw<Array<{ id: string }>>`
+    UPDATE article_translations SET index_status = 'PENDING', index_error = NULL
+    WHERE id IN (
+      SELECT id FROM article_translations
+      WHERE status = 'PUBLISHED' AND index_status = 'FAILED'
+      ORDER BY updated_at, id
+      LIMIT ${REINDEX_FAILED_LIMIT}
+      FOR UPDATE SKIP LOCKED
+    )
+    RETURNING id`;
+  return rows.map((row) => row.id);
 }

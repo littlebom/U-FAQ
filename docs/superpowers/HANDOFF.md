@@ -15,7 +15,8 @@ The UI uses the Liyon theme with the Chula pink palette `chula-pink` (#DA5F8E). 
 |---|---|
 | Spec (binding authority, in Thai) | `docs/superpowers/specs/2026-12-09-u-faq-1-foundation-design.md`. Build order is §13; open external facts to confirm are §15. |
 | Overview | `docs/superpowers/specs/2026-12-09-u-faq-overview.md` |
-| Plans, done and merged | `docs/superpowers/plans/2026-12-09-u-faq-1a-skeleton.md`, `…-1b-auth-theme.md`, `…-1c-categories-articles.md`, `…-1d-index-search.md`, `…-1e-translation-drafts.md`, `…-1f-users-settings.md` |
+| Plans, done and merged | `docs/superpowers/plans/2026-12-09-u-faq-1a-skeleton.md`, `…-1b-auth-theme.md`, `…-1c-categories-articles.md`, `…-1d-index-search.md`, `…-1e-translation-drafts.md`, `…-1f-users-settings.md`, `…-1g-admin-dashboard.md` |
+| Admin dashboard design (approved 2026-12-10) | `docs/superpowers/design/1g-admin-dashboard/README.md` and its PNGs |
 | Lessons carried from 1B to 1C (still useful) | `docs/superpowers/plans/1c-carry-over.md` |
 | Setup and commands | `README.md` |
 
@@ -29,9 +30,10 @@ The UI uses the Liyon theme with the Chula pink palette `chula-pink` (#DA5F8E). 
 | 1D index and search: AI provider (Gemini/fake), chunker, index jobs and sweep, admin index status and re-index, hybrid search, public search API with a per-IP limit, Portal search page | merged |
 | 1E AI translation drafts: translator (segments, markup checks), `translate-draft` job and worker, draft storage with `aiDrafted`, admin API, draft button in the article form, E2E path 1 complete | merged |
 | 1F users and settings: `/admin/users` (ADMIN only, last-ADMIN guard in the service and a database trigger), `/admin/settings` (site name, contact email, privacy policy), `/[locale]/privacy`, site name and contact across the Portal, UTC database sessions, production hardening | merged |
+| 1G admin dashboard and frame (an addition after spec 1, not in the spec): `/admin` overview from real tables, floating top bar and side menu on every admin page, `needs` filter in the article list, `POST /api/v1/admin/articles/reindex-failed` | done on `feat/1G-admin-dashboard` (write "merged" after the merge) |
 | **Spec 2 (questions, attachments)** | **next: brainstorm with the user** |
 
-All six steps of spec §13 are done. Tests on `main`: 347 unit (`npm run check`), 167 db (`npm run test:db`), 17 E2E (`npm run test:e2e`). The production build passes; `npm audit --omit=dev` reports 0.
+All six steps of spec §13 are done. Tests on `main`: 392 unit (`npm run check`), 183 db (`npm run test:db`), 23 E2E (`npm run test:e2e`). The production build passes; `npm audit --omit=dev` reports 0.
 
 ## How the work was run
 
@@ -159,6 +161,34 @@ Backlog (from 1C and 1F; none blocks production):
 - No guard against `options=` already in `DATABASE_URL`.
 - The email queue test checks the retention constant, not that `defineQueue` receives it; https detection for the Secure cookie is case-sensitive.
 - The `effect` override can go once `@prisma/config` itself requires `effect` 3.22.6 or later.
+
+## What 1G left for the next plans
+
+Pieces later plans build on:
+- **Frame:** `AdminFrame` (`@/features/auth`) wraps every `/admin` page from `src/app/admin/layout.tsx`. A new admin page needs only an entry in `ADMIN_NAV_GROUPS` (`src/features/auth/_internal/admin-nav.ts`: `icon`, optional `adminOnly`, optional `badge`) and its own `requireStaffPage` / `requireAdminPage`. The small-screen menu is a native `<dialog>`.
+- **Dashboard:** `@/features/dashboard/server`: `getDashboard({ includeUsers, now? })` (eight aggregate queries, no cache; throws) and `countAiDrafts()` (tolerant; the layout's badge). A new card is a server component in `src/features/dashboard/components/` plus a field of `DashboardData`.
+- **Definitions** (plan 1G decision 3): the three needs groups count **articles** (an article whose Thai and English index both failed is one item), and `needs.total` counts an article once even when it is in two groups; it equals `listArticles({ needs: "any" })`. The home computes them in SQL (`features/dashboard`), the list filter in Prisma (`NEEDS` in the articles service); `tests/db/article-needs.db.test.ts` checks that they agree. Change them in both places. The index card and the retry button count failed **translations**; the menu badge counts AI-drafted translations.
+- **Days are Bangkok days** in the AI usage chart (`src/features/dashboard/_internal/time.ts`); the database session is UTC.
+- **No `loading.tsx` or `<Suspense>` under `/admin`:** streaming would turn the 403 and the login redirect into a 200.
+- **Language button:** `LanguageSwitcher` shows "EN" / "TH" everywhere (admin, Portal, login card) with the full name as `aria-label`; find it in tests by role and name ("English" / "ไทย") or by `data-testid="language-switch"`.
+- **E2E:** `e2e/staff.ts` has `E2E_STAFF`, `signIn` and `lowerStaffAccount` for tests that need a STAFF member. `global-setup` creates **both** E2E accounts with `admin:create`, so at the start of every run the E2E database has two active ADMINs, and it stays so until a test calls `lowerStaffAccount`. A test about the last-ADMIN rule must not assume a single ADMIN.
+
+Decided by the user for plan 1G (2026-12-10; plan decision 17):
+1. The language button shows "TH" / "EN" in the admin frame and the Portal; screen readers get the full name.
+2. STAFF see editors' display names in "แก้ไขล่าสุด".
+3. A Thai-published article with an unpublished person-written English draft does not need action.
+4. One theme choice for the admin area and the Portal.
+5. Embedding tokens are not estimated yet (backlog below).
+6. The chart's search series is #DA5F8E (the design's #E883A9 fails 3:1 contrast on white).
+7. "ดูหน้าเว็บไซต์" opens in the same tab.
+
+Backlog from 1G (none blocks production):
+- Embedding calls record 0 tokens, so the token totals of the AI usage card are translation only; a later plan may estimate embedding tokens.
+- The AI-draft badge in the menu refreshes on a full load or `router.refresh()`, not on every client navigation. `countAiDrafts()` (layout) and the same count inside `getDashboard()` are two queries on the home page.
+- "Most viewed" is all-time: `articles.view_count` has no history, so there is no views-over-time chart.
+- `requestReindexFailed` takes at most 500 translations per call; the button says how many were queued.
+- The needs list shows the newest 6 per group; the rest is behind "ดูทั้งหมด".
+- The components have no unit tests of their markup (E2E covers them); the "cannot load" view has no automated test.
 
 ## Still needed from the user
 

@@ -1,7 +1,7 @@
 import { execFileSync, execSync, spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
 import { E2E_ENV } from "../playwright.config";
-import { E2E_ADMIN } from "./staff";
+import { E2E_ADMIN, E2E_STAFF } from "./staff";
 
 const STOP_TIMEOUT_MS = 10_000;
 
@@ -52,6 +52,8 @@ const WARM_UP_PATHS = [
   "/th/privacy",
   "/th/account",
   "/admin",
+  "/admin/articles",
+  "/admin/categories",
   "/admin/users",
   "/admin/settings",
   "/api/auth/get-session",
@@ -79,11 +81,15 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   execSync("npx prisma migrate deploy", { env, stdio: "inherit" });
   // The same command as `npm run worker`, without npm in between, in its own process group so the whole tree can be signalled.
   const tsx = path.join(process.cwd(), "node_modules", ".bin", "tsx");
-  // The staff account of the run (e2e/staff.ts). The script creates the ADMIN or resets its password, so reruns are fine.
-  execFileSync(tsx, ["--conditions=react-server", "scripts/admin-create.ts", "--email", E2E_ADMIN.email, "--name", E2E_ADMIN.name], {
-    env: { ...env, ADMIN_PASSWORD: E2E_ADMIN.password },
-    stdio: "inherit",
-  });
+  // The accounts of the run (e2e/staff.ts). The script creates an ADMIN or resets its password, so reruns are fine.
+  // The second account is the run's STAFF member: created the same way (the script is the only way to set a password)
+  // and lowered to STAFF by the test that needs it (lowerStaffAccount in e2e/staff.ts).
+  for (const account of [E2E_ADMIN, E2E_STAFF]) {
+    execFileSync(tsx, ["--conditions=react-server", "scripts/admin-create.ts", "--email", account.email, "--name", account.name], {
+      env: { ...env, ADMIN_PASSWORD: account.password },
+      stdio: "inherit",
+    });
+  }
 
   await warmUpRoutes(E2E_ENV.APP_URL);
 

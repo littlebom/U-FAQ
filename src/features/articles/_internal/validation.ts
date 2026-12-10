@@ -35,6 +35,10 @@ const type = z.enum(["FAQ", "GUIDE"]);
 const indexStatus = z.enum(["NONE", "PENDING", "READY", "FAILED"]);
 const sortOrder = z.number().int().min(0).max(100_000);
 
+/** What the admin home's "needs action" list links to (plan 1G decision 6). `any`: one of the three. */
+export const ARTICLE_NEEDS = ["any", "noEnglish", "aiDraft", "indexFailed"] as const;
+export type ArticleNeed = (typeof ARTICLE_NEEDS)[number];
+
 /** One language of an article. Without `status` a new translation is a draft and an existing one keeps its status. */
 const translationInput = z.object({
   title: z.string().trim().min(1).max(500),
@@ -67,6 +71,7 @@ export const articleListQuery = z.object({
   indexStatus: indexStatus.optional(),
   type: type.optional(),
   categoryId: z.union([z.uuid(), z.literal("none")]).optional(),
+  needs: z.enum(ARTICLE_NEEDS).optional(),
   page: z.coerce.number().int().min(1).default(1),
   perPage: z.coerce.number().int().min(1).max(100).default(20),
 });

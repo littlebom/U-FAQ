@@ -8,6 +8,7 @@ export {
   getArticle,
   listArticles,
   requestReindex,
+  requestReindexFailed,
   updateArticle,
   type SavedArticle,
 } from "./_internal/article.service";
@@ -26,6 +27,7 @@ export {
 // the admin client components, and importing it would pull the editor into the Portal's and the db tests' module graph.
 export { articlePath, categoryPath, decodeSlug } from "./_internal/paths";
 export {
+  ARTICLE_NEEDS,
   articleListQuery,
   cleanQuery,
   createArticleInput,
@@ -36,6 +38,7 @@ export {
   updateArticleInput,
   updateCategoryInput,
   type ArticleListQuery,
+  type ArticleNeed,
   type CreateArticleInput,
   type CreateCategoryInput,
   type TranslationInput,
