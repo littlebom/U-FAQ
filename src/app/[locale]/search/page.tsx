@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cleanQuery } from "@/features/articles/server";
+import { Search, SearchX } from "lucide-react";
+import { CategoryPills, cleanQuery, listPublicCategories } from "@/features/articles/server";
 import { requestClientIp } from "@/features/auth/client-ip";
 import { checkSearchRateLimit, normalizeQuery, searchArticles, SearchResults, type SearchResult } from "@/features/search/server";
 import { getSettings, siteNameOf } from "@/features/settings/server";
-import { PortalFooter } from "@/shared/components/portal-footer";
-import { PortalHeader } from "@/shared/components/portal-header";
+import { HelpCard } from "@/shared/components/help-card";
+import { PORTAL_COLUMNS, PortalShell } from "@/shared/components/portal-shell";
 import { SearchBox } from "@/shared/components/search-box";
-import { FOCUS_RING } from "@/shared/components/ui";
+import { PORTAL_CARD } from "@/shared/components/ui";
 import { isLocale, type Locale } from "@/shared/lib/i18n/config";
 import { makeT, translate } from "@/shared/lib/i18n/translate";
 
@@ -51,45 +51,41 @@ export default async function SearchPage({ params, searchParams }: Props) {
   const raw = await readQuery(searchParams);
   const view = await load(locale, raw);
 
-  return (
-    <>
-      <PortalHeader locale={locale} />
-      <main className="page pb-16">
-        <div className="page-head">
-          <div className="head-row">
-            <h1>{view.kind === "results" ? t("search.resultsFor", { query: view.result.query }) : t("search.title")}</h1>
-          </div>
-          <SearchBox locale={locale} defaultValue={raw} className="mt-5" />
-        </div>
+  const message = { empty: "search.empty", short: "search.tooShort", long: "search.tooLong", limited: "search.limited" } as const;
+  const found = view.kind === "results" && view.result.hits.length > 0;
+  const none = view.kind === "results" && !found;
+  const categories = none ? await listPublicCategories(locale) : [];
 
-        <section className="faq">
-          {view.kind === "empty" ? <p className="text-ink-2">{t("search.empty")}</p> : null}
-          {view.kind === "short" ? <p className="text-ink-2">{t("search.tooShort")}</p> : null}
-          {view.kind === "long" ? <p className="text-ink-2">{t("search.tooLong")}</p> : null}
-          {view.kind === "limited" ? (
-            <p role="alert" className="font-semibold text-[var(--tone-red-ink)]">
-              {t("search.limited")}
-            </p>
-          ) : null}
-          {view.kind === "results" && view.result.hits.length === 0 ? (
-            <div className="flex flex-col items-start gap-3">
-              <p className="text-ink-2">{t("search.none", { query: view.result.query })}</p>
-              <Link href={`/${locale}`} className={`font-semibold text-brand-ink hover:underline ${FOCUS_RING}`}>
-                {t("search.browse")}
-              </Link>
-            </div>
-          ) : null}
-          {view.kind === "results" && view.result.hits.length > 0 ? (
-            <>
-              <p className="mb-3 text-body text-ink-2">
-                {t(view.result.hits.length === 1 ? "search.countOne" : "search.count", { count: view.result.hits.length })}
+  return (
+    <PortalShell locale={locale}>
+      <h1 className="text-title font-bold leading-[1.5] text-ink [overflow-wrap:anywhere]">
+        {view.kind === "results" ? t("search.resultsFor", { query: view.result.query }) : t("search.title")}
+      </h1>
+      <SearchBox locale={locale} defaultValue={raw} className="mt-3" />
+      {found ? (
+        <p className="mt-4 text-note text-ink-muted">
+          {t(view.result.hits.length === 1 ? "search.countOne" : "search.count", { count: view.result.hits.length })}
+        </p>
+      ) : null}
+
+      <div className={`mt-6 ${PORTAL_COLUMNS}`}>
+        {found ? (
+          <SearchResults locale={locale} hits={view.result.hits} query={view.result.query} />
+        ) : (
+          <div className={`${PORTAL_CARD} flex flex-col gap-5 p-4 sm:p-6`}>
+            <div className="flex items-center gap-3.5">
+              <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-soft text-ink">
+                {none ? <SearchX className="size-[18px]" /> : <Search className="size-[18px]" />}
+              </span>
+              <p className="min-w-0 text-body text-ink-2 [overflow-wrap:anywhere]" role={view.kind === "limited" ? "alert" : undefined}>
+                {view.kind === "results" ? t("search.none", { query: view.result.query }) : t(message[view.kind])}
               </p>
-              <SearchResults locale={locale} hits={view.result.hits} />
-            </>
-          ) : null}
-        </section>
-      </main>
-      <PortalFooter locale={locale} contactEmail={settings.contactEmail} />
-    </>
+            </div>
+            <CategoryPills locale={locale} categories={categories} />
+          </div>
+        )}
+        <HelpCard locale={locale} contactEmail={settings.contactEmail} />
+      </div>
+    </PortalShell>
   );
 }

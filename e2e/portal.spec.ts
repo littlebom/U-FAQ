@@ -21,12 +21,15 @@ test("anyone reads a published article in Thai and in English, and the language 
   // A visitor who is not signed in.
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto("/th");
+  // The test database has more categories than the home page shows at first: open the rest when this one is among them.
+  const more = visitor.getByTestId("category-pills").locator("summary");
+  if (await more.isVisible()) await more.click();
   await visitor.getByRole("link", { name: new RegExp(`^หมวดพอร์ทัล ${stamp}`) }).click();
   await expect(visitor).toHaveURL(new RegExp(`/th/c/e2e-portal-${stamp}$`));
   await expect(visitor.getByRole("heading", { level: 1, name: `หมวดพอร์ทัล ${stamp}` })).toBeVisible();
   await expect(visitor.getByRole("heading", { level: 2, name: "คู่มือ" })).toBeVisible();
 
-  await visitor.getByRole("link", { name: new RegExp(`วิธีใช้งาน ${stamp}`) }).click();
+  await visitor.getByRole("link", { name: new RegExp(`อ่านคู่มือ.*วิธีใช้งาน ${stamp}`) }).click();
   await expect(visitor).toHaveURL(new RegExp(`/th/a/${encodeURIComponent(article.th.slug)}$`));
   await expect(visitor.getByRole("heading", { level: 1, name: `วิธีใช้งาน ${stamp}` })).toBeVisible();
   await expect(visitor.getByTestId("article-body")).toContainText("เนื้อหาภาษาไทย");
@@ -42,10 +45,9 @@ test("anyone reads a published article in Thai and in English, and the language 
   await expect(visitor.getByRole("heading", { level: 1, name: `How to use ${stamp}` })).toBeVisible();
   await expect(visitor.getByTestId("article-body")).toContainText("English content");
   await expect(visitor.getByTestId("translation-notice")).toHaveCount(0);
-  await expect(visitor.getByRole("navigation", { name: "You are here" }).getByRole("link", { name: `Portal cat ${stamp}` })).toHaveAttribute(
-    "href",
-    `/en/c/e2e-portal-${stamp}`,
-  );
+  await expect(
+    visitor.getByRole("navigation", { name: "You are here" }).getByRole("link", { name: `Portal cat ${stamp}` }),
+  ).toHaveAttribute("href", `/en/c/e2e-portal-${stamp}`);
   await visitor.context().close();
 });
 

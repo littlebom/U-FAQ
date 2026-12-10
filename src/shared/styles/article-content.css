@@ -1,10 +1,24 @@
 /* Article HTML, in the editor and on the Portal. Used together with Liyon's .ly-prose, which has no list markers
    (Tailwind's preflight removes them), no code, pre or hr rules. */
-.article-content ul { list-style: disc; padding-left: 1.5em; }
-.article-content ol { list-style: decimal; padding-left: 1.5em; }
-.article-content li > p { margin: 0; }
-.article-content h4 { font-weight: 700; margin-top: 1em; }
-.article-content a { text-decoration: underline; text-underline-offset: 2px; }
+.article-content ul {
+  list-style: disc;
+  padding-left: 1.5em;
+}
+.article-content ol {
+  list-style: decimal;
+  padding-left: 1.5em;
+}
+.article-content li > p {
+  margin: 0;
+}
+.article-content h4 {
+  font-weight: 700;
+  margin-top: 1em;
+}
+.article-content a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .article-content code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.92em;
@@ -12,12 +26,27 @@
   border-radius: 6px;
   padding: 0.1em 0.35em;
 }
-.article-content pre { background: var(--isl-soft); border-radius: 12px; padding: 14px 16px; overflow-x: auto; }
-.article-content pre code { background: none; padding: 0; }
-.article-content hr { border: 0; border-top: 1px solid var(--isl-line); margin: 1.5em 0; }
+.article-content pre {
+  background: var(--isl-soft);
+  border-radius: 12px;
+  padding: 14px 16px;
+  overflow-x: auto;
+}
+.article-content pre code {
+  background: none;
+  padding: 0;
+}
+.article-content hr {
+  border: 0;
+  border-top: 1px solid var(--isl-line);
+  margin: 1.5em 0;
+}
 
 /* The editor (TipTap adds .ProseMirror to the element that carries our classes). */
-.article-content.ProseMirror { min-height: 260px; outline: none; }
+.article-content.ProseMirror {
+  min-height: 260px;
+  outline: none;
+}
 .article-content.ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   color: var(--text-muted);
@@ -27,23 +56,85 @@
 }
 
 /* The Portal article page: the reading size and styled list markers, quotes and images. */
-.portal-article { font-size: var(--text-reading); line-height: 1.8; color: var(--text-2); overflow-wrap: break-word; }
-.portal-article > * + * { margin-top: 18px; }
-.portal-article h2 { font-size: var(--text-section); font-weight: 700; line-height: 1.45; color: var(--text); margin-top: 36px; scroll-margin-top: 112px; }
-.portal-article h3 { font-size: var(--text-card); font-weight: 700; line-height: 1.5; color: var(--text); margin-top: 28px; scroll-margin-top: 112px; }
-.portal-article > :first-child { margin-top: 0; }
-.portal-article ul, .portal-article ol { display: grid; gap: 10px; padding-left: 1.6em; }
-.portal-article ul > li::marker { color: var(--brand-deep); }
-.portal-article ol { list-style: none; counter-reset: portal-step; padding-left: 2.4em; }
-.portal-article ol > li { counter-increment: portal-step; position: relative; }
+.portal-article {
+  font-size: var(--text-reading);
+  line-height: 1.8;
+  color: var(--text);
+  overflow-wrap: break-word;
+}
+.portal-article > * + * {
+  margin-top: 18px;
+}
+.portal-article h2 {
+  font-size: var(--text-section);
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--text);
+  margin-top: 36px;
+  scroll-margin-top: 112px;
+}
+.portal-article h3 {
+  font-size: var(--text-card);
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--text);
+  margin-top: 28px;
+  scroll-margin-top: 112px;
+}
+.portal-article > :first-child {
+  margin-top: 0;
+}
+.portal-article ul,
+.portal-article ol {
+  display: grid;
+  gap: 10px;
+  padding-left: 1.6em;
+}
+.portal-article ul > li::marker {
+  color: var(--brand-deep);
+}
+.portal-article ol {
+  list-style: none;
+  counter-reset: portal-step;
+  padding-left: 2.4em;
+}
+.portal-article ol > li {
+  counter-increment: portal-step;
+  position: relative;
+}
 .portal-article ol > li::before {
   content: counter(portal-step);
-  position: absolute; left: -2.4em; top: 0.2em;
-  display: grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 999px;
-  background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand-ink);
-  font-size: 0.8em; font-weight: 700; line-height: 1;
+  position: absolute;
+  left: -2.4em;
+  top: 0.2em;
+  display: grid;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--brand) 14%, transparent);
+  color: var(--brand-ink);
+  font-size: 0.8em;
+  font-weight: 700;
+  line-height: 1;
 }
-.portal-article blockquote { border-left: 3px solid var(--brand); background: var(--isl-soft); border-radius: 0 12px 12px 0; padding: 12px 18px; }
-.portal-article img { border-radius: 12px; max-width: 100%; height: auto; }
-.portal-article a { color: var(--brand-ink); text-decoration: underline; text-underline-offset: 3px; }
-.portal-article strong { color: var(--text); font-weight: 700; }
+.portal-article blockquote {
+  border-left: 3px solid var(--brand);
+  background: var(--isl-soft);
+  border-radius: 0 12px 12px 0;
+  padding: 12px 18px;
+}
+.portal-article img {
+  border-radius: 12px;
+  max-width: 100%;
+  height: auto;
+}
+.portal-article a {
+  color: var(--brand-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.portal-article strong {
+  color: var(--text);
+  font-weight: 700;
+}
