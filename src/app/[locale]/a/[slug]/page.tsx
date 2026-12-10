@@ -165,7 +165,7 @@ export default async function ArticlePage({ params }: Props) {
                       </Link>
                     ) : null}
                   </div>
-                  <ArticleRows locale={locale} items={related} titlesOnly />
+                  <ArticleRows locale={locale} items={related} detail="none" />
                 </section>
               ) : null}
             </aside>

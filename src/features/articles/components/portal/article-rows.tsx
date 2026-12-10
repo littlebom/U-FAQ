@@ -10,28 +10,33 @@ const DATE_TAG: Record<Locale, string> = { th: "th-TH", en: "en-GB" };
 
 /**
  * A compact list of article links for the home page cards: one row each with the title and, under it, the category
- * (and the date of the last edit when `showDate`), or the title alone when `titlesOnly`. `ranked` numbers the rows; the list is then an <ol>.
+ * (and the date of the last edit when `showDate`), or the excerpt, or nothing (`detail`). `ranked` numbers the rows; the list is then an <ol>.
  */
 export function ArticleRows({
   locale,
   items,
   ranked = false,
   showDate = false,
-  titlesOnly = false,
+  detail = "category",
 }: {
   locale: Locale;
   items: PublicArticleLink[];
   ranked?: boolean;
   showDate?: boolean;
-  /** only the titles, without the category and date line */
-  titlesOnly?: boolean;
+  /** the muted line under each title: the category (and date), the excerpt, or nothing */
+  detail?: "category" | "excerpt" | "none";
 }) {
   const List = ranked ? "ol" : "ul";
   const date = new Intl.DateTimeFormat(DATE_TAG[locale], { dateStyle: "medium", timeZone: "Asia/Bangkok" });
   return (
     <List className="divide-y divide-line border-t border-line">
       {items.map((item, index) => {
-        const meta = titlesOnly ? "" : [item.category?.name, showDate ? date.format(new Date(item.updatedAt)) : null].filter(Boolean).join(" · ");
+        const meta =
+          detail === "none"
+            ? ""
+            : detail === "excerpt"
+              ? (item.excerpt ?? "")
+              : [item.category?.name, showDate ? date.format(new Date(item.updatedAt)) : null].filter(Boolean).join(" · ");
         return (
           <li key={item.id}>
             <Link
@@ -50,7 +55,11 @@ export function ArticleRows({
                   </span>
                   {item.contentLocale !== locale ? <span className="st info">{translate(locale, "portal.thaiBadge")}</span> : null}
                 </span>
-                {meta ? <span className="text-[13px] text-ink-muted">{meta}</span> : null}
+                {meta ? (
+                  <span className={`text-[13px] text-ink-muted ${detail === "excerpt" ? "line-clamp-2" : ""}`} lang={detail === "excerpt" ? item.contentLocale : undefined}>
+                    {meta}
+                  </span>
+                ) : null}
               </span>
               <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-2" />
             </Link>
