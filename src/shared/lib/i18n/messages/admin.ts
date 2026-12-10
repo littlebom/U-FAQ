@@ -8,7 +8,6 @@ export const MESSAGES: Record<string, Message> = {
     en: "From here, staff manage categories, articles and users.",
   },
   "admin.account": { th: "บัญชีของฉัน", en: "My account" },
-  "admin.portal": { th: "ไปหน้า Portal", en: "Open the Portal" },
   "admin.skip": { th: "ข้ามไปยังเนื้อหา", en: "Skip to the content" },
   "admin.nav.label": { th: "เมนูหลังบ้าน", en: "Admin sections" },
   "admin.nav.home": { th: "ภาพรวม", en: "Overview" },
