@@ -35,4 +35,10 @@ export const MESSAGES: Record<string, Message> = {
   "portal.privacy.contact": { th: "มีคำถามเกี่ยวกับนโยบายนี้ ติดต่อ", en: "Questions about this policy? Contact" },
   "portal.footer.label": { th: "ข้อมูลท้ายหน้า", en: "Page information" },
   "portal.contact": { th: "ติดต่อ", en: "Contact" },
+  "portal.home.title": { th: "มีอะไรให้เราช่วยไหม?", en: "How can we help?" },
+  "portal.home.summary": { th: "{categories} หมวดหมู่ · {articles} บทความ", en: "{categories} categories · {articles} articles" },
+  "portal.recent": { th: "อัปเดตล่าสุด", en: "Recently updated" },
+  "portal.help.title": { th: "ไม่พบคำตอบที่ต้องการ?", en: "Can't find what you need?" },
+  "portal.help.body": { th: "ส่งอีเมลถึงเจ้าหน้าที่ได้ที่ {email}", en: "Email our staff at {email}" },
+  "portal.help.action": { th: "ติดต่อเจ้าหน้าที่", en: "Contact staff" },
 };

@@ -1,25 +1,36 @@
 import Link from "next/link";
+import { CircleUserRound } from "lucide-react";
 import type { Locale } from "@/shared/lib/i18n/config";
 import { translate } from "@/shared/lib/i18n/translate";
 import { BrandMark } from "./brand-mark";
 import { LanguageSwitcher } from "./language-switcher";
+import { ThemeToggle } from "./theme-toggle";
 import { FOCUS_RING } from "./ui";
 
-/** The header of every Portal content page: the brand (a link home), the account link and the language switch. */
+const TILE = `grid size-10 shrink-0 place-items-center rounded-[10px] text-ink-2 hover:bg-soft hover:text-ink ${FOCUS_RING}`;
+const LANGUAGE = `flex h-10 shrink-0 items-center rounded-[10px] px-3 text-[13px] font-semibold text-ink-2 hover:bg-soft hover:text-ink ${FOCUS_RING}`;
+
+/**
+ * The header of every Portal content page, a floating card like the admin's top bar: the brand (a link home), the
+ * theme switch, the language switch and the account link. On a phone the account link keeps only its icon.
+ */
 export function PortalHeader({ locale }: { locale: Locale }) {
   return (
-    <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-6 py-3">
-      <Link href={`/${locale}`} className={`rounded-[11px] ${FOCUS_RING}`}>
+    <header className="sticky top-3 z-40 mx-auto mt-3 flex h-16 w-[calc(100%-24px)] max-w-[1296px] items-center justify-between gap-2 rounded-[14px] border border-line bg-[color-mix(in_srgb,var(--isl-surface)_90%,transparent)] px-3 shadow-[var(--shadow-float)] backdrop-blur-md lg:top-4 lg:mt-4 lg:h-[72px] lg:w-[calc(100%-96px)] lg:rounded-[16px] lg:px-5">
+      <Link href={`/${locale}`} className={`min-w-0 rounded-[11px] ${FOCUS_RING}`}>
         <BrandMark />
       </Link>
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1 lg:gap-2">
+        <ThemeToggle className={TILE} />
+        <LanguageSwitcher className={LANGUAGE} />
+        <span aria-hidden className="mx-1 hidden h-6 w-px bg-line sm:block" />
         <Link
           href={`/${locale}/account`}
-          className={`flex h-9 items-center rounded-[10px] px-3 text-[13px] font-semibold text-ink-2 hover:text-ink ${FOCUS_RING}`}
+          className={`flex h-10 items-center gap-2 rounded-[10px] px-2.5 text-[13.5px] font-semibold text-ink-2 hover:bg-soft hover:text-ink sm:px-3 ${FOCUS_RING}`}
         >
-          {translate(locale, "portal.account")}
+          <CircleUserRound aria-hidden className="size-[18px]" />
+          <span className="sr-only sm:not-sr-only">{translate(locale, "portal.account")}</span>
         </Link>
-        <LanguageSwitcher />
       </div>
     </header>
   );

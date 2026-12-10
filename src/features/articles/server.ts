@@ -46,5 +46,6 @@ export {
   type UpdateCategoryInput,
 } from "./_internal/validation";
 export { ArticleList } from "./components/portal/article-list";
+export { ArticleRows } from "./components/portal/article-rows";
 export { CategoryCards } from "./components/portal/category-cards";
 export { groupByType, hreflangPaths } from "./_internal/portal-view";
