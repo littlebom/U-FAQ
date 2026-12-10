@@ -30,7 +30,7 @@ The UI uses the Liyon theme with the Chula pink palette `chula-pink` (#DA5F8E). 
 | 1D index and search: AI provider (Gemini/fake), chunker, index jobs and sweep, admin index status and re-index, hybrid search, public search API with a per-IP limit, Portal search page | merged |
 | 1E AI translation drafts: translator (segments, markup checks), `translate-draft` job and worker, draft storage with `aiDrafted`, admin API, draft button in the article form, E2E path 1 complete | merged |
 | 1F users and settings: `/admin/users` (ADMIN only, last-ADMIN guard in the service and a database trigger), `/admin/settings` (site name, contact email, privacy policy), `/[locale]/privacy`, site name and contact across the Portal, UTC database sessions, production hardening | merged |
-| 1G admin dashboard and frame (an addition after spec 1, not in the spec): `/admin` overview from real tables, floating top bar and side menu on every admin page, `needs` filter in the article list, `POST /api/v1/admin/articles/reindex-failed` | done on `feat/1G-admin-dashboard` (write "merged" after the merge) |
+| 1G admin dashboard and frame (an addition after spec 1, not in the spec): `/admin` overview from real tables, floating top bar and side menu on every admin page, `needs` filter in the article list, `POST /api/v1/admin/articles/reindex-failed` | merged into `main` (2026-12-10) |
 | **Spec 2 (questions, attachments)** | **next: brainstorm with the user** |
 
 All six steps of spec §13 are done. Tests on `main`: 392 unit (`npm run check`), 183 db (`npm run test:db`), 23 E2E (`npm run test:e2e`). The production build passes; `npm audit --omit=dev` reports 0.
