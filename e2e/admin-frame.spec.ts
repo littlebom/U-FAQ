@@ -44,7 +44,22 @@ test("every admin page sits in the frame, with its section marked in the side me
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect(bar).toBeInViewport();
 
-  await bar.getByRole("button", { name: "ออกจากระบบ" }).click();
+  // Signing out and the account page sit in the avatar menu, not on the bar itself.
+  await expect(bar.getByRole("button", { name: "ออกจากระบบ" })).toBeHidden();
+  const userButton = bar.getByTestId("admin-user-menu-button");
+  const userMenu = bar.getByTestId("admin-user-menu");
+  await expect(userButton).toHaveAttribute("aria-expanded", "false");
+  await userButton.click();
+  await expect(userButton).toHaveAttribute("aria-expanded", "true");
+  await expect(userMenu.getByRole("link", { name: "ตั้งค่าบัญชี" })).toHaveAttribute("href", "/th/account");
+  await page.keyboard.press("Escape");
+  await expect(userMenu).toBeHidden();
+  await expect(userButton).toBeFocused();
+  await userButton.click();
+  await page.getByRole("heading", { level: 1 }).click();
+  await expect(userMenu).toBeHidden();
+  await userButton.click();
+  await userMenu.getByRole("button", { name: "ออกจากระบบ" }).click();
   await expect(page).toHaveURL(/\/th$/);
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/th\/login\?callbackURL=%2Fadmin/);
@@ -72,7 +87,10 @@ test("the language button turns the frame to English and back", async ({ page })
   await page.getByTestId("admin-navbar").getByRole("button", { name: "English" }).click();
   const nav = page.getByTestId("admin-sidebar").getByRole("navigation", { name: "Admin sections" });
   await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await page.getByTestId("admin-user-menu-button").click();
+  await expect(page.getByTestId("admin-user-menu").getByRole("link", { name: "Account settings" })).toBeVisible();
+  await expect(page.getByTestId("admin-user-menu").getByRole("button", { name: "Sign out" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByTestId("admin-navbar").getByTestId("language-switch")).toHaveText("TH");
   await page.getByTestId("admin-navbar").getByRole("button", { name: "ไทย" }).click();
   await expect(page.getByTestId("admin-sidebar").getByRole("navigation", { name: "เมนูหลังบ้าน" })).toBeVisible();
@@ -96,6 +114,7 @@ test("on a phone the menu opens as a dialog, takes the focus, closes with Escape
   await expect(dialog.getByRole("button", { name: "ปิดเมนู" })).toBeFocused();
   await expect(dialog.getByRole("navigation", { name: "เมนูหลังบ้าน" }).getByRole("link", { name: "ภาพรวม" })).toHaveAttribute("aria-current", "page");
   await expect(dialog.getByTestId("admin-role")).toHaveText("ADMIN");
+  await expect(dialog.getByRole("link", { name: "ตั้งค่าบัญชี" })).toHaveAttribute("href", "/th/account");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(button).toHaveAttribute("aria-expanded", "false");
