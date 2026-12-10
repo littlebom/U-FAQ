@@ -13,3 +13,4 @@ export type {
   UsageTotals,
   UserCounts,
 } from "./_internal/types";
+export { DashboardUnavailable, DashboardView } from "./components/dashboard-view";
