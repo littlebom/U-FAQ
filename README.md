@@ -135,6 +135,8 @@ A job that still fails after its 3 attempts sets the translation `FAILED`; its o
 
 `npm run index:rebuild` deletes every chunk and queues every published translation again. Run it after changing `AI_PROVIDER`.
 
+**Sample content.** `npm run sample:internal-audit` adds the category "การตรวจสอบภายใน" (Internal Audit, slug `internal-audit`) with nine published Thai and English FAQ articles and indexes them in the same process, so search works without the worker. It needs one active ADMIN, who is recorded as the author, and is safe to run again. The text is generic sample text, not a Chulalongkorn University regulation: delete the category and its articles in `/admin` before real use.
+
 Database locale: search by exact words uses pg_trgm, which builds trigrams from Thai only when the database `LC_CTYPE` treats Thai letters as alphanumeric. The database must not use `LC_CTYPE=C` (or `POSIX`); `en_US.UTF-8`, `C.UTF-8` and `th_TH.UTF-8` work. The pgvector image in compose defaults to `en_US.utf8`. To check:
 
 ```sql

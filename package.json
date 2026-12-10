@@ -22,6 +22,7 @@
     "sync:liyon": "tsx scripts/sync-liyon-theme.ts",
     "admin:create": "tsx --conditions=react-server scripts/admin-create.ts",
     "index:rebuild": "tsx --conditions=react-server scripts/index-rebuild.ts",
+    "sample:internal-audit": "tsx --conditions=react-server scripts/sample-internal-audit.ts",
     "postinstall": "prisma generate",
     "services:local": "sh scripts/local-services.sh"
   },
