@@ -118,3 +118,13 @@ describe("articleListQuery indexStatus", () => {
     expect(articleListQuery.safeParse({ indexStatus: "DONE" }).success).toBe(false);
   });
 });
+
+describe("articleListQuery needs", () => {
+  it("accepts the three groups and any, and refuses anything else", () => {
+    for (const needs of ["any", "noEnglish", "aiDraft", "indexFailed"]) {
+      expect(articleListQuery.parse({ needs })).toMatchObject({ needs });
+    }
+    expect(articleListQuery.parse({}).needs).toBeUndefined();
+    expect(articleListQuery.safeParse({ needs: "everything" }).success).toBe(false);
+  });
+});

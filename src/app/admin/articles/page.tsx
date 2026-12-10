@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { IndexChip, ReindexButton, StatusChip } from "@/features/articles";
-import { articleListQuery, cleanQuery, listArticles, listCategories } from "@/features/articles/server";
+import { ARTICLE_NEEDS, articleListQuery, cleanQuery, listArticles, listCategories } from "@/features/articles/server";
 import { requireStaffPage } from "@/features/auth/server";
 import { BTN_PRIMARY, FOCUS_RING } from "@/shared/components/ui";
 import { getCookieLocale } from "@/shared/lib/i18n/server";
@@ -10,7 +10,7 @@ const INDEX_STATUSES = ["PENDING", "READY", "FAILED", "NONE"] as const;
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-/** The article list: filters in the URL (`?status=&type=&categoryId=&indexStatus=&page=`), newest change first. */
+/** The article list: filters in the URL (`?status=&type=&categoryId=&indexStatus=&needs=&page=`), newest change first. */
 export default async function AdminArticlesPage({ searchParams }: Props) {
   await requireStaffPage("/admin/articles");
   const locale = await getCookieLocale();
@@ -27,6 +27,7 @@ export default async function AdminArticlesPage({ searchParams }: Props) {
     if (query.type) params.set("type", query.type);
     if (query.categoryId) params.set("categoryId", query.categoryId);
     if (query.indexStatus) params.set("indexStatus", query.indexStatus);
+    if (query.needs) params.set("needs", query.needs);
     params.set("page", String(page));
     return `/admin/articles?${params.toString()}`;
   };
@@ -81,6 +82,17 @@ export default async function AdminArticlesPage({ searchParams }: Props) {
             {INDEX_STATUSES.map((status) => (
               <option key={status} value={status}>
                 {t(`art.index.${status}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="filter-needs">{t("art.filter.needs")}</label>
+          <select id="filter-needs" name="needs" defaultValue={query.needs ?? ""} className="select">
+            <option value="">{t("art.filter.all")}</option>
+            {ARTICLE_NEEDS.map((need) => (
+              <option key={need} value={need}>
+                {t(`art.needs.${need}`)}
               </option>
             ))}
           </select>

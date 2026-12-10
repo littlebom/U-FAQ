@@ -6,7 +6,7 @@ import { assertSameOrigin } from "@/shared/lib/http/origin";
 import { ok, okList } from "@/shared/lib/utils/api-response";
 import { handleApiError } from "@/shared/lib/utils/errors";
 
-/** Articles with drafts, newest change first. Filters: status, type, categoryId (`none`: without a category), indexStatus (`NONE`, `PENDING`, `READY` or `FAILED`: an article with a translation in that state), page, perPage. */
+/** Articles with drafts, newest change first. Filters: status, type, categoryId (`none`: without a category), indexStatus (`NONE`, `PENDING`, `READY` or `FAILED`: an article with a translation in that state), needs (`any`, `noEnglish`, `aiDraft` or `indexFailed`: the groups of the admin home), page, perPage. */
 export async function GET(request: Request) {
   try {
     await requireRole(STAFF_ROLES, request.headers);
