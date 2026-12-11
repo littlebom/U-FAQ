@@ -129,7 +129,7 @@ export function ArticleForm({ article, categories }: { article: AdminArticle | n
         <h1 className="text-title font-bold">{saved ? t("art.editTitle") : t("art.newTitle")}</h1>
       </div>
 
-      <div className="form-grid rounded-[16px] bg-surface px-6 py-6">
+      <div className="form-grid rounded-[16px] border border-line bg-surface px-6 py-6 shadow-[var(--shadow-float)]">
         <SelectField
           label={t("art.field.type")}
           value={state.type}
@@ -154,7 +154,7 @@ export function ArticleForm({ article, categories }: { article: AdminArticle | n
         />
       </div>
 
-      <div className="rounded-[16px] bg-surface px-6 py-6">
+      <div className="rounded-[16px] border border-line bg-surface px-6 py-6 shadow-[var(--shadow-float)]">
         <div className="tabs" role="tablist" aria-label={t("art.languages")}>
           {LOCALES.map((locale) => (
             <button
