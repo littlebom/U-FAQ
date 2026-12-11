@@ -89,7 +89,7 @@ export function AdminFrame({ user, aiDrafts, children }: { user: AdminFrameUser;
       </a>
       <div className="mx-auto flex w-full max-w-[1344px] flex-col gap-6 px-3 pb-12 pt-3 lg:px-6 lg:pt-4">
         <header
-          className="sticky top-3 z-40 flex h-16 items-center justify-between gap-2 rounded-[14px] border border-line bg-[color-mix(in_srgb,var(--isl-surface)_90%,transparent)] px-3 shadow-[var(--shadow-float)] backdrop-blur-md lg:top-4 lg:h-[72px] lg:rounded-[16px] lg:px-5"
+          className="relative z-40 flex h-16 items-center justify-between gap-2 rounded-[14px] border border-line bg-surface px-3 shadow-[var(--shadow-float)] lg:h-[72px] lg:rounded-[16px] lg:px-5"
           data-testid="admin-navbar"
         >
           <Link href="/admin" className={`flex min-w-0 items-center gap-2.5 rounded-[10px] ${FOCUS_RING}`}>
@@ -117,7 +117,7 @@ export function AdminFrame({ user, aiDrafts, children }: { user: AdminFrameUser;
 
         <div className="flex items-start gap-6">
           <div
-            className={`sticky top-[112px] hidden max-h-[calc(100dvh-128px)] w-[260px] shrink-0 overflow-y-auto rounded-[12px] px-[18px] py-[22px] lg:block ${CARD}`}
+            className={`sticky top-4 hidden max-h-[calc(100dvh-128px)] w-[260px] shrink-0 overflow-y-auto rounded-[12px] px-[18px] py-[22px] lg:block ${CARD}`}
             data-testid="admin-sidebar"
           >
             <AdminNavList role={user.role} aiDrafts={aiDrafts} />

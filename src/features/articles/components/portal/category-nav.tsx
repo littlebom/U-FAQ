@@ -31,7 +31,7 @@ export function CategoryNav({
     <nav
       aria-labelledby="category-nav-title"
       data-testid="category-nav"
-      className="relative max-h-[calc(100dvh-136px)] overflow-y-auto rounded-[16px] border border-line bg-surface px-3 py-4 shadow-[var(--shadow-float)] lg:sticky lg:top-[112px]"
+      className="relative max-h-[calc(100dvh-136px)] overflow-y-auto rounded-[16px] border border-line bg-surface px-3 py-4 shadow-[var(--shadow-float)] lg:sticky lg:top-4"
     >
       <div className="px-2 pb-3">
         <h2 id="category-nav-title" className="text-card font-bold text-ink">

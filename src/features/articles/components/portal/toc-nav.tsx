@@ -7,7 +7,7 @@ import type { TocItem } from "../../_internal/types";
 
 /**
  * The "On this page" card of a guide. The heading the reader is at is highlighted (aria-current="location"): the last
- * heading above a line a little under the sticky page header. Without JavaScript the links still work.
+ * heading above a line a little under the top of the window. Without JavaScript the links still work.
  */
 export function TocNav({
   title,
@@ -32,7 +32,7 @@ export function TocNav({
     let frame = 0;
     const update = () => {
       frame = 0;
-      const line = 140;
+      const line = 64;
       let active = headings[0].id;
       for (const heading of headings) {
         if (heading.getBoundingClientRect().top <= line) active = heading.id;
