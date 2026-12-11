@@ -1,22 +1,23 @@
 import { cache } from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BookOpen, ChevronRight, CircleHelp } from "lucide-react";
 import {
-  articleCount,
-  CategoryPills,
+  ArticleRows,
+  CategoryNav,
+  CategoryStrip,
   categoryPath,
   decodeSlug,
-  FaqCard,
   getPublicCategory,
   groupByType,
-  GuideCard,
   listPublicArticles,
   listPublicCategories,
 } from "@/features/articles/server";
 import { getSettings, siteNameOf } from "@/features/settings/server";
-import { Breadcrumb } from "@/shared/components/breadcrumb";
-import { HelpCard } from "@/shared/components/help-card";
-import { PORTAL_COLUMNS, PortalShell } from "@/shared/components/portal-shell";
+import { PortalFooter } from "@/shared/components/portal-footer";
+import { PortalHeader } from "@/shared/components/portal-header";
+import { FOCUS_RING } from "@/shared/components/ui";
 import { isLocale, type Locale } from "@/shared/lib/i18n/config";
 import { makeT } from "@/shared/lib/i18n/translate";
 
@@ -61,31 +62,56 @@ export default async function CategoryPage({ params }: Props) {
   ]);
   const groups = groupByType(articles);
 
-  const questions = groups.find((group) => group.type === "FAQ")?.items ?? [];
-  const guides = groups.find((group) => group.type === "GUIDE")?.items ?? [];
-
   return (
-    <PortalShell locale={locale}>
-      <Breadcrumb locale={locale} items={[{ label: category.name }]} />
-      <h1 className="mt-5 text-title font-bold leading-[1.5] text-ink">{category.name}</h1>
-      {category.description ? <p className="mt-1 max-w-[720px] text-body text-ink-2">{category.description}</p> : null}
-      <p className="mt-2 text-note text-ink-muted">{articleCount(locale, category.articleCount)}</p>
-      <div className="mt-4">
-        <CategoryPills locale={locale} categories={categories} currentSlug={category.slug} />
-      </div>
-
-      <div className={`mt-9 ${PORTAL_COLUMNS}`}>
-        {/* Without questions, the guides take the main column. */}
+    <div className="min-h-screen bg-[var(--isl-page)] bg-[image:var(--isl-page-glow)] bg-no-repeat">
+      <PortalHeader locale={locale} />
+      <main className="mx-auto grid w-[calc(100%-24px)] max-w-[1296px] grid-cols-[minmax(0,1fr)] items-start gap-8 pb-16 pt-6 lg:w-[calc(100%-96px)] lg:grid-cols-[260px_minmax(0,1fr)] lg:pt-8">
+        <div className="hidden self-stretch lg:block">
+          <CategoryNav locale={locale} categories={categories} currentSlug={category.slug} />
+        </div>
         <div className="min-w-0">
-          {articles.length === 0 ? <p className="text-body text-ink-2">{t("portal.empty")}</p> : null}
-          {questions.length > 0 ? <FaqCard locale={locale} items={questions} /> : null}
-          {questions.length === 0 && guides.length > 0 ? <GuideCard locale={locale} items={guides} /> : null}
+          <nav aria-label={t("portal.breadcrumb")} className="text-body text-ink-2">
+            <ol className="flex items-center gap-2">
+              <li>
+                <Link href={`/${locale}`} className={`rounded-[6px] hover:text-ink hover:underline ${FOCUS_RING}`}>
+                  {t("portal.home")}
+                </Link>
+              </li>
+              <li aria-hidden>
+                <ChevronRight className="size-4" />
+              </li>
+              <li aria-current="page" className="font-semibold text-ink">
+                {category.name}
+              </li>
+            </ol>
+          </nav>
+          <h1 className="mt-4 text-title font-bold leading-snug text-ink">{category.name}</h1>
+          {category.description ? <p className="mt-2 max-w-[720px] text-body text-ink-2">{category.description}</p> : null}
+          <div className="mt-6 lg:hidden">
+            <CategoryStrip locale={locale} categories={categories} currentSlug={category.slug} />
+          </div>
+
+          {groups.length === 0 ? <p className="mt-8 text-ink-2">{t("portal.empty")}</p> : null}
+          {groups.map((group) => (
+            <section
+              key={group.type}
+              aria-labelledby={`group-${group.type}`}
+              className="mt-6 rounded-[16px] border border-line bg-surface p-6 shadow-[var(--shadow-float)]"
+            >
+              <h2 id={`group-${group.type}`} className="mb-4 flex items-center gap-2.5 text-card font-bold text-ink">
+                {group.type === "GUIDE" ? (
+                  <BookOpen aria-hidden className="size-5 text-ink-2" />
+                ) : (
+                  <CircleHelp aria-hidden className="size-5 text-ink-2" />
+                )}
+                {t(`portal.type.${group.type}`)}
+              </h2>
+              <ArticleRows locale={locale} items={group.items} detail="excerpt" />
+            </section>
+          ))}
         </div>
-        <div className="flex min-w-0 flex-col gap-4 lg:gap-5">
-          {questions.length > 0 && guides.length > 0 ? <GuideCard locale={locale} items={guides} /> : null}
-          <HelpCard locale={locale} contactEmail={settings.contactEmail} />
-        </div>
-      </div>
-    </PortalShell>
+      </main>
+      <PortalFooter locale={locale} contactEmail={settings.contactEmail} />
+    </div>
   );
 }

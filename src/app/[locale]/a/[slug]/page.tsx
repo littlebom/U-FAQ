@@ -2,7 +2,7 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { BookOpen, CalendarClock, ChevronLeft, ChevronRight, CircleHelp } from "lucide-react";
 import {
   ArticleRows,
   articlePath,
@@ -15,10 +15,9 @@ import {
   TocNav,
 } from "@/features/articles/server";
 import { getSettings, siteNameOf } from "@/features/settings/server";
-import { Breadcrumb } from "@/shared/components/breadcrumb";
-import { HelpCard } from "@/shared/components/help-card";
-import { PortalShell } from "@/shared/components/portal-shell";
-import { LINK, PORTAL_CARD } from "@/shared/components/ui";
+import { PortalFooter } from "@/shared/components/portal-footer";
+import { PortalHeader } from "@/shared/components/portal-header";
+import { FOCUS_RING } from "@/shared/components/ui";
 import { isLocale, type Locale } from "@/shared/lib/i18n/config";
 import { makeT } from "@/shared/lib/i18n/translate";
 
@@ -59,105 +58,121 @@ export default async function ArticlePage({ params }: Props) {
   const t = makeT(locale);
   const settings = await getSettings();
   const [related] = await Promise.all([
-    article.categoryId ? listPublicArticles({ locale, categoryId: article.categoryId, excludeId: article.id, limit: 4 }) : [],
+    article.categoryId ? listPublicArticles({ locale, categoryId: article.categoryId, excludeId: article.id, limit: 5 }) : [],
     recordArticleView(article.id),
   ]);
   const updated = new Intl.DateTimeFormat(locale === "th" ? "th-TH" : "en-GB", { dateStyle: "medium", timeZone: "Asia/Bangkok" }).format(
     new Date(article.updatedAt),
   );
+  const crumb = `rounded-[6px] hover:text-ink hover:underline ${FOCUS_RING}`;
+  const hasAside = article.toc.length > 0 || related.length > 0;
 
   return (
-    <PortalShell locale={locale}>
-      {article.category ? (
-        <>
-          {/* A phone shows only the way back to the category. */}
-          <Link
-            href={categoryPath(locale, article.category.slug)}
-            className={`-mt-3 inline-flex min-h-11 items-center gap-1 text-body sm:hidden ${LINK}`}
-          >
-            <ChevronLeft aria-hidden className="size-4" />
-            {article.category.name}
-          </Link>
-          <Breadcrumb
-            locale={locale}
-            className="max-sm:hidden"
-            items={[{ label: article.category.name, href: categoryPath(locale, article.category.slug) }]}
-          />
-        </>
-      ) : (
-        <Link href={`/${locale}`} className={`inline-flex items-center gap-1 text-body ${LINK}`}>
-          <ChevronLeft aria-hidden className="size-4" />
-          {t("portal.back.home")}
-        </Link>
-      )}
+    <div className="min-h-screen bg-[var(--isl-page)] bg-[image:var(--isl-page-glow)] bg-no-repeat">
+      <PortalHeader locale={locale} />
+      <main className="mx-auto w-[calc(100%-24px)] max-w-[1172px] pb-16 pt-8 lg:w-[calc(100%-96px)] lg:pt-10">
+        <nav aria-label={t("portal.breadcrumb")} className="text-body text-ink-2">
+          {article.category ? (
+            <>
+              {/* A phone shows only the way back to the category. */}
+              <Link href={categoryPath(locale, article.category.slug)} className={`inline-flex items-center gap-1 font-semibold text-brand-ink sm:hidden ${crumb}`}>
+                <ChevronLeft aria-hidden className="size-4" />
+                {article.category.name}
+              </Link>
+              <ol className="hidden items-center gap-2 sm:flex">
+                <li>
+                  <Link href={`/${locale}`} className={crumb}>
+                    {t("portal.home")}
+                  </Link>
+                </li>
+                <li aria-hidden>
+                  <ChevronRight className="size-4" />
+                </li>
+                <li>
+                  <Link href={categoryPath(locale, article.category.slug)} className={`font-semibold text-brand-ink ${crumb}`}>
+                    {article.category.name}
+                  </Link>
+                </li>
+              </ol>
+            </>
+          ) : (
+            <Link href={`/${locale}`} className={`inline-flex items-center gap-1 font-semibold text-brand-ink ${crumb}`}>
+              <ChevronLeft aria-hidden className="size-4" />
+              {t("portal.back.home")}
+            </Link>
+          )}
+        </nav>
 
-      <p className="mt-1 sm:mt-4">
-        <span className="inline-block rounded-full bg-soft px-2.5 py-0.5 text-tag font-semibold text-ink-2">
-          {t(`portal.kind.${article.type}`)}
-        </span>
-      </p>
-      <h1 lang={article.contentLocale} className="mt-2 max-w-[860px] text-title font-bold leading-[1.5] text-ink [overflow-wrap:anywhere]">
-        {article.title}
-      </h1>
-      <p className="mt-1.5 text-note text-ink-muted">{t("portal.updated", { date: updated })}</p>
-
-      {article.contentLocale !== locale ? (
-        <p
-          role="note"
-          className="mt-5 max-w-[720px] rounded-[12px] bg-soft px-4 py-3 text-body font-semibold text-ink-2"
-          data-testid="translation-notice"
-        >
-          {t("portal.thaiOnly")}
+        <div className="mt-6 flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[color-mix(in_srgb,var(--brand)_12%,transparent)] px-3 py-1 text-note font-semibold text-brand-ink">
+            {article.type === "GUIDE" ? <BookOpen aria-hidden className="size-3.5" /> : <CircleHelp aria-hidden className="size-3.5" />}
+            {t(`portal.kind.${article.type}`)}
+          </span>
+          {article.category ? (
+            <span className="rounded-full border border-line bg-surface px-3 py-1 text-note font-semibold text-ink-2">{article.category.name}</span>
+          ) : null}
+        </div>
+        <h1 lang={article.contentLocale} className="mt-4 text-title font-bold leading-snug text-ink">
+          {article.title}
+        </h1>
+        <p className="mt-3 flex items-center gap-1.5 text-body text-ink-muted">
+          <CalendarClock aria-hidden className="size-4" />
+          {t("portal.updated", { date: updated })}
         </p>
-      ) : null}
 
-      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:mt-7 lg:grid-cols-[minmax(0,1fr)_424px] lg:gap-8">
-        {article.toc.length > 0 ? (
-          // A phone shows the contents folded before the text; the desktop shows them in the right column.
-          <div className="lg:hidden">
-            <TocNav
-              folded={t(article.toc.length === 1 ? "portal.tocCountOne" : "portal.tocCount", { count: article.toc.length })}
-              title={t("portal.toc")}
-              items={article.toc}
-              contentLocale={article.contentLocale}
-              headingId="toc-title-phone"
-            />
-          </div>
+        {article.contentLocale !== locale ? (
+          <p role="note" className="mt-6 rounded-[12px] bg-soft px-4 py-3 text-body font-semibold text-ink-2" data-testid="translation-notice">
+            {t("portal.thaiOnly")}
+          </p>
         ) : null}
-        {/* The HTML comes from prepareArticle: sanitized again on the way out (spec §10). */}
-        <article
-          className="article-content portal-article min-w-0 max-w-[720px] lg:col-start-1 lg:row-start-1"
-          lang={article.contentLocale}
-          data-testid="article-body"
-          dangerouslySetInnerHTML={{ __html: article.html }}
-        />
 
-        <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-[112px] lg:col-start-2 lg:row-start-1 lg:max-h-[calc(100dvh-136px)] lg:gap-5 lg:-m-1 lg:overflow-y-auto lg:p-1">
+        <div className={`mt-6 grid items-start gap-6 lg:gap-8 ${hasAside ? "lg:grid-cols-[minmax(0,800px)_340px]" : "max-w-[800px]"}`}>
           {article.toc.length > 0 ? (
-            <div className="hidden shrink-0 lg:block">
-              <TocNav title={t("portal.toc")} items={article.toc} contentLocale={article.contentLocale} />
+            // A phone shows the contents before the text; the desktop shows them in the sticky right column.
+            <div className="lg:hidden">
+              <TocNav title={t("portal.toc")} items={article.toc} contentLocale={article.contentLocale} headingId="toc-title-phone" />
             </div>
           ) : null}
-          {related.length > 0 ? (
-            <section aria-labelledby="related-title" className={`shrink-0 ${PORTAL_CARD} p-4 pb-2 sm:p-[22px] sm:pb-3`}>
-              <div className="mb-2.5 flex items-baseline justify-between gap-3">
-                <h2 id="related-title" className="text-card font-bold text-ink">
-                  {t("portal.related")}
-                </h2>
-                {article.category ? (
-                  <Link href={categoryPath(locale, article.category.slug)} className={`shrink-0 text-body ${LINK}`}>
-                    {t("portal.seeCategory")}
-                  </Link>
-                ) : null}
-              </div>
-              <ArticleRows locale={locale} items={related} />
-            </section>
-          ) : null}
-          <div className="shrink-0">
-            <HelpCard locale={locale} contactEmail={settings.contactEmail} />
+          <div className="min-w-0 rounded-[16px] border border-line bg-surface px-5 py-6 lg:col-start-1 lg:row-start-1 shadow-[var(--shadow-float)] sm:px-10 sm:py-9">
+            {/* The HTML comes from prepareArticle: sanitized again on the way out (spec §10). */}
+            <article
+              className="article-content portal-article"
+              lang={article.contentLocale}
+              data-testid="article-body"
+              dangerouslySetInnerHTML={{ __html: article.html }}
+            />
           </div>
-        </aside>
-      </div>
-    </PortalShell>
+
+          {hasAside ? (
+            <aside className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-1 lg:self-stretch">
+              {article.toc.length > 0 ? (
+                <div className="hidden lg:sticky lg:top-[112px] lg:block">
+                  <TocNav title={t("portal.toc")} items={article.toc} contentLocale={article.contentLocale} />
+                </div>
+              ) : null}
+              {related.length > 0 ? (
+                <section
+                  aria-labelledby="related-title"
+                  className={`rounded-[16px] border border-line bg-surface p-5 shadow-[var(--shadow-float)] ${article.toc.length === 0 ? "lg:sticky lg:top-[112px]" : ""}`}
+                >
+                  <div className="mb-3 flex items-baseline justify-between gap-3">
+                    <h2 id="related-title" className="text-card font-bold text-ink">
+                      {t("portal.related")}
+                    </h2>
+                    {article.category ? (
+                      <Link href={categoryPath(locale, article.category.slug)} className={`shrink-0 text-body font-semibold text-brand-ink hover:underline ${FOCUS_RING}`}>
+                        {t("portal.seeCategory")}
+                      </Link>
+                    ) : null}
+                  </div>
+                  <ArticleRows locale={locale} items={related} detail="none" />
+                </section>
+              ) : null}
+            </aside>
+          ) : null}
+        </div>
+      </main>
+      <PortalFooter locale={locale} contactEmail={settings.contactEmail} />
+    </div>
   );
 }

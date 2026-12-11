@@ -84,16 +84,13 @@ test("the site name an admin sets shows across the Portal, and the closing strip
     await expect(visitor).toHaveTitle(name);
     await expect(visitor.getByTestId("brand-mark")).toContainText(name);
 
-    // The home page gives the contact address in its help card, the policy page under the policy.
+    // The home page gives the contact address in its help band; the other Portal pages give it in the strip.
     const help = visitor.getByTestId("portal-help");
     await expect(help).toContainText("help@example.com");
     await expect(help.getByRole("link", { name: "ติดต่อเจ้าหน้าที่" })).toHaveAttribute("href", "mailto:help@example.com");
     await visitor.goto("/th/privacy");
     const strip = visitor.getByTestId("portal-footer");
-    await expect(visitor.getByTestId("policy-contact").getByRole("link", { name: "help@example.com" })).toHaveAttribute(
-      "href",
-      "mailto:help@example.com",
-    );
+    await expect(strip.getByRole("link", { name: "help@example.com" })).toHaveAttribute("href", "mailto:help@example.com");
     await strip.getByRole("link", { name: "นโยบายความเป็นส่วนตัว" }).click();
     await expect(visitor).toHaveURL(/\/th\/privacy$/);
     await expect(visitor).toHaveTitle(`นโยบายความเป็นส่วนตัว | ${name}`);
@@ -104,7 +101,7 @@ test("the site name an admin sets shows across the Portal, and the closing strip
     await expect(visitor.getByRole("heading", { level: 1, name: "How can we help?" })).toBeVisible();
     await expect(visitor.getByTestId("portal-footer").getByRole("link", { name: "Privacy policy" })).toHaveAttribute("href", "/en/privacy");
 
-    // The login page links the policy too (a visitor without a session; this context is signed in, so use a new one).
+    // The login card links the policy too (a visitor without a session; this context is signed in, so use a new one).
     const anonymous = await page.context().browser()!.newContext({ baseURL: E2E_ENV.APP_URL });
     try {
       const login = await anonymous.newPage();

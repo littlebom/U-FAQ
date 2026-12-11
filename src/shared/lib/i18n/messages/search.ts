@@ -16,5 +16,6 @@ export const MESSAGES: Record<string, Message> = {
     th: "ไม่พบบทความที่ตรงกับ “{query}” ลองใช้คำอื่น หรือดูตามหมวดหมู่",
     en: "No articles match “{query}”. Try other words, or browse the categories.",
   },
+  "search.browse": { th: "ดูหมวดหมู่ทั้งหมด", en: "Browse all categories" },
   "search.limited": { th: "ค้นหาบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่", en: "Too many searches. Wait a moment and try again." },
 };

@@ -3,7 +3,6 @@ import { notFound, redirect } from "next/navigation";
 import { LoginCard } from "@/features/auth";
 import { getCurrentUser, isMicrosoftEnabled, safeCallbackPath } from "@/features/auth/server";
 import { getSettings, siteNameOf } from "@/features/settings/server";
-import { PortalShell } from "@/shared/components/portal-shell";
 import { isLocale } from "@/shared/lib/i18n/config";
 import { translate } from "@/shared/lib/i18n/translate";
 
@@ -29,9 +28,5 @@ export default async function LoginPage({ params, searchParams }: Props) {
 
   if (await getCurrentUser()) redirect(callbackPath);
 
-  return (
-    <PortalShell locale={locale}>
-      <LoginCard microsoftEnabled={isMicrosoftEnabled()} callbackPath={callbackPath} initialError={first(query.error) ?? null} />
-    </PortalShell>
-  );
+  return <LoginCard microsoftEnabled={isMicrosoftEnabled()} callbackPath={callbackPath} initialError={first(query.error) ?? null} />;
 }

@@ -37,7 +37,7 @@ export default async function LocaleLayout({ children, params }: Props) {
   const siteName = siteNameOf(await getSettings(), locale);
 
   return (
-    <html lang={locale} data-palette="chula-pink" data-portal suppressHydrationWarning>
+    <html lang={locale} data-palette="chula-pink" suppressHydrationWarning>
       <body className={`${fontVariables} font-sans antialiased`}>
         <ThemeProvider>
           <I18nProvider locale={locale} overrides={{ "site.name": siteName }}>

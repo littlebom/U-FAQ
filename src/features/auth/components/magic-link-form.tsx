@@ -1,20 +1,15 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { MailCheck } from "lucide-react";
-import { BTN_PRIMARY, LINK, PORTAL_FIELD } from "@/shared/components/ui";
 import { useLocale, useT } from "@/shared/lib/i18n/client";
 import { authClient } from "../auth-client";
 
-export function MagicLinkForm({
-  callbackPath,
-  onError,
-  onStart,
-}: {
-  callbackPath: string;
-  onError: (code: string) => void;
-  onStart: () => void;
-}) {
+const FIELD =
+  "h-11 w-full rounded-[10px] border border-transparent bg-soft px-3.5 text-field text-ink outline-none focus:border-brand focus:bg-surface";
+const SUBMIT =
+  "flex h-12 items-center justify-center rounded-[12px] bg-brand-deep px-6 text-body font-bold text-on-brand shadow-[var(--shadow-btn)] hover:brightness-110 disabled:opacity-60";
+
+export function MagicLinkForm({ callbackPath, onError, onStart }: { callbackPath: string; onError: (code: string) => void; onStart: () => void }) {
   const t = useT();
   const locale = useLocale();
   const [email, setEmail] = useState("");
@@ -44,16 +39,11 @@ export function MagicLinkForm({
 
   if (state === "sent") {
     return (
-      <div className="flex flex-col gap-2" role="status" data-testid="magic-link-sent">
-        <p className="flex items-center gap-2.5 text-card font-bold text-ink">
-          <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-soft">
-            <MailCheck className="size-[18px]" />
-          </span>
-          {t("auth.email.sentTitle")}
-        </p>
-        <p className="mt-1 text-body text-ink-2 [overflow-wrap:anywhere]">{t("auth.email.sentBody", { email: email.trim() })}</p>
+      <div className="flex flex-col gap-2 rounded-[12px] bg-soft px-4 py-4" role="status" data-testid="magic-link-sent">
+        <p className="text-card font-bold">{t("auth.email.sentTitle")}</p>
+        <p className="text-body text-ink-2">{t("auth.email.sentBody", { email: email.trim() })}</p>
         <p className="text-note text-ink-muted">{t("auth.email.sentRetry")}</p>
-        <button type="button" onClick={() => setState("idle")} className={`min-h-11 self-start text-left text-body ${LINK}`}>
+        <button type="button" onClick={() => setState("idle")} className="self-start text-body font-semibold text-brand-ink hover:underline">
           {t("auth.email.again")}
         </button>
       </div>
@@ -71,11 +61,11 @@ export function MagicLinkForm({
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           placeholder={t("auth.email.placeholder")}
-          className={PORTAL_FIELD}
+          className={FIELD}
         />
       </label>
       <p className="text-note text-ink-muted">{t("auth.email.hint")}</p>
-      <button type="submit" disabled={state === "sending"} className={`${BTN_PRIMARY} h-11`}>
+      <button type="submit" disabled={state === "sending"} className={SUBMIT}>
         {state === "sending" ? t("auth.email.sending") : t("auth.email.submit")}
       </button>
     </form>

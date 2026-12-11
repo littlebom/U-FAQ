@@ -1,21 +1,14 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ChevronDown } from "lucide-react";
-import { FOCUS_RING, PORTAL_FIELD } from "@/shared/components/ui";
 import { useT } from "@/shared/lib/i18n/client";
 import { authClient } from "../auth-client";
 
+const FIELD =
+  "h-11 w-full rounded-[10px] border border-transparent bg-soft px-3.5 text-field text-ink outline-none focus:border-brand focus:bg-surface";
+
 /** Email + password: only for accounts made by `npm run admin:create` (there is no sign-up or reset page). */
-export function PasswordForm({
-  callbackPath,
-  onError,
-  onStart,
-}: {
-  callbackPath: string;
-  onError: (code: string) => void;
-  onStart: () => void;
-}) {
+export function PasswordForm({ callbackPath, onError, onStart }: { callbackPath: string; onError: (code: string) => void; onStart: () => void }) {
   const t = useT();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -42,27 +35,12 @@ export function PasswordForm({
   };
 
   return (
-    <details className="group border-t border-line pt-2" data-testid="password-login">
-      <summary
-        className={`flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-[10px] text-body text-ink-2 hover:text-ink [&::-webkit-details-marker]:hidden ${FOCUS_RING}`}
-      >
-        {t("auth.password.toggle")}
-        <ChevronDown
-          aria-hidden
-          className="size-4 shrink-0 text-ink transition-transform group-open:rotate-180 motion-reduce:transition-none"
-        />
-      </summary>
-      <form onSubmit={(event) => void submit(event)} className="mt-2 flex flex-col gap-3 pb-3">
+    <details className="rounded-[12px] bg-soft px-4 py-3" data-testid="password-login">
+      <summary className="cursor-pointer text-body font-semibold text-ink-2">{t("auth.password.toggle")}</summary>
+      <form onSubmit={(event) => void submit(event)} className="mt-3 flex flex-col gap-3">
         <label className="flex flex-col gap-1.5 text-body font-semibold">
           {t("auth.email.label")}
-          <input
-            type="email"
-            required
-            autoComplete="username"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className={PORTAL_FIELD}
-          />
+          <input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className={FIELD} />
         </label>
         <label className="flex flex-col gap-1.5 text-body font-semibold">
           {t("auth.password.label")}
@@ -72,7 +50,7 @@ export function PasswordForm({
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className={PORTAL_FIELD}
+            className={FIELD}
           />
         </label>
         {invalid ? (

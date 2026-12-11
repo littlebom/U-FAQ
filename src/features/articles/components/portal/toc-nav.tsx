@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown, ListTree } from "lucide-react";
-import { FOCUS_RING, PORTAL_CARD } from "@/shared/components/ui";
+import { FOCUS_RING } from "@/shared/components/ui";
 import type { Locale } from "@/shared/lib/i18n/config";
 import type { TocItem } from "../../_internal/types";
 
@@ -15,15 +14,12 @@ export function TocNav({
   items,
   contentLocale,
   headingId = "toc-title",
-  folded,
 }: {
   title: string;
   items: TocItem[];
   contentLocale: Locale;
   /** the id of the card's heading: unique when the page renders the card twice (phone and desktop places) */
   headingId?: string;
-  /** folds the list behind its heading, with this note beside it (phones) */
-  folded?: string;
 }) {
   const [current, setCurrent] = useState<string | null>(items[0]?.id ?? null);
 
@@ -59,60 +55,30 @@ export function TocNav({
     };
   }, [items]);
 
-  const links = (
-    <ul className="flex flex-col gap-1">
-      {items.map((item) => {
-        const active = item.id === current;
-        return (
-          <li key={item.id}>
-            <a
-              href={`#${item.id}`}
-              lang={contentLocale}
-              aria-current={active ? "location" : undefined}
-              className={`block rounded-[10px] py-2 pr-3 text-body max-lg:py-3 ${item.level === 3 ? "pl-6" : "pl-3"} ${
-                active ? "bg-[var(--rose)] font-semibold text-brand-ink" : "text-ink-2 hover:bg-soft hover:text-ink"
-              } ${FOCUS_RING}`}
-            >
-              {item.text}
-            </a>
-          </li>
-        );
-      })}
-    </ul>
-  );
-  const heading = (
-    <h2 id={headingId} className="flex items-center gap-2.5 text-card font-bold text-ink">
-      <ListTree aria-hidden className="size-[18px]" />
-      {title}
-    </h2>
-  );
-
-  if (folded) {
-    return (
-      <nav aria-labelledby={headingId} className={PORTAL_CARD}>
-        <details className="group">
-          <summary
-            className={`flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-[16px] px-4 [&::-webkit-details-marker]:hidden ${FOCUS_RING}`}
-          >
-            {heading}
-            <span className="flex items-center gap-3 text-note text-ink-muted">
-              {folded}
-              <ChevronDown
-                aria-hidden
-                className="size-4 text-ink transition-transform group-open:rotate-180 motion-reduce:transition-none"
-              />
-            </span>
-          </summary>
-          <div className="px-2 pb-2">{links}</div>
-        </details>
-      </nav>
-    );
-  }
-
   return (
-    <nav aria-labelledby={headingId} className={`${PORTAL_CARD} p-[22px]`}>
-      <div className="mb-2.5">{heading}</div>
-      {links}
+    <nav aria-labelledby={headingId} className="rounded-[16px] border border-line bg-surface p-5 shadow-[var(--shadow-float)]">
+      <h2 id={headingId} className="mb-3 text-card font-bold text-ink">
+        {title}
+      </h2>
+      <ul className="flex flex-col gap-0.5">
+        {items.map((item) => {
+          const active = item.id === current;
+          return (
+            <li key={item.id}>
+              <a
+                href={`#${item.id}`}
+                lang={contentLocale}
+                aria-current={active ? "location" : undefined}
+                className={`block rounded-[8px] border-l-2 py-2 pr-3 text-body leading-snug ${item.level === 3 ? "pl-6" : "pl-3"} ${
+                  active ? "border-brand bg-[color-mix(in_srgb,var(--brand)_12%,transparent)] font-semibold text-brand-ink" : "border-transparent text-ink-2 hover:bg-soft hover:text-ink"
+                } ${FOCUS_RING}`}
+              >
+                {item.text}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
     </nav>
   );
 }

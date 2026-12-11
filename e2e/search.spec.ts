@@ -51,10 +51,7 @@ test("a visitor finds a published article in Thai and in English; staff see it i
   await box.press("Enter");
   await expect(visitor).toHaveURL(/\/th\/search\?q=/);
   await expect(visitor.getByRole("heading", { level: 1 })).toContainText(`ลงทะเบียนเรียน ${stamp}`);
-  await visitor
-    .getByRole("link", { name: new RegExp(`ลงทะเบียนเรียน ${stamp}`) })
-    .first()
-    .click();
+  await visitor.getByRole("link", { name: new RegExp(`ลงทะเบียนเรียน ${stamp}`) }).first().click();
   await expect(visitor).toHaveURL(new RegExp(`/th/a/${encodeURIComponent(both.th.slug)}$`));
 
   await visitor.goto(`/en/search?q=${encodeURIComponent(`Course registration ${stamp}`)}`);
@@ -71,11 +68,8 @@ test("the search page asks for at least two characters and says when nothing mat
   await page.goto("/th/search?q=%E0%B8%81");
   await expect(page.getByText("พิมพ์อย่างน้อย 2 ตัวอักษร")).toBeVisible();
 
-  const nonsense = `zq${Math.random()
-    .toString(36)
-    .replace(/[^a-z]/g, "")
-    .slice(0, 8)}xj`;
+  const nonsense = `zq${Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 8)}xj`;
   await page.goto(`/en/search?q=${nonsense}`);
   await expect(page.getByText(`No articles match “${nonsense}”`, { exact: false })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Categories" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Browse all categories" })).toBeVisible();
 });

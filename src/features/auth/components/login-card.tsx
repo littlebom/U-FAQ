@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PORTAL_CARD } from "@/shared/components/ui";
+import { AuthCard } from "@/shared/components/auth-card";
 import { useT } from "@/shared/lib/i18n/client";
 import { loginErrorKey, withoutErrorParam } from "../_internal/login-helpers";
 import { MagicLinkForm } from "./magic-link-form";
@@ -29,41 +29,27 @@ export function LoginCard({ microsoftEnabled, callbackPath, initialError }: Logi
   };
 
   return (
-    <section
-      className={`${PORTAL_CARD} mx-auto flex w-full max-w-[440px] flex-col px-6 pb-4 pt-6 sm:px-8 sm:pt-8 lg:my-7`}
-      aria-labelledby="login-title"
-    >
-      <h1 id="login-title" className="text-title font-bold leading-[1.5] text-ink">
-        {t("auth.login.title")}
-      </h1>
-      <p className="mt-1 text-body text-ink-2">{t("auth.login.sub")}</p>
-
+    <AuthCard title={t("auth.login.title")} sub={t("auth.login.sub")}>
       {message ? (
-        <p
-          className="mt-4 rounded-[10px] bg-[var(--tone-red-bg)] px-3.5 py-3 text-body font-semibold text-[var(--tone-red-ink)]"
-          role="alert"
-        >
+        <p className="rounded-[10px] bg-[var(--tone-red-bg)] px-3.5 py-3 text-body font-semibold text-[var(--tone-red-ink)]" role="alert">
           {message}
         </p>
       ) : null}
 
-      <div className="mt-4 flex flex-col gap-5">
-        {microsoftEnabled ? (
-          <>
-            <div className="flex flex-col gap-2">
-              <MicrosoftButton callbackPath={callbackPath} onError={setError} onStart={clearError} />
-              <p className="text-note text-ink-muted">{t("auth.staffNote")}</p>
-            </div>
-            <div className="flex items-center gap-3 text-note text-ink-muted">
-              <span className="h-px flex-1 bg-line" aria-hidden />
-              {t("auth.or")}
-              <span className="h-px flex-1 bg-line" aria-hidden />
-            </div>
-          </>
-        ) : null}
-        <MagicLinkForm callbackPath={callbackPath} onError={setError} onStart={clearError} />
-        <PasswordForm callbackPath={callbackPath} onError={setError} onStart={clearError} />
-      </div>
-    </section>
+      {microsoftEnabled ? (
+        <>
+          <MicrosoftButton callbackPath={callbackPath} onError={setError} onStart={clearError} />
+          <p className="text-note text-ink-muted">{t("auth.staffNote")}</p>
+          <div className="flex items-center gap-3 text-tag text-ink-muted">
+            <span className="h-px flex-1 bg-line" aria-hidden />
+            {t("auth.or")}
+            <span className="h-px flex-1 bg-line" aria-hidden />
+          </div>
+        </>
+      ) : null}
+
+      <MagicLinkForm callbackPath={callbackPath} onError={setError} onStart={clearError} />
+      <PasswordForm callbackPath={callbackPath} onError={setError} onStart={clearError} />
+    </AuthCard>
   );
 }
