@@ -39,9 +39,15 @@ test("every admin page sits in the frame, with its section marked in the side me
   await expect(page).toHaveURL(/\/admin\/categories$/);
   await expect(page.getByRole("heading", { level: 1, name: "หมวดหมู่" })).toBeVisible();
 
-  // The top bar stays in view when the page scrolls.
+  // The top bar scrolls away with the page.
   await page.goto("/admin/articles");
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(bar).toBeInViewport();
+  await page.evaluate(() => {
+    document.body.style.minHeight = "3000px"; // scrolls even when the list is short
+    window.scrollTo(0, 400);
+  });
+  await expect(bar).not.toBeInViewport();
+  await page.evaluate(() => window.scrollTo(0, 0));
   await expect(bar).toBeInViewport();
 
   // Signing out and the account page sit in the avatar menu, not on the bar itself.

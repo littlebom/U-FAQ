@@ -146,14 +146,14 @@ export default async function ArticlePage({ params }: Props) {
           {hasAside ? (
             <aside className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-1 lg:self-stretch">
               {article.toc.length > 0 ? (
-                <div className="hidden lg:sticky lg:top-[112px] lg:block">
+                <div className="hidden lg:sticky lg:top-4 lg:block">
                   <TocNav title={t("portal.toc")} items={article.toc} contentLocale={article.contentLocale} />
                 </div>
               ) : null}
               {related.length > 0 ? (
                 <section
                   aria-labelledby="related-title"
-                  className={`rounded-[16px] border border-line bg-surface p-5 shadow-[var(--shadow-float)] ${article.toc.length === 0 ? "lg:sticky lg:top-[112px]" : ""}`}
+                  className={`rounded-[16px] border border-line bg-surface p-5 shadow-[var(--shadow-float)] ${article.toc.length === 0 ? "lg:sticky lg:top-4" : ""}`}
                 >
                   <div className="mb-3 flex items-baseline justify-between gap-3">
                     <h2 id="related-title" className="text-card font-bold text-ink">
