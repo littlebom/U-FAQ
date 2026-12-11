@@ -12,7 +12,7 @@ export function AuthCard({ title, sub, children }: { title: string; sub?: ReactN
   const locale = useLocale();
   return (
     <div className="auth auth-solo">
-      <section className="flex w-full max-w-[480px] flex-col gap-6 rounded-[16px] bg-surface px-6 pb-7 pt-7 text-ink shadow-[var(--shadow-float)] sm:px-9">
+      <section className="flex w-full max-w-[480px] flex-col gap-6 rounded-[16px] border border-line bg-surface px-6 pb-7 pt-7 text-ink shadow-[var(--shadow-float)] sm:px-9">
         <header className="flex items-center justify-between gap-3">
           <BrandMark />
           <LanguageSwitcher />

@@ -105,7 +105,7 @@ export function UserManager({ initial, meId }: { initial: AdminUserList; meId: s
 
   return (
     <div className="flex flex-col gap-6">
-      <form onSubmit={(event) => void add(event)} className="flex flex-col gap-4 rounded-[16px] bg-surface px-6 py-6">
+      <form onSubmit={(event) => void add(event)} className="flex flex-col gap-4 rounded-[16px] border border-line bg-surface px-6 py-6 shadow-[var(--shadow-float)]">
         <div>
           <h2 className="text-card font-bold">{t("users.add.title")}</h2>
           <p className="text-body text-ink-2">{t("users.add.hint")}</p>

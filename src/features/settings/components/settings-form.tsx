@@ -57,7 +57,7 @@ export function SettingsForm({ initial }: { initial: SiteSettings }) {
 
   return (
     <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 rounded-[16px] bg-surface px-6 py-6">
+      <div className="flex flex-col gap-4 rounded-[16px] border border-line bg-surface px-6 py-6 shadow-[var(--shadow-float)]">
         <h2 className="text-card font-bold">{t("settings.site.title")}</h2>
         <div className="form-grid">
           <div className="field">
@@ -109,7 +109,7 @@ export function SettingsForm({ initial }: { initial: SiteSettings }) {
         </div>
       </div>
 
-      <div className="flex flex-col gap-4 rounded-[16px] bg-surface px-6 py-6">
+      <div className="flex flex-col gap-4 rounded-[16px] border border-line bg-surface px-6 py-6 shadow-[var(--shadow-float)]">
         <div>
           <h2 className="text-card font-bold">{t("settings.policy.title")}</h2>
           <p className="text-body text-ink-2">{t("settings.policy.hint")}</p>
