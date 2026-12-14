@@ -13,3 +13,4 @@ src/generated
 playwright-report
 test-results
 e2e
+.local-services

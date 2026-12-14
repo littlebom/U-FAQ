@@ -35,6 +35,13 @@ describe("storage keys", () => {
 });
 
 describe("DiskFileStore", () => {
+  it("keeps files private to the app's own user", async () => {
+    const key = newStorageKey();
+    await store.put(key, new Uint8Array([1]));
+    expect((await stat(path.join(root, "uploads", key))).mode & 0o777).toBe(0o600);
+    expect((await stat(path.join(root, "uploads"))).mode & 0o777).toBe(0o700);
+  });
+
   it("stores bytes and gives them back with their size", async () => {
     const key = newStorageKey();
     const data = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0, 255]);

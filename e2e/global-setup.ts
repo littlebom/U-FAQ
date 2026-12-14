@@ -1,5 +1,6 @@
 import { execFileSync, execSync, spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
+import Redis from "ioredis";
 import { E2E_ENV } from "../playwright.config";
 import { E2E_ADMIN, E2E_STAFF } from "./staff";
 
@@ -57,6 +58,9 @@ const WARM_UP_PATHS = [
   "/admin/users",
   "/admin/settings",
   "/api/auth/get-session",
+  "/th/ask",
+  "/th/questions/warmup",
+  "/api/v1/public/questions/suggest?q=warm",
 ];
 
 /** Request each route once, one at a time; the answer and any error are ignored. Playwright starts webServer before globalSetup. */
@@ -68,6 +72,27 @@ async function warmUpRoutes(baseUrl: string): Promise<void> {
     } catch {
       // Only the compile matters.
     }
+  }
+}
+
+/**
+ * The question limits (5 an hour per client, 3 per address, 20 attempts per 10 minutes) outlive a run in Redis, and the
+ * E2E server may see every request as one client: a rerun within the hour would be refused. Their counters are removed
+ * at the start, in the E2E database (db 14) only. "rl:" is RATE_LIMIT_KEY_PREFIX (src/shared/lib/infra/rate-limit.ts),
+ * spelled here because that module reads the environment on import; every question key starts with "ask-".
+ */
+async function clearQuestionLimits(redisUrl: string): Promise<void> {
+  const client = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 1 });
+  try {
+    await client.connect();
+    let cursor = "0";
+    do {
+      const [next, keys] = await client.scan(cursor, "MATCH", "rl:ask-*", "COUNT", 500);
+      cursor = next;
+      if (keys.length > 0) await client.del(...keys);
+    } while (cursor !== "0");
+  } finally {
+    client.disconnect();
   }
 }
 
@@ -91,6 +116,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     });
   }
 
+  await clearQuestionLimits(E2E_ENV.REDIS_URL);
   await warmUpRoutes(E2E_ENV.APP_URL);
 
   const worker = spawn(tsx, ["--conditions=react-server", "worker.ts"], {

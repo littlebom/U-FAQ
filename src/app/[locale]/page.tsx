@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { Clock, Mail, MessageCircleQuestion, TrendingUp } from "lucide-react";
 import { ArticleRows, CategoryCards, listPublicArticles, listPublicCategories } from "@/features/articles/server";
-import { getSettings } from "@/features/settings/server";
+import { AskEntry } from "@/features/questions/server";
+import { getQuestionSettings, getSettings } from "@/features/settings/server";
 import { PortalFooter } from "@/shared/components/portal-footer";
 import { PortalHeader } from "@/shared/components/portal-header";
 import { SearchBox } from "@/shared/components/search-box";
@@ -20,6 +21,7 @@ export default async function PortalHome({ params }: { params: Promise<{ locale:
   if (!isLocale(locale)) notFound();
   const t = makeT(locale);
   const settings = await getSettings();
+  const askOpen = (await getQuestionSettings()).questionMode !== "CLOSED";
   const [categories, popular, recent] = await Promise.all([
     listPublicCategories(locale),
     listPublicArticles({ locale, orderBy: "views", limit: 8 }),
@@ -71,7 +73,9 @@ export default async function PortalHome({ params }: { params: Promise<{ locale:
           </div>
         ) : null}
 
-        {settings.contactEmail ? (
+        {/* One band, never two: while questions are open the ask band replaces the mailto band. */}
+        <AskEntry locale={locale} variant="band" />
+        {settings.contactEmail && !askOpen ? (
           <section
             aria-labelledby="home-help"
             data-testid="portal-help"
@@ -95,8 +99,8 @@ export default async function PortalHome({ params }: { params: Promise<{ locale:
           </section>
         ) : null}
       </main>
-      {/* The help band above already gives the address: the strip below keeps only the policy link. */}
-      <PortalFooter locale={locale} contactEmail={null} />
+      {/* The mailto band above gives the address while questions are closed; otherwise the strip below keeps it reachable. */}
+      <PortalFooter locale={locale} contactEmail={askOpen ? settings.contactEmail : null} />
     </div>
   );
 }

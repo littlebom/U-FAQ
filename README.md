@@ -117,7 +117,34 @@ Only an admin sees these two pages; staff get "for administrators only" (HTTP 40
 - `/admin/settings`, card "ระบบคำถาม" in Thai, "Questions" in English: who will be allowed to ask (`OPEN` everyone,
   `LOGIN` signed-in people, `CLOSED` no one; the default is `CLOSED`) and whether a supervisor will review answers
   written by staff before they are sent. Two more rows of the `settings` table (`questionMode`, `answerReview`), saved
-  on their own. They are stored now, but nothing reads them until the question pages of plans 2B to 2D arrive.
+  on their own. `questionMode` is read by the Portal; `answerReview` is read from plan 2C.
+
+## Questions
+
+The question system (spec 2) is built in four steps. After step 2B a person can send a question from the Portal;
+the pages where staff answer come with step 2C. **Keep the mode `CLOSED` in `/admin/settings` until 2C is deployed**:
+a question sent before that reaches nobody's screen.
+
+- `/th/ask`, `/en/ask`: the form. Mode `OPEN` lets anyone ask; a person who is not signed in confirms the address
+  through an emailed link before staff see the question. Mode `LOGIN` asks for a sign-in first. Mode `CLOSED` shows a
+  notice, and the "ถามเจ้าหน้าที่" entries disappear from the home, search and article pages.
+- `/th/questions/<id>.<signature>`: the asker's own page of one question. The link is the only key to it, so it is
+  never indexed, never sent in a `Referer`, and never logged by the app. A reverse proxy's access log does record
+  request paths: exclude or mask `/th/questions/` and `/en/questions/` there. Changing `BETTER_AUTH_SECRET` voids
+  every such link.
+- Attachments: JPEG, PNG, WebP or PDF, 5 MB each, three per question. The type is read from the file's first bytes.
+  Files are stored under `UPLOAD_DIR` with names the server makes, and are served only as downloads.
+- Limits per hour: 5 questions per client address, 3 per email address. Without Redis, sending is refused (503).
+- Reverse proxy: it must allow request bodies of at least 17 MB (nginx `client_max_body_size 20m;`) and must forward
+  `Content-Length` as sent (no chunked re-encoding of the upload), otherwise sending with attachments fails.
+- The worker deletes a question that was not confirmed within 7 days, with its files (`sweep-unverified-questions`,
+  once a day and at start).
+
+What the question system stores about a person, for the privacy policy an admin writes in `/admin/settings`: the name
+and the email address typed into the form (or those of the account), the question's subject and text, the files
+attached, and the time. It does not store the client's address in the database, but the rate-limit counters in Redis
+are keyed by it for up to an hour. When a person deletes their account, their questions, the files attached to them
+and the questions' history are deleted with it; an article already made from one of their questions stays.
 
 ## Content
 
@@ -243,6 +270,8 @@ The Portal search (`/[locale]/search` and `GET /api/v1/public/search`) allows 30
    `/th/privacy` says that none is published.
 8. Run the worker (`npm run worker`, or the `worker` container): email links, the search index and translation drafts
    need it.
+9. `UPLOAD_DIR`: required. The app refuses to start in production without it. The compose file mounts the volume
+   `uploads` at `/data/uploads` in `web` and `worker`; include it in backups.
 
 ## Ports in development
 

@@ -11,8 +11,8 @@ export interface SearchResult {
   /** the normalized query */
   query: string;
   hits: SearchHit[];
-  /** "unavailable": the query could not be embedded, so only exact words were searched (spec §10) */
-  semantic: "ok" | "unavailable";
+  /** "unavailable": the query could not be embedded, so only exact words were searched (spec §10) · "off": the caller asked for words only */
+  semantic: "ok" | "unavailable" | "off";
 }
 
 /** One chunk for the chatbot (spec §8 searchKnowledge). `score` is the cosine similarity. */

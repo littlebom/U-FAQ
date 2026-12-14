@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cleanQuery } from "@/features/articles/server";
 import { requestClientIp } from "@/features/auth/client-ip";
+import { AskEntry } from "@/features/questions/server";
 import { checkSearchRateLimit, normalizeQuery, searchArticles, SearchResults, type SearchResult } from "@/features/search/server";
 import { getSettings, siteNameOf } from "@/features/settings/server";
 import { PortalFooter } from "@/shared/components/portal-footer";
@@ -87,6 +88,7 @@ export default async function SearchPage({ params, searchParams }: Props) {
               <SearchResults locale={locale} hits={view.result.hits} />
             </>
           ) : null}
+          {view.kind === "results" ? <AskEntry locale={locale} variant="inline" /> : null}
         </section>
       </main>
       <PortalFooter locale={locale} contactEmail={settings.contactEmail} />

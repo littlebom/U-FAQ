@@ -36,6 +36,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 # `npm run admin:create` and `npm run mail:test` run from here: docker compose --profile app exec web npm run ...
 COPY --from=builder --chown=nextjs:nodejs /app/scripts ./scripts
 COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts /app/package.json /app/next.config.ts /app/tsconfig.json /app/worker.ts ./
+# Question attachments live on a volume mounted here; the directory must belong to the app's user before the mount.
+RUN mkdir -p /data/uploads && chown nextjs:nodejs /data/uploads
 USER nextjs
 EXPOSE 3000
 ENV PORT=3000

@@ -14,6 +14,7 @@ import {
   recordArticleView,
   TocNav,
 } from "@/features/articles/server";
+import { AskEntry } from "@/features/questions/server";
 import { getSettings, siteNameOf } from "@/features/settings/server";
 import { PortalFooter } from "@/shared/components/portal-footer";
 import { PortalHeader } from "@/shared/components/portal-header";
@@ -171,6 +172,7 @@ export default async function ArticlePage({ params }: Props) {
             </aside>
           ) : null}
         </div>
+        <AskEntry locale={locale} variant="band" />
       </main>
       <PortalFooter locale={locale} contactEmail={settings.contactEmail} />
     </div>

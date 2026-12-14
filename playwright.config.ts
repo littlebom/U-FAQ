@@ -18,6 +18,7 @@ export const E2E_ENV: Record<string, string> = {
   MAIL_FROM: "U-FAQ E2E <e2e@localhost>",
   AI_PROVIDER: "fake",
   NEXT_DIST_DIR: ".next-e2e",
+  UPLOAD_DIR: ".local-services/uploads-e2e",
 };
 
 export default defineConfig({

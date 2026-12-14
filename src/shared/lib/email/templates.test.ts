@@ -31,4 +31,36 @@ describe("renderEmail", () => {
     expect(email.subject).toBe("ลิงก์เข้าสู่ระบบ U-FAQ");
     expect(email.text).toContain("15 นาที");
   });
+
+  it("renders question-verify with the title, the link and the seven days, in both languages", () => {
+    const vars = { siteName: "U-FAQ", title: "ขอใบรับรอง <b>ด่วน</b>", url: "http://localhost:3000/th/questions/abc.def", days: 7 };
+    const th = renderEmail({ template: "question-verify", vars }, "th");
+    const en = renderEmail({ template: "question-verify", vars }, "en");
+    expect(th.subject).toBe("ยืนยันคำถามของคุณถึง U-FAQ");
+    expect(en.subject).toBe("Confirm your question to U-FAQ");
+    expect(th.html).toContain(`href="${vars.url}"`);
+    expect(th.html).toContain("ขอใบรับรอง &lt;b&gt;ด่วน&lt;/b&gt;");
+    expect(th.html).not.toContain("<b>ด่วน</b>");
+    expect(th.text).toContain("7 วัน");
+    expect(en.text).toContain("7 days");
+    expect(en.text).toContain(vars.url);
+  });
+
+  it("renders question-received with the reference number", () => {
+    const vars = { siteName: "U-FAQ", number: 1234, title: "ขอใบรับรอง", url: "http://localhost:3000/th/questions/abc.def" };
+    const th = renderEmail({ template: "question-received", vars }, "th");
+    expect(th.subject).toBe("เราได้รับคำถาม #1234 แล้ว");
+    expect(th.text).toContain("ขอใบรับรอง");
+    expect(th.text).toContain(vars.url);
+    expect(renderEmail({ template: "question-received", vars }, "en").subject).toBe("We received your question #1234");
+  });
+
+  it("renders question-new for staff with the number and the title, and nothing about the asker", () => {
+    const vars = { siteName: "U-FAQ", number: 1234, title: "ขอใบรับรอง", url: "http://localhost:3000/admin/questions/abc" };
+    const en = renderEmail({ template: "question-new", vars }, "en");
+    expect(en.subject).toBe("New question #1234 is waiting to be assigned");
+    expect(en.text).toContain("ขอใบรับรอง");
+    expect(en.text).toContain(vars.url);
+    expect(renderEmail({ template: "question-new", vars }, "th").subject).toBe("มีคำถามใหม่ #1234 รอมอบหมาย");
+  });
 });

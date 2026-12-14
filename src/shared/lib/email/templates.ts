@@ -4,7 +4,10 @@ import { makeT } from "@/shared/lib/i18n/translate";
 /** One member per template. A plan that adds an email adds a member here and a `case` in renderEmail. */
 export type EmailSpec =
   | { template: "test"; vars: { siteName: string } }
-  | { template: "magic-link"; vars: { siteName: string; url: string; minutes: number } };
+  | { template: "magic-link"; vars: { siteName: string; url: string; minutes: number } }
+  | { template: "question-verify"; vars: { siteName: string; title: string; url: string; days: number } }
+  | { template: "question-received"; vars: { siteName: string; number: number; title: string; url: string } }
+  | { template: "question-new"; vars: { siteName: string; number: number; title: string; url: string } };
 
 export interface RenderedEmail {
   subject: string;
@@ -56,6 +59,33 @@ export function renderEmail(spec: EmailSpec, locale: Locale): RenderedEmail {
         t("email.magicLink.subject", { siteName }),
         [t("email.magicLink.intro", { siteName }), t("email.magicLink.expiry", { minutes }), t("email.magicLink.ignore")],
         { label: t("email.magicLink.action"), url },
+      );
+    }
+    case "question-verify": {
+      const { siteName, title, url, days } = spec.vars;
+      return compose(
+        locale,
+        t("email.questionVerify.subject", { siteName }),
+        [t("email.questionVerify.intro", { title }), t("email.questionVerify.keep"), t("email.questionVerify.expiry", { days }), t("email.questionVerify.ignore")],
+        { label: t("email.questionVerify.action"), url },
+      );
+    }
+    case "question-received": {
+      const { siteName, number, title, url } = spec.vars;
+      return compose(
+        locale,
+        t("email.questionReceived.subject", { number }),
+        [t("email.questionReceived.intro", { siteName, title, number }), t("email.questionReceived.next")],
+        { label: t("email.questionReceived.action"), url },
+      );
+    }
+    case "question-new": {
+      const { siteName, number, title, url } = spec.vars;
+      return compose(
+        locale,
+        t("email.questionNew.subject", { number }),
+        [t("email.questionNew.intro", { siteName, title, number }), t("email.questionNew.note")],
+        { label: t("email.questionNew.action"), url },
       );
     }
   }

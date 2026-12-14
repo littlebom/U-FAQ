@@ -18,11 +18,11 @@ export class DiskFileStore implements FileStore {
 
   async put(key: string, data: Uint8Array): Promise<void> {
     const target = this.pathOf(key);
-    await mkdir(this.root, { recursive: true });
+    await mkdir(this.root, { recursive: true, mode: 0o700 });
     const part = `${target}.part`;
     // "wx" refuses an existing file; the rename makes the finished file appear at once, never half written.
     // The open is outside the try: a .part this call did not create belongs to another writer and is never removed.
-    const handle = await openFile(part, "wx");
+    const handle = await openFile(part, "wx", 0o600);
     try {
       try {
         await handle.writeFile(data);
