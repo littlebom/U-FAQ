@@ -37,7 +37,17 @@ function Brand() {
  * below that width a menu button that opens the same menu in a modal dialog. The layout feeds it; it decides nothing
  * about access (every page calls its own guard).
  */
-export function AdminFrame({ user, aiDrafts, children }: { user: AdminFrameUser; aiDrafts: number; children: ReactNode }) {
+export function AdminFrame({
+  user,
+  aiDrafts,
+  questionCount,
+  children,
+}: {
+  user: AdminFrameUser;
+  aiDrafts: number;
+  questionCount: number;
+  children: ReactNode;
+}) {
   const t = useT();
   const locale = useLocale();
   const menu = useRef<HTMLDialogElement>(null);
@@ -120,7 +130,7 @@ export function AdminFrame({ user, aiDrafts, children }: { user: AdminFrameUser;
             className={`sticky top-4 hidden max-h-[calc(100dvh-128px)] w-[260px] shrink-0 overflow-y-auto rounded-[12px] px-[18px] py-[22px] lg:block ${CARD}`}
             data-testid="admin-sidebar"
           >
-            <AdminNavList role={user.role} aiDrafts={aiDrafts} />
+            <AdminNavList role={user.role} aiDrafts={aiDrafts} questionCount={questionCount} />
           </div>
           <main id="admin-main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
             {children}
@@ -145,7 +155,7 @@ export function AdminFrame({ user, aiDrafts, children }: { user: AdminFrameUser;
               <X className="size-[18px]" aria-hidden />
             </button>
           </div>
-          <AdminNavList role={user.role} aiDrafts={aiDrafts} onNavigate={closeMenu} />
+          <AdminNavList role={user.role} aiDrafts={aiDrafts} questionCount={questionCount} onNavigate={closeMenu} />
           <div className="mt-auto flex flex-col gap-2 border-t border-line pt-4">
             <div className="px-1.5 py-1">
               <UserIdentity user={user} />

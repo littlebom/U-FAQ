@@ -25,7 +25,7 @@ describe("ADMIN_NAV", () => {
   it("lists the pages in the order of the approved design: overview, content, administration", () => {
     expect(ADMIN_NAV_GROUPS.map((group) => [group.id, group.items.map((item) => item.href)])).toEqual([
       ["overview", ["/admin"]],
-      ["content", ["/admin/articles", "/admin/categories"]],
+      ["content", ["/admin/articles", "/admin/questions", "/admin/categories"]],
       ["admin", ["/admin/users", "/admin/settings"]],
     ]);
   });
@@ -35,8 +35,20 @@ describe("ADMIN_NAV", () => {
     expect(keys.filter((key) => !(key in UI_MESSAGES))).toEqual([]);
   });
 
-  it("puts the AI draft count on the articles entry only", () => {
-    expect(ADMIN_NAV.filter((item) => item.badge).map((item) => item.href)).toEqual(["/admin/articles"]);
+  it("puts the AI draft count on the articles entry and the desk count on the questions entry", () => {
+    expect(ADMIN_NAV.filter((item) => item.badge).map((item) => [item.href, item.badge])).toEqual([
+      ["/admin/articles", "aiDrafts"],
+      ["/admin/questions", "questions"],
+    ]);
+  });
+
+  it("has the questions entry with its icon and count badge", () => {
+    expect(ADMIN_NAV.find((item) => item.href === "/admin/questions")).toEqual({
+      href: "/admin/questions",
+      key: "admin.nav.questions",
+      icon: "questions",
+      badge: "questions",
+    });
   });
 });
 
@@ -68,6 +80,10 @@ describe("navGroupsFor", () => {
     const groups = navGroupsFor("STAFF");
     expect(groups.map((group) => group.id)).toEqual(["overview", "content"]);
     expect(groups.flatMap((group) => group.items).some((item) => item.adminOnly)).toBe(false);
+  });
+
+  it("shows the questions entry to STAFF", () => {
+    expect(navGroupsFor("STAFF").flatMap((group) => group.items).map((item) => item.href)).toContain("/admin/questions");
   });
 
   it("gives a SUPERVISOR the same groups as STAFF", () => {
