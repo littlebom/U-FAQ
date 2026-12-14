@@ -9,6 +9,15 @@ export { checkUploads, type CheckedUpload } from "./_internal/file-type";
 export { askInput, type AskInput } from "./_internal/validation";
 export { createQuestion, getAskerQuestion, openAskerAttachment, questionIdOfRef, questionUrl, refOfQuestion, verifyQuestion } from "./_internal/ask.service";
 export { deleteQuestions, sweepUnverifiedQuestions } from "./_internal/cleanup";
+export {
+  claimQuestions,
+  getMyQuestion,
+  listMyQuestions,
+  openMyAttachment,
+  MY_QUESTIONS_PAGE_SIZE,
+  type MyQuestionRow,
+} from "./_internal/account.service";
+export { accountQuestionUrl } from "./_internal/notify";
 export { approveInput, assignInput, closeInput, deskListQuery, draftInput, returnInput, submitInput, DESK_PAGE_SIZE, type CloseInput, type DeskListQuery } from "./_internal/desk.validation";
 export { canSeeQuestion, defaultDeskTab, deskTabsFor, deskTabWhere, isQuestionManager, type DeskTab } from "./_internal/visibility";
 export {

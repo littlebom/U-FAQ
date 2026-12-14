@@ -110,13 +110,13 @@ describe("POST /api/v1/public/questions", () => {
     expect(await prisma.question.count({ where: { userId: null, status: "PENDING_VERIFY" } })).toBe(2);
   });
 
-  it("stores a signed-in question as open, from the account, and answers its link", async () => {
+  it("stores a signed-in question as open, from the account, and answers its id, not a link", async () => {
     const { cookie, userId } = await signedIn("USER");
     const res = await ask({ title: "ขอใบรับรองได้ที่ไหน", body: "ต้องใช้เอกสารอะไรบ้างครับ", locale: "en" }, { cookie });
     expect(res.status).toBe(201);
     const row = await prisma.question.findFirstOrThrow();
     expect(row).toMatchObject({ status: "OPEN", userId, askerEmail: "user@example.com", locale: "en" });
-    expect(await res.json()).toEqual({ success: true, data: { status: "OPEN", ref: refOfQuestion(row.id) } });
+    expect(await res.json()).toEqual({ success: true, data: { status: "OPEN", id: row.id } });
   });
 
   it("follows the mode: closed refuses everyone, login refuses the anonymous", async () => {

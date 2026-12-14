@@ -77,7 +77,7 @@ export async function POST(request: Request) {
     if (!limit.allowed) return rateLimited(limit.retryAfterSec, limit.unavailable === true);
 
     const made = await createQuestion(input, uploads, user);
-    return ok(made.status === "OPEN" ? { status: made.status, ref: made.ref } : { status: made.status }, { status: 201 });
+    return ok(made.status === "OPEN" ? { status: made.status, id: made.id } : { status: made.status }, { status: 201 });
   } catch (error) {
     return handleApiError(error);
   }

@@ -11,7 +11,7 @@ import { askerStatus, type AskerQuestion } from "./asker-view";
 import { deleteQuestions, removeFiles } from "./cleanup";
 import { NAME_MAX } from "./constants";
 import type { CheckedUpload } from "./file-type";
-import { askerUrl, notifyQuestionOpen, sendVerifyEmail } from "./notify";
+import { accountQuestionUrl, askerUrl, notifyQuestionOpen, sendVerifyEmail } from "./notify";
 import { parseQuestionRef, questionRef } from "./question-link";
 import { transition } from "./transitions";
 import type { AskInput } from "./validation";
@@ -95,7 +95,7 @@ export async function createQuestion(
   const ref = questionRef(question.id, key);
   const notified = { id: question.id, number: question.number, title: input.title, locale: input.locale, askerEmail };
   if (asker) {
-    await notifyQuestionOpen(notified, ref);
+    await notifyQuestionOpen(notified, accountQuestionUrl(input.locale, question.id));
   } else {
     try {
       await sendVerifyEmail(notified, ref);
@@ -125,7 +125,7 @@ export async function verifyQuestion(id: string): Promise<"verified" | "already"
     return count === 1;
   });
   if (!changed) return "already";
-  await notifyQuestionOpen(question, refOfQuestion(id));
+  await notifyQuestionOpen(question, askerUrl(question.locale, refOfQuestion(id)));
   logger.info("question verified", { component: "questions", questionId: id });
   return "verified";
 }
