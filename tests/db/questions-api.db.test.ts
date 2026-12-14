@@ -5,7 +5,8 @@ vi.mock("better-auth/next-js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("better-auth/next-js")>()),
   nextCookies: () => ({ id: "next-cookies" }),
 }));
-vi.mock("@/shared/lib/email/email.queue", () => ({ enqueueEmail: vi.fn(() => Promise.resolve()) }));
+// The desk service registers the outcome listener when the questions feature loads.
+vi.mock("@/shared/lib/email/email.queue", () => ({ enqueueEmail: vi.fn(() => Promise.resolve()), setEmailOutcomeHandler: vi.fn() }));
 
 import { POST as askRoute } from "@/app/api/v1/public/questions/route";
 import { GET as fileRoute } from "@/app/api/v1/public/questions/[ref]/attachments/[attachmentId]/route";

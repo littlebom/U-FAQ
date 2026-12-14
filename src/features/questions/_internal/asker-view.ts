@@ -21,4 +21,6 @@ export interface AskerQuestion {
   attachments: Array<{ id: string; fileName: string; size: number }>;
   answerHtml: string | null;
   answeredAt: string | null;
+  /** The desk's note on closing, only when the asker was told of it (spec 2 §10). */
+  closedNote: string | null;
 }

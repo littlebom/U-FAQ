@@ -7,7 +7,8 @@ vi.mock("better-auth/next-js", async (importOriginal) => ({
   nextCookies: () => ({ id: "next-cookies" }),
 }));
 // Emails are asserted as queued jobs: no worker runs here, and nothing is sent.
-vi.mock("@/shared/lib/email/email.queue", () => ({ enqueueEmail: vi.fn(() => Promise.resolve()) }));
+// The desk service registers the outcome listener when the questions feature loads.
+vi.mock("@/shared/lib/email/email.queue", () => ({ enqueueEmail: vi.fn(() => Promise.resolve()), setEmailOutcomeHandler: vi.fn() }));
 
 import {
   createQuestion,
