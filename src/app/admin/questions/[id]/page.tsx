@@ -107,8 +107,13 @@ export default async function AdminQuestionPage({ params }: Props) {
             <p className="mt-5 text-note text-ink-muted">{t("desk.q.privacy")}</p>
           </section>
 
-          {/* Keyed by state: an action that moves the question mounts the panels again with the server's new answer. */}
-          <QuestionDesk key={`${question.status}-${question.assignedTo?.id ?? ""}`} question={question} assignees={assignees} me={{ id: user.id }} />
+          {/* Not keyed: it stays mounted across refreshes, so its messages and the typed answer survive them. */}
+          <QuestionDesk
+            question={question}
+            assignees={assignees}
+            me={{ id: user.id }}
+            answeredAtText={question.answeredAt ? when.format(new Date(question.answeredAt)) : null}
+          />
         </div>
 
         <QuestionTimeline events={question.events} locale={locale} />

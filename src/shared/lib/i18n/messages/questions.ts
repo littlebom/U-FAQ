@@ -186,6 +186,7 @@ export const MESSAGES: Record<string, Message> = {
   "desk.close.reason.OTHER": { th: "อื่นๆ", en: "Other" },
   "desk.close.note": { th: "ข้อความถึงผู้ถาม (ไม่บังคับ)", en: "Message to the asker (optional)" },
   "desk.close.notify": { th: "แจ้งผู้ถามทางอีเมล", en: "Tell the asker by email" },
+  "desk.close.noteHidden": { th: "ผู้ถามจะไม่เห็นข้อความนี้ เพราะไม่ได้เลือกแจ้งทางอีเมล", en: "The asker will not see this message, because no email is sent." },
   "desk.close.notifyUnverified": { th: "ผู้ถามยังไม่ยืนยันอีเมล ระบบจึงไม่ส่งอีเมลแจ้ง", en: "The asker has not confirmed the address, so no email is sent." },
   "desk.close.submit": { th: "ปิดคำถาม", en: "Close question" },
   "desk.close.confirm": { th: "ปิดคำถามนี้โดยไม่ตอบ? ปิดแล้วเปิดใหม่ไม่ได้", en: "Close this question without an answer? It cannot be reopened." },

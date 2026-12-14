@@ -1,10 +1,10 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { BTN_PRIMARY, BTN_SECONDARY, FOCUS_RING } from "@/shared/components/ui";
-import { useLocale, useT } from "@/shared/lib/i18n/client";
+import { useT } from "@/shared/lib/i18n/client";
 import { CLOSE_REASONS, NOTE_MAX, type CloseReason } from "../../_internal/desk.validation";
 import type { DeskQuestion } from "../../_internal/desk.types";
 import { adminFetch, API, ApiCallError, deskErrorKey } from "./desk-api";
@@ -24,20 +24,38 @@ type Assignee = { id: string; name: string; role: string; open: number };
 /**
  * The action panels of /admin/questions/[id] (spec 2 §7–§9). Which panels show comes from `question.can`, worked out
  * on the server by transition(): nothing here decides what the viewer may do. After every action the server page is
- * refreshed; the page keys this component by status and assignee, so a new state mounts it again with the new answer.
+ * refreshed and the panels redraw from the fresh `question`. This component stays mounted for the whole visit, so the
+ * messages and the typed answer survive a refresh (a 409 keeps what was typed); the editor is mounted again with the
+ * server's answer only after this person's own submit, approve, return or assign went through.
  */
-export function QuestionDesk({ question, assignees, me }: { question: DeskQuestion; assignees: Assignee[]; me: { id: string } }) {
+export function QuestionDesk({
+  question,
+  assignees,
+  me,
+  answeredAtText,
+}: {
+  question: DeskQuestion;
+  assignees: Assignee[];
+  me: { id: string };
+  /** `question.answeredAt` formatted by the server page, so server and browser render the same text */
+  answeredAtText: string | null;
+}) {
   const t = useT();
-  const locale = useLocale();
   const router = useRouter();
   const ids = useId();
   const noteRef = useRef<HTMLTextAreaElement>(null);
+  const [refreshing, startRefresh] = useTransition();
   const [answer, setAnswer] = useState(question.answerHtml ?? "");
-  const [busy, setBusy] = useState(false);
+  // The editor reads `value` only when it mounts: a new number mounts it again with the server's answer.
+  const [editorRevision, setEditorRevision] = useState(0);
+  // Set after an action whose result should replace the typed answer; applied once the refreshed question has landed.
+  const [resync, setResync] = useState(false);
+  const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
-  const [assigneeId, setAssigneeId] = useState(question.assignedTo?.id ?? "");
+  const [assigneeByHand, setAssigneeByHand] = useState<string | null>(null);
   const [returnNote, setReturnNote] = useState("");
+  const [noteRefused, setNoteRefused] = useState(false);
   const [reason, setReason] = useState<CloseReason>("OTHER");
   const [closeNote, setCloseNote] = useState("");
   const [notifyByHand, setNotifyByHand] = useState<boolean | null>(null);
@@ -47,42 +65,60 @@ export function QuestionDesk({ question, assignees, me }: { question: DeskQuesti
   const unverified = question.status === "PENDING_VERIFY";
   // The default follows the reason (no email for spam) until the person sets the box by hand.
   const notify = unverified ? false : (notifyByHand ?? reason !== "SPAM");
-  const date = new Intl.DateTimeFormat(locale === "th" ? "th-TH" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" });
+  // The select follows the server's assignee until the person picks someone by hand.
+  const assigneeId = assigneeByHand ?? question.assignedTo?.id ?? "";
+  // Buttons stay disabled until the refreshed question has landed, not only until the call returns.
+  const busy = sending || refreshing;
 
-  const act = async (run: () => Promise<unknown>, doneKey: string) => {
-    setBusy(true);
+  // Adjusting state to the fresh props during render (not in an effect): once the refresh is done, take its answer.
+  if (resync && !refreshing) {
+    setResync(false);
+    setAnswer(question.answerHtml ?? "");
+    setEditorRevision((revision) => revision + 1);
+  }
+
+  const refresh = () => startRefresh(() => router.refresh());
+
+  /** One desk call. `replaceAnswer`: on success the server's answer replaces the typed one (never on an error). */
+  const act = async (run: () => Promise<unknown>, doneKey: string, { replaceAnswer = false, after }: { replaceAnswer?: boolean; after?: () => void } = {}) => {
+    setSending(true);
     setProblem(null);
     setDone(null);
     try {
       await run();
       setDone(doneKey);
-      router.refresh();
+      after?.();
+      if (replaceAnswer) setResync(true);
+      refresh();
     } catch (error) {
       setProblem(deskErrorKey(error));
-      if (error instanceof ApiCallError && error.status === 409) router.refresh(); // show what the other person did
+      if (error instanceof ApiCallError && error.status === 409) refresh(); // show what the other person did; the typed answer stays
     } finally {
-      setBusy(false);
+      setSending(false);
     }
   };
 
   const submit = () => {
     const review = question.submitGoesTo === "review";
     if (!window.confirm(t(review ? "desk.answer.submitReviewConfirm" : "desk.answer.submitConfirm"))) return;
-    void act(() => adminFetch("POST", `${base}/submit`, { answerHtml: answer }), review ? "desk.answer.sentReview" : "desk.answer.sent");
+    void act(() => adminFetch("POST", `${base}/submit`, { answerHtml: answer }), review ? "desk.answer.sentReview" : "desk.answer.sent", {
+      replaceAnswer: true,
+    });
   };
   const approve = () => {
     if (!window.confirm(t("desk.review.approveConfirm"))) return;
-    void act(() => adminFetch("POST", `${base}/approve`, { answerHtml: answer }), "desk.review.approved");
+    void act(() => adminFetch("POST", `${base}/approve`, { answerHtml: answer }), "desk.review.approved", { replaceAnswer: true });
   };
   const sendBack = () => {
     const note = returnNote.trim();
     if (!note) {
       setDone(null);
-      setProblem("desk.review.noteRequired");
+      setProblem(null);
+      setNoteRefused(true);
       noteRef.current?.focus();
       return;
     }
-    void act(() => adminFetch("POST", `${base}/return`, { note }), "desk.review.returned");
+    void act(() => adminFetch("POST", `${base}/return`, { note }), "desk.review.returned", { replaceAnswer: true, after: () => setReturnNote("") });
   };
   const close = () => {
     if (!window.confirm(t("desk.close.confirm"))) return;
@@ -110,7 +146,7 @@ export function QuestionDesk({ question, assignees, me }: { question: DeskQuesti
                 </div>
               ) : null}
               <div lang={question.locale}>
-                <RichTextEditor value={question.answerHtml ?? ""} onChange={setAnswer} label={t("desk.answer.editor")} placeholder={t("editor.placeholder")} />
+                <RichTextEditor key={editorRevision} value={answer} onChange={setAnswer} label={t("desk.answer.editor")} placeholder={t("editor.placeholder")} />
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 {can.submit ? (
@@ -146,9 +182,19 @@ export function QuestionDesk({ question, assignees, me }: { question: DeskQuesti
                     rows={3}
                     maxLength={NOTE_MAX}
                     value={returnNote}
-                    onChange={(event) => setReturnNote(event.target.value)}
+                    onChange={(event) => {
+                      setReturnNote(event.target.value);
+                      setNoteRefused(false);
+                    }}
+                    aria-invalid={noteRefused || undefined}
+                    aria-describedby={noteRefused ? `${ids}-return-error` : undefined}
                     className={INPUT}
                   />
+                  {noteRefused ? (
+                    <p id={`${ids}-return-error`} className="text-body font-semibold text-[var(--tone-red-ink)]" data-testid="desk-return-error">
+                      {t("desk.review.noteRequired")}
+                    </p>
+                  ) : null}
                   <button type="button" disabled={busy} onClick={sendBack} className={`${BTN_SECONDARY} self-start`} data-testid="desk-return">
                     {t("desk.review.return")}
                   </button>
@@ -161,11 +207,11 @@ export function QuestionDesk({ question, assignees, me }: { question: DeskQuesti
                 <p className="text-body text-ink-2" data-testid="desk-answer-waiting">
                   {t("desk.answer.waiting")}
                 </p>
-              ) : question.answeredAt ? (
+              ) : answeredAtText ? (
                 <p className="text-note text-ink-muted">
                   {question.answeredBy
-                    ? t("desk.answer.by", { name: question.answeredBy.name, date: date.format(new Date(question.answeredAt)) })
-                    : t("desk.answer.byUnknown", { date: date.format(new Date(question.answeredAt)) })}
+                    ? t("desk.answer.by", { name: question.answeredBy.name, date: answeredAtText })
+                    : t("desk.answer.byUnknown", { date: answeredAtText })}
                 </p>
               ) : null}
               {/* Sanitized by getDeskQuestion on the way out (spec 2 §11): the only HTML this page renders. */}
@@ -186,7 +232,7 @@ export function QuestionDesk({ question, assignees, me }: { question: DeskQuesti
             <label htmlFor={`${ids}-assignee`} className="text-body font-semibold">
               {t("desk.assign.label")}
             </label>
-            <select id={`${ids}-assignee`} value={assigneeId} onChange={(event) => setAssigneeId(event.target.value)} className={INPUT} data-testid="desk-assignee">
+            <select id={`${ids}-assignee`} value={assigneeId} onChange={(event) => setAssigneeByHand(event.target.value)} className={INPUT} data-testid="desk-assignee">
               <option value="" disabled>
                 {t("desk.assign.choose")}
               </option>
@@ -202,7 +248,12 @@ export function QuestionDesk({ question, assignees, me }: { question: DeskQuesti
           <button
             type="button"
             disabled={busy || !assigneeId || assigneeId === question.assignedTo?.id}
-            onClick={() => void act(() => adminFetch("POST", `${base}/assign`, { assigneeId }), "desk.assign.done")}
+            onClick={() =>
+              void act(() => adminFetch("POST", `${base}/assign`, { assigneeId }), "desk.assign.done", {
+                replaceAnswer: true,
+                after: () => setAssigneeByHand(null),
+              })
+            }
             className={`${BTN_PRIMARY} self-start`}
             data-testid="desk-assign"
           >
@@ -283,8 +334,14 @@ export function QuestionDesk({ question, assignees, me }: { question: DeskQuesti
                   maxLength={NOTE_MAX}
                   value={closeNote}
                   onChange={(event) => setCloseNote(event.target.value)}
+                  aria-describedby={notify ? undefined : `${ids}-close-note-hint`}
                   className={INPUT}
                 />
+                {notify ? null : (
+                  <p id={`${ids}-close-note-hint`} className="text-note text-ink-muted" data-testid="desk-close-note-hidden">
+                    {t("desk.close.noteHidden")}
+                  </p>
+                )}
               </div>
               <div className="flex flex-col gap-1">
                 <label className="flex items-center gap-2 text-body">
@@ -308,16 +365,13 @@ export function QuestionDesk({ question, assignees, me }: { question: DeskQuesti
         </section>
       ) : null}
 
-      {problem ? (
-        <p role="alert" className="text-body font-semibold text-[var(--tone-red-ink)]" data-testid="desk-problem">
-          {t(problem)}
-        </p>
-      ) : null}
-      {done ? (
-        <p role="status" className="text-body font-semibold text-ink-2" data-testid="desk-done">
-          {t(done)}
-        </p>
-      ) : null}
+      {/* Live regions are always in the page, so that a screen reader hears the text put into them. */}
+      <p role="alert" className="text-body font-semibold text-[var(--tone-red-ink)] empty:hidden" data-testid="desk-problem">
+        {problem ? t(problem) : null}
+      </p>
+      <p role="status" className="text-body font-semibold text-ink-2 empty:hidden" data-testid="desk-done">
+        {done ? t(done) : null}
+      </p>
     </div>
   );
 }
