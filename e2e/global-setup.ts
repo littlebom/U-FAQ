@@ -1,8 +1,8 @@
 import { execFileSync, execSync, spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
-import Redis from "ioredis";
 import { E2E_ENV } from "../playwright.config";
-import { E2E_ADMIN, E2E_STAFF } from "./staff";
+import { clearQuestionLimits } from "./questions-helpers";
+import { E2E_ADMIN, E2E_STAFF, E2E_SUPERVISOR } from "./staff";
 
 const STOP_TIMEOUT_MS = 10_000;
 
@@ -57,6 +57,8 @@ const WARM_UP_PATHS = [
   "/admin/categories",
   "/admin/users",
   "/admin/settings",
+  "/admin/questions",
+  "/admin/questions/00000000-0000-0000-0000-000000000000",
   "/api/auth/get-session",
   "/th/ask",
   "/th/questions/warmup",
@@ -76,27 +78,6 @@ async function warmUpRoutes(baseUrl: string): Promise<void> {
 }
 
 /**
- * The question limits (5 an hour per client, 3 per address, 20 attempts per 10 minutes) outlive a run in Redis, and the
- * E2E server may see every request as one client: a rerun within the hour would be refused. Their counters are removed
- * at the start, in the E2E database (db 14) only. "rl:" is RATE_LIMIT_KEY_PREFIX (src/shared/lib/infra/rate-limit.ts),
- * spelled here because that module reads the environment on import; every question key starts with "ask-".
- */
-async function clearQuestionLimits(redisUrl: string): Promise<void> {
-  const client = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 1 });
-  try {
-    await client.connect();
-    let cursor = "0";
-    do {
-      const [next, keys] = await client.scan(cursor, "MATCH", "rl:ask-*", "COUNT", 500);
-      cursor = next;
-      if (keys.length > 0) await client.del(...keys);
-    } while (cursor !== "0");
-  } finally {
-    client.disconnect();
-  }
-}
-
-/**
  * Before the run: apply migrations to the throwaway database, create the staff account, warm up the routes, then start
  * the worker (it sends the sign-in emails) and wait for "worker ready". The returned function stops the worker after the run. If the worker does not become ready,
  * it is stopped before the error is rethrown, so it cannot keep consuming jobs on Redis db 14.
@@ -108,8 +89,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   const tsx = path.join(process.cwd(), "node_modules", ".bin", "tsx");
   // The accounts of the run (e2e/staff.ts). The script creates an ADMIN or resets its password, so reruns are fine.
   // The second account is the run's STAFF member: created the same way (the script is the only way to set a password)
-  // and lowered to STAFF by the test that needs it (lowerStaffAccount in e2e/staff.ts).
-  for (const account of [E2E_ADMIN, E2E_STAFF]) {
+  // and lowered to STAFF by the test that needs it (lowerStaffAccount in e2e/staff.ts). The third is the run's
+  // SUPERVISOR, made one by makeSupervisor in the specs that need it.
+  for (const account of [E2E_ADMIN, E2E_STAFF, E2E_SUPERVISOR]) {
     execFileSync(tsx, ["--conditions=react-server", "scripts/admin-create.ts", "--email", account.email, "--name", account.name], {
       env: { ...env, ADMIN_PASSWORD: account.password },
       stdio: "inherit",

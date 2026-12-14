@@ -35,3 +35,7 @@ export const waitForMagicLink = (to: string, timeoutMs = 30_000) =>
 
 /** The asker's own link from a question email. */
 export const waitForQuestionLink = (to: string) => waitForMail(to, /https?:\/\/\S+\/(?:th|en)\/questions\/[0-9a-f-]{36}\.[A-Za-z0-9_-]{43}/);
+
+/** The desk's link to a question, from a desk email (`question-new`, `question-assigned`, `question-review`). `id`: only that question's link. */
+export const waitForDeskLink = (to: string, id?: string) =>
+  waitForMail(to, id ? new RegExp(`https?:\\/\\/\\S+\\/admin\\/questions\\/${id}`) : /https?:\/\/\S+\/admin\/questions\/[0-9a-f-]{36}/);
