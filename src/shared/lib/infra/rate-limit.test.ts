@@ -46,3 +46,25 @@ describe("hitRateLimit", () => {
     expect(await hitRateLimit({ key: "k", limit: 0, windowSec: 60, store: silent })).toEqual({ allowed: true });
   });
 });
+
+describe("onUnavailable: deny", () => {
+  it("refuses when there is no store", async () => {
+    expect(await hitRateLimit({ key: "k", limit: 5, windowSec: 60, store: null, onUnavailable: "deny" })).toEqual({
+      allowed: false,
+      retryAfterSec: 30,
+      unavailable: true,
+    });
+  });
+
+  it("refuses when the store throws", async () => {
+    const store = { incr: () => Promise.reject(new Error("down")), expire: () => Promise.resolve(1) };
+    expect(await hitRateLimit({ key: "k", limit: 5, windowSec: 60, store, onUnavailable: "deny" })).toMatchObject({
+      allowed: false,
+      unavailable: true,
+    });
+  });
+
+  it("still allows by default", async () => {
+    expect(await hitRateLimit({ key: "k", limit: 5, windowSec: 60, store: null })).toEqual({ allowed: true });
+  });
+});

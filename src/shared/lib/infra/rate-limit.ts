@@ -7,23 +7,25 @@ export interface RateLimitStore {
   expire(key: string, seconds: number): Promise<unknown>;
 }
 
-export type RateLimitResult = { allowed: true } | { allowed: false; retryAfterSec: number };
+export type RateLimitResult = { allowed: true } | { allowed: false; retryAfterSec: number; unavailable?: true };
 
 const STORE_TIMEOUT_MS = 500;
+/** How long a caller is told to wait when the counter itself cannot be reached. */
+const UNAVAILABLE_RETRY_SEC = 30;
 let lastWarning = 0;
 
-function allow(reason: string): RateLimitResult {
+function unavailable(reason: string, mode: "allow" | "deny"): RateLimitResult {
   const now = Date.now();
   if (now - lastWarning > 60_000) {
     lastWarning = now;
-    logger.warn("rate limit not applied", { component: "rate-limit", reason });
+    logger.warn(mode === "deny" ? "rate limit unavailable: request refused" : "rate limit not applied", { component: "rate-limit", reason });
   }
-  return { allowed: true };
+  return mode === "deny" ? { allowed: false, retryAfterSec: UNAVAILABLE_RETRY_SEC, unavailable: true } : { allowed: true };
 }
 
 /**
  * A fixed-window counter in Redis: `limit` hits per `windowSec` for one key, shared by every web instance (spec §8).
- * Without Redis, or when it fails or takes over 500 ms, the hit is allowed and a warning is logged at most once a minute.
+ * Without Redis, or when it fails or takes over 500 ms, the hit is allowed (or refused, with `onUnavailable: "deny"`) and a warning is logged at most once a minute.
  * The key is never logged (it holds a client address).
  */
 export async function hitRateLimit(opts: {
@@ -33,9 +35,11 @@ export async function hitRateLimit(opts: {
   /** undefined: the app's Redis client · null: none */
   store?: RateLimitStore | null;
   now?: number;
+  /** what to answer when Redis is absent, fails or is slow · default "allow" (search) · "deny" where a limit must hold (spec 2 §11) */
+  onUnavailable?: "allow" | "deny";
 }): Promise<RateLimitResult> {
   const store: RateLimitStore | null = opts.store === undefined ? redis : opts.store;
-  if (!store) return allow("no store");
+  if (!store) return unavailable("no store", opts.onUnavailable ?? "allow");
   const nowSec = Math.floor((opts.now ?? Date.now()) / 1000);
   const window = Math.floor(nowSec / opts.windowSec);
   const key = `rl:${opts.key}:${window}`;
@@ -46,6 +50,6 @@ export async function hitRateLimit(opts: {
     if (count <= opts.limit) return { allowed: true };
     return { allowed: false, retryAfterSec: Math.max(1, (window + 1) * opts.windowSec - nowSec) };
   } catch (err) {
-    return allow(err instanceof Error ? err.message : String(err));
+    return unavailable(err instanceof Error ? err.message : String(err), opts.onUnavailable ?? "allow");
   }
 }

@@ -128,14 +128,18 @@ async function logSearch(query: string, locale: Locale, resultCount: number): Pr
   }
 }
 
-/** Spec §8 searchArticles: the Portal search. Both ways run at once; the results are fused with RRF. */
-export async function searchArticles(params: { query: string; locale: Locale; limit?: number }): Promise<SearchResult> {
+/**
+ * Spec §8 searchArticles: the Portal search. Both ways run at once; the results are fused with RRF.
+ * `mode: "lexical"` (spec 2 §6, suggestions under the ask form): exact words only, so typing costs no embedding
+ * call, and nothing is written to the search log.
+ */
+export async function searchArticles(params: { query: string; locale: Locale; limit?: number; mode?: "hybrid" | "lexical" }): Promise<SearchResult> {
   const checked = normalizeQuery(params.query);
   if (!checked.ok) throw invalidQuery();
   const { query } = checked;
+  const lexical = params.mode === "lexical";
   const limit = clamp(params.limit ?? RESULT_LIMIT, 1, CANDIDATE_LIMIT);
-
-  const [meaning, words] = await Promise.all([byMeaning(query, params.locale), byWords(query, params.locale)]);
+  const [meaning, words] = await Promise.all([lexical ? null : byMeaning(query, params.locale), byWords(query, params.locale)]);
   const fused = fuseRanks([(meaning ?? []).map((chunk) => chunk.articleId), words]).slice(0, limit);
   const links = await getPublicArticleLinks(params.locale, fused.map((entry) => entry.id));
   const chunkOf = new Map((meaning ?? []).map((chunk) => [chunk.articleId, chunk.chunkText]));
@@ -146,6 +150,7 @@ export async function searchArticles(params: { query: string; locale: Locale; li
     const chunk = chunkOf.get(id);
     return [{ ...link, score, snippet: chunk ? makeSnippet(chunkBody(chunk)) : link.excerpt }];
   });
+  if (lexical) return { query, hits, semantic: "off" };
   await logSearch(query, params.locale, hits.length);
   return { query, hits, semantic: meaning ? "ok" : "unavailable" };
 }
