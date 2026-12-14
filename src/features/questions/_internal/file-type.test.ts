@@ -39,6 +39,12 @@ describe("safeFileName", () => {
     expect(safeFileName("...hidden", "png")).toBe("hidden.png");
   });
 
+  it("drops bidi and C1 control characters, so a name cannot pretend to another extension", () => {
+    expect(safeFileName("a\u202egpj.exe", "png")).toBe("agpj.png");
+    expect(safeFileName("a\u0085b\u2066c.pdf", "pdf")).toBe("abc.pdf");
+    expect(safeFileName("\u200e\u200f\u202a\u202b\u202c\u202d\u2067\u2068\u2069\u0080\u009fx.pdf", "pdf")).toBe("x.pdf");
+  });
+
   it("answers a default for an empty name and cuts a long one to 150 characters", () => {
     expect(safeFileName("", "pdf")).toBe("file.pdf");
     expect(safeFileName("///", "pdf")).toBe("file.pdf");

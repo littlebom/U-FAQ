@@ -20,6 +20,8 @@ export function parseQuestionRef(ref: string, secret: string): string | null {
   const [id, signature] = parts;
   if (!UUID.test(id) || !/^[A-Za-z0-9_-]{43}$/.test(signature)) return null;
   const given = Buffer.from(signature, "base64url");
+  // Only the canonical spelling: the unused low bits of the last character would let four strings mean one signature.
+  if (given.toString("base64url") !== signature) return null;
   const expected = sign(id, secret);
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
   return id;

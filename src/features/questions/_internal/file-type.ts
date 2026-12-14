@@ -21,15 +21,15 @@ export function detectAttachmentType(bytes: Uint8Array): AttachmentType | null {
 }
 
 /**
- * The name shown for a download: the sender's own name without folders, control characters and characters a file
- * system refuses, with the extension of the detected type, at most 150 characters. Never used as a path: files are
+ * The name shown for a download: the sender's own name without folders, control characters (C0, C1 and the bidi
+ * controls that can disguise an extension) and characters a file system refuses, with the extension of the detected type, at most 150 characters. Never used as a path: files are
  * stored under a key the server makes.
  */
 export function safeFileName(original: string, ext: string): string {
   const last = original.split(/[\\/]/).pop() ?? "";
   const cleaned = last
     .normalize("NFC")
-    .replace(/[\u0000-\u001f\u007f<>:"|?*]/g, "")
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069<>:"|?*]/g, "")
     .replace(/\s+/g, " ")
     .trim()
     .replace(/^\.+/, "");

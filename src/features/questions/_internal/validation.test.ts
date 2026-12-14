@@ -38,4 +38,12 @@ describe("askInput", () => {
     expect(ok.safeParse({ ...base, categoryId: "abc" }).success).toBe(false);
     expect(ok.safeParse({ ...base, locale: "fr" }).success).toBe(false);
   });
+
+  it("refuses control characters in the title and the name, and in the body all but line breaks and tabs", () => {
+    expect(askInput(false).safeParse({ ...base, title: "ขอใบรับรอง\nได้ที่ไหน" }).success).toBe(false);
+    expect(askInput(false).safeParse({ ...base, title: "ขอใบรับรอง\u0000ได้ที่ไหน" }).success).toBe(false);
+    expect(askInput(true).safeParse({ ...base, name: "สม\rชาย", email: "a@example.com" }).success).toBe(false);
+    expect(askInput(false).safeParse({ ...base, body: "ต้องใช้เอกสาร\u0000อะไรบ้างครับ" }).success).toBe(false);
+    expect(askInput(false).safeParse({ ...base, body: "ต้องใช้เอกสาร\nอะไร\tบ้างครับ" }).success).toBe(true);
+  });
 });
