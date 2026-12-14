@@ -1,5 +1,5 @@
 import { createReadStream } from "node:fs";
-import { mkdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, open as openFile, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { isStorageKey, type FileStore, type StoredFile } from "./file-store";
@@ -20,9 +20,15 @@ export class DiskFileStore implements FileStore {
     const target = this.pathOf(key);
     await mkdir(this.root, { recursive: true });
     const part = `${target}.part`;
+    // "wx" refuses an existing file; the rename makes the finished file appear at once, never half written.
+    // The open is outside the try: a .part this call did not create belongs to another writer and is never removed.
+    const handle = await openFile(part, "wx");
     try {
-      // "wx" refuses an existing file; the rename makes the finished file appear at once, never half written.
-      await writeFile(part, data, { flag: "wx" });
+      try {
+        await handle.writeFile(data);
+      } finally {
+        await handle.close();
+      }
       if (await stat(target).then(() => true, () => false)) throw new Error("storage key is already taken");
       await rename(part, target);
     } catch (error) {

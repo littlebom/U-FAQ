@@ -56,6 +56,7 @@ describe("saveDraft and submit", () => {
 
   it("are refused to an assignee who is no longer staff", () => {
     expect(transition(at("ASSIGNED", "me"), "submit", actor("USER", "me"), NO_REVIEW)).toEqual({ ok: false, reason: "forbidden" });
+    expect(transition(at("ASSIGNED", "me"), "saveDraft", actor("USER", "me"), NO_REVIEW)).toEqual({ ok: false, reason: "forbidden" });
   });
 
   it("send a STAFF answer to review when review is on, and everyone else's answer straight out", () => {
@@ -115,6 +116,22 @@ describe("an answered or closed question", () => {
         expect(transition(at(status, "me"), action, who, REVIEW), `${action} from ${status}`).toEqual({ ok: false, reason: "wrong_status" });
       }
     }
+  });
+});
+
+describe("permission comes before status", () => {
+  const forbidden = { ok: false, reason: "forbidden" };
+  it("refuses close to staff on an answered question as forbidden", () => {
+    expect(transition(at("ANSWERED"), "close", actor("STAFF"), NO_REVIEW)).toEqual(forbidden);
+  });
+  it("refuses approve to a user on an open question as forbidden", () => {
+    expect(transition(at("OPEN"), "approve", actor("USER"), NO_REVIEW)).toEqual(forbidden);
+  });
+  it("refuses assign to staff on a closed question as forbidden", () => {
+    expect(transition(at("CLOSED"), "assign", actor("STAFF"), NO_REVIEW)).toEqual(forbidden);
+  });
+  it("refuses unassign to an admin on an open question as forbidden", () => {
+    expect(transition(at("OPEN"), "unassign", actor("ADMIN"), NO_REVIEW)).toEqual(forbidden);
   });
 });
 

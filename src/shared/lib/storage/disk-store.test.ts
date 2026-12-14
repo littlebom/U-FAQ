@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -60,6 +60,17 @@ describe("DiskFileStore", () => {
     await expect(store.put(key, new Uint8Array([2]))).rejects.toThrow();
     expect(await bytesOf((await store.open(key))!.stream)).toEqual(new Uint8Array([1]));
     expect(await readdir(path.join(root, "uploads"))).toEqual([key]);
+  });
+
+  it("never removes a part file that another writer holds", async () => {
+    const key = newStorageKey();
+    const uploads = path.join(root, "uploads");
+    await mkdir(uploads, { recursive: true });
+    const part = path.join(uploads, `${key}.part`);
+    await writeFile(part, new Uint8Array([9, 8, 7]));
+    await expect(store.put(key, new Uint8Array([1]))).rejects.toThrow();
+    expect(new Uint8Array(await readFile(part))).toEqual(new Uint8Array([9, 8, 7]));
+    await expect(stat(path.join(uploads, key))).rejects.toThrow();
   });
 
   it("deletes a file, and deleting again is not an error", async () => {
