@@ -65,6 +65,7 @@ export default async function QuestionLinkPage({ params }: Props) {
             locale={locale}
             attachmentHref={(fileId) => `/api/v1/public/questions/${encodeURIComponent(decoded)}/attachments/${encodeURIComponent(fileId)}`}
             verify={<VerifyButton questionRef={decoded} />}
+            received={<p className="text-note text-ink-muted">{t("qtrack.keep")}</p>}
           />
         )}
       </main>

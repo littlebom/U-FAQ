@@ -24,13 +24,15 @@ interface Props {
   attachmentHref: (attachmentId: string) => string;
   /** shown under a PENDING_VERIFY question: the link page passes its confirm button; the account page passes nothing */
   verify?: ReactNode;
+  /** shown under a RECEIVED question: the link page passes its keep-the-link line; the account page passes nothing */
+  received?: ReactNode;
 }
 
 /**
  * One question as its asker sees it (spec 2 §6, plan 2D): its status, its text and files, the answer. The page of the
  * question's link and the account's page of the question both show it.
  */
-export function AskerQuestionView({ question, locale, attachmentHref, verify }: Props) {
+export function AskerQuestionView({ question, locale, attachmentHref, verify, received }: Props) {
   const t = makeT(locale);
   const date = new Intl.DateTimeFormat(locale === "th" ? "th-TH" : "en-GB", {
     dateStyle: "long",
@@ -128,7 +130,7 @@ export function AskerQuestionView({ question, locale, attachmentHref, verify }: 
         </section>
       ) : null}
 
-      {question.status === "RECEIVED" ? <p className="text-note text-ink-muted">{t("qtrack.keep")}</p> : null}
+      {question.status === "RECEIVED" ? received : null}
     </div>
   );
 }
