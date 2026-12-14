@@ -144,6 +144,16 @@ export function AccountPanel({ user, locale }: { user: AccountPanelUser; locale:
         </button>
       </div>
 
+      <section aria-labelledby="account-questions-title" className="flex flex-col gap-2 rounded-[12px] bg-soft px-4 py-4">
+        <h2 id="account-questions-title" className="text-body font-bold text-ink">
+          {t("account.questions.title")}
+        </h2>
+        <p className="text-body text-ink-2">{t("account.questions.body")}</p>
+        <Link href={`/${locale}/account/questions`} data-testid="account-questions" className={`${BUTTON} self-start bg-surface text-brand-ink`}>
+          {t("account.questions.open")}
+        </Link>
+      </section>
+
       <div className="flex flex-col gap-3 border-t border-line pt-5">
         {!confirming ? (
           <button

@@ -12,6 +12,11 @@ const FILES = [
   "src/features/questions/components/portal/verify-button.tsx",
   "src/app/[locale]/ask/page.tsx",
   "src/app/[locale]/questions/[ref]/page.tsx",
+  "src/features/questions/components/portal/asker-question-view.tsx",
+  "src/features/questions/components/portal/my-questions-list.tsx",
+  "src/app/[locale]/account/questions/page.tsx",
+  "src/app/[locale]/account/questions/[id]/page.tsx",
+  "src/features/auth/components/account-panel.tsx",
 ];
 
 /** `t("key")`, `translate(locale, "key")`, `setProblem("key")` and the quoted values of a key map ("ask.error.x"). */
@@ -29,6 +34,20 @@ describe("the Portal pages of the question system", () => {
   it("see the keys given to setProblem", () => {
     const keys = [...'setProblem("ask.error.name", "name")'.matchAll(KEY)].map((match) => match[1] ?? match[2]);
     expect(keys).toEqual(["ask.error.name"]);
+  });
+
+  it("have every My questions key the new pages use, in Thai and English", () => {
+    const used = new Set(
+      FILES.flatMap((file) => [...readFileSync(join(ROOT, file), "utf8").matchAll(/"((?:myq|account\.questions)\.[\w.]+)"/g)].map((match) => match[1])),
+    );
+    for (const key of ["myq.title", "myq.empty", "myq.back", "myq.pager.at", "account.questions.title", "account.questions.body", "account.questions.open"]) {
+      expect(used).toContain(key);
+    }
+    for (const key of used) {
+      const message = (UI_MESSAGES as Record<string, { th?: string; en?: string }>)[key];
+      expect(message?.th, key).toBeTruthy();
+      expect(message?.en, key).toBeTruthy();
+    }
   });
 
   it("have a message for every status an asker can see", () => {

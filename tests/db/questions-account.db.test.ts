@@ -12,6 +12,7 @@ vi.mock("@/shared/lib/email/email.queue", async (importOriginal) => ({
   enqueueEmail: vi.fn(() => Promise.resolve()),
 }));
 
+import { GET as myAttachmentRoute } from "@/app/api/v1/account/questions/[id]/attachments/[attachmentId]/route";
 import { POST as askRoute } from "@/app/api/v1/public/questions/route";
 import { auth } from "@/features/auth/server";
 import { deleteQuestionsOfUser } from "@/features/questions/cleanup";
@@ -29,7 +30,7 @@ import { prisma } from "@/shared/lib/infra/prisma";
 import { RATE_LIMIT_KEY_PREFIX } from "@/shared/lib/infra/rate-limit";
 import { redis } from "@/shared/lib/infra/redis";
 import { authRequest } from "./auth-helpers";
-import { resetContent, signedIn } from "./content-helpers";
+import { apiRequest, ctx, resetContent, signedIn } from "./content-helpers";
 
 const sent = vi.mocked(enqueueEmail);
 const APP = process.env.APP_URL!.replace(/\/$/, "");
@@ -291,5 +292,26 @@ describe("deleting an account", () => {
     expect(res.status).toBe(200);
     expect(await prisma.question.count({ where: { id: { in: [bound.id, loose.id] } } })).toBe(0);
     expect(await prisma.article.findUniqueOrThrow({ where: { id: article.id } })).toMatchObject({ sourceQuestionId: null });
+  });
+});
+
+describe("GET /api/v1/account/questions/[id]/attachments/[attachmentId]", () => {
+  it("answers 401 anonymous, 404 for another account's question, and the file as a download for its owner", async () => {
+    const owner = await signedIn("USER");
+    const other = await signedIn("STAFF");
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: owner.userId } });
+    const made = await createQuestion(input, [upload()], asUser(user));
+    const file = await prisma.questionAttachment.findFirstOrThrow({ where: { questionId: made.id } });
+    const path = `/api/v1/account/questions/${made.id}/attachments/${file.id}`;
+    const params = ctx({ id: made.id, attachmentId: file.id });
+
+    expect((await myAttachmentRoute(apiRequest("GET", path), params)).status).toBe(401);
+    expect((await myAttachmentRoute(apiRequest("GET", path, { cookie: other.cookie }), params)).status).toBe(404);
+
+    const res = await myAttachmentRoute(apiRequest("GET", path, { cookie: owner.cookie }), params);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-disposition")).toMatch(/^attachment;/);
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(PNG);
   });
 });

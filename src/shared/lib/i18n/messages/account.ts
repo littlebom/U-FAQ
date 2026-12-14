@@ -17,10 +17,13 @@ export const MESSAGES: Record<string, Message> = {
   "account.languageFailed": { th: "เปลี่ยนภาษาไม่สำเร็จ กรุณาลองใหม่", en: "Could not change the language. Please try again." },
   "account.admin": { th: "ไปหน้าหลังบ้าน", en: "Go to the admin area" },
   "account.signOut": { th: "ออกจากระบบ", en: "Sign out" },
+  "account.questions.title": { th: "คำถามของฉัน", en: "My questions" },
+  "account.questions.body": { th: "ดูคำถามที่คุณส่งถึงเจ้าหน้าที่และคำตอบ", en: "See the questions you sent to our staff, and the answers." },
+  "account.questions.open": { th: "เปิดคำถามของฉัน", en: "Open my questions" },
   "account.delete": { th: "ลบบัญชี", en: "Delete account" },
   "account.delete.warning": {
-    th: "การลบบัญชีจะลบข้อมูลบัญชีและการเข้าสู่ระบบทั้งหมดของคุณทันที",
-    en: "Deleting your account removes your account and every sign-in right away.",
+    th: "การลบบัญชีจะลบข้อมูลบัญชี การเข้าสู่ระบบทั้งหมด และคำถามที่ส่งด้วยบัญชีนี้หรือด้วยอีเมลของบัญชีนี้ทันที",
+    en: "Deleting your account removes your account, every sign-in, and the questions sent with this account or its email address right away.",
   },
   "account.delete.understand": {
     th: "ฉันเข้าใจว่าการลบบัญชีย้อนกลับไม่ได้",
