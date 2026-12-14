@@ -8,6 +8,8 @@ export {
   type TransitionActor,
   type TransitionResult,
 } from "./_internal/transitions";
+export { canSeeQuestion, defaultDeskTab, deskTabsFor, isQuestionManager, type DeskTab } from "./_internal/visibility";
+export { ANSWER_MAX, CLOSE_REASONS, NOTE_MAX, type CloseReason } from "./_internal/desk.validation";
 export type { AskerQuestion, AskerStatus } from "./_internal/asker-view";
 export { BODY_MAX, BODY_MIN, MAX_FILE_BYTES, MAX_FILES, NAME_MAX, SUGGEST_DEBOUNCE_MS, SUGGEST_MIN_CHARS, TITLE_MAX, TITLE_MIN, UNVERIFIED_DAYS } from "./_internal/constants";
 export { AskForm } from "./components/portal/ask-form";
