@@ -3,12 +3,36 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Paperclip, X } from "lucide-react";
-import { BTN_PRIMARY, FOCUS_RING } from "@/shared/components/ui";
+import { BTN_PRIMARY, BTN_SECONDARY, FOCUS_RING } from "@/shared/components/ui";
 import { useLocale, useT } from "@/shared/lib/i18n/client";
-import { BODY_MAX, BODY_MIN, MAX_FILE_BYTES, MAX_FILES, NAME_MAX, SUGGEST_DEBOUNCE_MS, SUGGEST_MIN_CHARS, TITLE_MAX, TITLE_MIN } from "../../_internal/constants";
+import {
+  BODY_MAX,
+  BODY_MIN,
+  MAX_FILE_BYTES,
+  MAX_FILES,
+  NAME_MAX,
+  SUGGEST_DEBOUNCE_MS,
+  SUGGEST_MIN_CHARS,
+  TITLE_MAX,
+  TITLE_MIN,
+  UNVERIFIED_DAYS,
+} from "../../_internal/constants";
 
 const ASK_API = "/api/v1/public/questions";
 const ACCEPT = "image/jpeg,image/png,image/webp,application/pdf";
+
+/** The field a problem belongs to: it is marked invalid and gets the focus. */
+type Field = "title" | "body" | "name" | "email" | "files";
+
+/** A plain shape check before sending; the server checks the address again. */
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const ERROR_FIELDS: Record<string, Field> = {
+  FILE_TYPE: "files",
+  FILE_TOO_LARGE: "files",
+  TOO_LARGE: "files",
+  TOO_MANY_FILES: "files",
+};
 
 const ERROR_KEYS: Record<string, string> = {
   VALIDATION_ERROR: "ask.error.fields",
@@ -33,7 +57,8 @@ interface Suggestion {
 }
 
 const FIELD = "input w-full";
-const LABEL = "flex flex-col gap-1.5 text-body font-semibold text-ink";
+const GROUP = "flex flex-col gap-1.5";
+const LABEL = "text-body font-semibold text-ink";
 const HINT = "text-note font-normal text-ink-muted";
 
 /**
@@ -50,8 +75,29 @@ export function AskForm({
 }) {
   const t = useT();
   const locale = useLocale();
-  const filesId = useId();
+  const base = useId();
+  const ids = {
+    title: `${base}-title`,
+    titleHint: `${base}-title-hint`,
+    body: `${base}-body`,
+    bodyHint: `${base}-body-hint`,
+    category: `${base}-category`,
+    files: `${base}-files`,
+    filesHint: `${base}-files-hint`,
+    name: `${base}-name`,
+    email: `${base}-email`,
+    emailHint: `${base}-email-hint`,
+    problem: `${base}-problem`,
+  };
   const picker = useRef<HTMLInputElement>(null);
+  const titleField = useRef<HTMLInputElement>(null);
+  const bodyField = useRef<HTMLTextAreaElement>(null);
+  const nameField = useRef<HTMLInputElement>(null);
+  const emailField = useRef<HTMLInputElement>(null);
+  const fileButton = useRef<HTMLButtonElement>(null);
+  const removeButtons = useRef<Array<HTMLButtonElement | null>>([]);
+  /** the index whose remove button takes the focus after a file is removed */
+  const focusAfterRemove = useRef<number | null>(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [categoryId, setCategoryId] = useState("");
@@ -60,7 +106,13 @@ export function AskForm({
   const [files, setFiles] = useState<File[]>([]);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblemState] = useState<{ key: string; field: Field | null } | null>(null);
+
+  /** Show a problem; a problem of one field marks that field and moves the focus to it. */
+  const setProblem = (key: string, field: Field | null = null) => {
+    setProblemState({ key, field });
+    if (field) ({ title: titleField, body: bodyField, name: nameField, email: emailField, files: fileButton })[field].current?.focus();
+  };
 
   useEffect(() => {
     const text = title.trim();
@@ -78,27 +130,46 @@ export function AskForm({
     };
   }, [title, locale]);
 
+  // After a file is removed: the next remove button, or the file button when no file follows.
+  useEffect(() => {
+    const at = focusAfterRemove.current;
+    if (at === null) return;
+    focusAfterRemove.current = null;
+    (at < files.length ? removeButtons.current[at] : fileButton.current)?.focus();
+  }, [files]);
+
   // A title cut below the minimum hides the last suggestions at once, without a state change inside the effect.
   const shown = Array.from(title.trim()).length >= SUGGEST_MIN_CHARS ? suggestions : [];
+
+  /** aria-describedby of a field: its hint, and the problem when the problem is this field's. */
+  const describedBy = (field: Field, hint?: string) => [hint, problem?.field === field ? ids.problem : null].filter(Boolean).join(" ") || undefined;
+  const invalid = (field: Field) => (problem?.field === field ? true : undefined);
 
   const addFiles = (picked: FileList | null) => {
     if (!picked) return;
     const next = [...files, ...Array.from(picked)];
     if (picker.current) picker.current.value = "";
-    if (next.length > MAX_FILES) return setProblem("ask.error.fileCount");
-    if (next.some((file) => file.size > MAX_FILE_BYTES)) return setProblem("ask.error.fileSize");
-    setProblem(null);
+    if (next.length > MAX_FILES) return setProblem("ask.error.fileCount", "files");
+    if (next.some((file) => file.size > MAX_FILE_BYTES)) return setProblem("ask.error.fileSize", "files");
+    setProblemState(null);
     setFiles(next);
+  };
+
+  const removeFile = (index: number) => {
+    focusAfterRemove.current = index;
+    setFiles(files.filter((_, at) => at !== index));
   };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const titleLength = Array.from(title.trim()).length;
     const bodyLength = body.trim().length;
-    if (titleLength < TITLE_MIN || titleLength > TITLE_MAX) return setProblem("ask.error.title");
-    if (bodyLength < BODY_MIN || bodyLength > BODY_MAX) return setProblem("ask.error.body");
+    if (titleLength < TITLE_MIN || titleLength > TITLE_MAX) return setProblem("ask.error.title", "title");
+    if (bodyLength < BODY_MIN || bodyLength > BODY_MAX) return setProblem("ask.error.body", "body");
+    if (!account && name.trim() === "") return setProblem("ask.error.name", "name");
+    if (!account && !EMAIL.test(email.trim())) return setProblem("ask.error.email", "email");
     setState("sending");
-    setProblem(null);
+    setProblemState(null);
     const form = new FormData();
     form.set("title", title);
     form.set("body", body);
@@ -113,8 +184,10 @@ export function AskForm({
       const response = await fetch(ASK_API, { method: "POST", body: form });
       const json = (await response.json().catch(() => null)) as { success?: boolean; data?: { status?: string; ref?: string }; error?: { code?: string } } | null;
       if (!response.ok || !json?.success) {
-        setProblem(ERROR_KEYS[json?.error?.code ?? ""] ?? "ask.error.generic");
+        // A reverse proxy that refuses a large body answers 413 with a page of its own, not with our JSON.
+        const code = json?.error?.code ?? (response.status === 413 ? "TOO_LARGE" : "");
         setState("idle");
+        setProblem(ERROR_KEYS[code] ?? "ask.error.generic", ERROR_FIELDS[code] ?? null);
         return;
       }
       if (json.data?.ref) {
@@ -123,8 +196,8 @@ export function AskForm({
       }
       setState("sent");
     } catch {
-      setProblem("ask.error.network");
       setState("idle");
+      setProblem("ask.error.network");
     }
   };
 
@@ -133,7 +206,7 @@ export function AskForm({
       <div role="status" data-testid="ask-sent" className="flex flex-col gap-2 rounded-[16px] border border-line bg-surface px-6 py-6 shadow-[var(--shadow-float)]">
         <h2 className="text-card font-bold text-ink">{t("ask.sent.title")}</h2>
         <p className="text-body text-ink-2">{t("ask.sent.body", { email: email.trim() })}</p>
-        <p className="text-note text-ink-muted">{t("ask.sent.note")}</p>
+        <p className="text-note text-ink-muted">{t("ask.sent.note", { days: UNVERIFIED_DAYS })}</p>
       </div>
     );
   }
@@ -145,14 +218,32 @@ export function AskForm({
       data-testid="ask-form"
       className="flex flex-col gap-5 rounded-[16px] border border-line bg-surface px-6 py-6 shadow-[var(--shadow-float)]"
     >
-      <label className={LABEL}>
-        {t("ask.field.title")}
-        <input className={FIELD} value={title} onChange={(event) => setTitle(event.target.value)} maxLength={TITLE_MAX} required />
-        <span className={HINT}>{t("ask.field.title.hint")}</span>
-      </label>
+      <div className={GROUP}>
+        <label htmlFor={ids.title} className={LABEL}>
+          {t("ask.field.title")}
+        </label>
+        <input
+          ref={titleField}
+          id={ids.title}
+          className={FIELD}
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          maxLength={TITLE_MAX}
+          required
+          aria-invalid={invalid("title")}
+          aria-describedby={describedBy("title", ids.titleHint)}
+        />
+        <span id={ids.titleHint} className={HINT}>
+          {t("ask.field.title.hint")}
+        </span>
+      </div>
 
+      {/* Always mounted, so that a screen reader hears the count when suggestions arrive. */}
+      <p className="sr-only" aria-live="polite" data-testid="ask-suggest-count">
+        {shown.length > 0 ? t("ask.suggest.count", { count: shown.length }) : ""}
+      </p>
       {shown.length > 0 ? (
-        <section aria-live="polite" data-testid="ask-suggestions" className="rounded-[12px] bg-soft px-4 py-3">
+        <section data-testid="ask-suggestions" className="rounded-[12px] bg-soft px-4 py-3">
           <h2 className="text-body font-semibold text-ink">{t("ask.suggest.title")}</h2>
           <ul className="mt-2 flex flex-col gap-1.5">
             {shown.map((item) => (
@@ -167,15 +258,31 @@ export function AskForm({
         </section>
       ) : null}
 
-      <label className={LABEL}>
-        {t("ask.field.body")}
-        <textarea className="textarea min-h-[180px] w-full" value={body} onChange={(event) => setBody(event.target.value)} maxLength={BODY_MAX} required />
-        <span className={HINT}>{t("ask.field.body.hint")}</span>
-      </label>
+      <div className={GROUP}>
+        <label htmlFor={ids.body} className={LABEL}>
+          {t("ask.field.body")}
+        </label>
+        <textarea
+          ref={bodyField}
+          id={ids.body}
+          className="textarea min-h-[180px] w-full"
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+          maxLength={BODY_MAX}
+          required
+          aria-invalid={invalid("body")}
+          aria-describedby={describedBy("body", ids.bodyHint)}
+        />
+        <span id={ids.bodyHint} className={HINT}>
+          {t("ask.field.body.hint")}
+        </span>
+      </div>
 
-      <label className={LABEL}>
-        {t("ask.field.category")}
-        <select className="select w-full" value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
+      <div className={GROUP}>
+        <label htmlFor={ids.category} className={LABEL}>
+          {t("ask.field.category")}
+        </label>
+        <select id={ids.category} className="select w-full" value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
           <option value="">{t("ask.field.category.none")}</option>
           {categories.map((category) => (
             <option key={category.id} value={category.id}>
@@ -183,32 +290,40 @@ export function AskForm({
             </option>
           ))}
         </select>
-      </label>
+      </div>
 
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={filesId} className="text-body font-semibold text-ink">
+      <div role="group" aria-labelledby={ids.files} className={GROUP}>
+        <span id={ids.files} className={LABEL}>
           {t("ask.field.files")}
-        </label>
+        </span>
+        <span id={ids.filesHint} className={HINT}>
+          {t("ask.field.files.hint")}
+        </span>
+        {/* The browser's own file control speaks its own language: hidden, and opened by the button below. */}
         <input
           ref={picker}
-          id={filesId}
           type="file"
           multiple
           accept={ACCEPT}
+          tabIndex={-1}
+          aria-hidden
           onChange={(event) => addFiles(event.target.files)}
-          className="text-body text-ink-2 file:mr-3 file:rounded-[10px] file:border file:border-line file:bg-surface file:px-4 file:py-2 file:text-body file:font-semibold file:text-brand-ink"
+          className="sr-only"
+          data-testid="ask-file-input"
         />
-        <span className={HINT}>{t("ask.field.files.hint")}</span>
         {files.length > 0 ? (
-          <ul className="mt-1 flex flex-col gap-1.5" data-testid="ask-files">
+          <ul className="flex flex-col gap-1.5" data-testid="ask-files">
             {files.map((file, index) => (
-              <li key={`${file.name}-${index}`} className="flex items-center gap-2 text-body text-ink-2">
+              <li key={`${file.name}-${index}`} className="flex items-center gap-2 rounded-[10px] border border-line px-3 py-1.5 text-body text-ink-2">
                 <Paperclip aria-hidden className="size-4 shrink-0" />
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{file.name}</span>
                 <button
+                  ref={(button) => {
+                    removeButtons.current[index] = button;
+                  }}
                   type="button"
                   aria-label={t("ask.files.remove", { name: file.name })}
-                  onClick={() => setFiles(files.filter((_, at) => at !== index))}
+                  onClick={() => removeFile(index)}
                   className={`grid size-8 shrink-0 place-items-center rounded-[8px] text-ink-2 hover:bg-soft ${FOCUS_RING}`}
                 >
                   <X aria-hidden className="size-4" />
@@ -217,6 +332,19 @@ export function AskForm({
             ))}
           </ul>
         ) : null}
+        <div className="mt-1">
+          <button
+            ref={fileButton}
+            type="button"
+            onClick={() => picker.current?.click()}
+            aria-describedby={describedBy("files", ids.filesHint)}
+            className={BTN_SECONDARY}
+            data-testid="ask-file-button"
+          >
+            <Paperclip aria-hidden className="size-4" />
+            {t("ask.files.choose")}
+          </button>
+        </div>
       </div>
 
       {account ? (
@@ -225,15 +353,43 @@ export function AskForm({
         </p>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2">
-          <label className={LABEL}>
-            {t("ask.field.name")}
-            <input className={FIELD} value={name} onChange={(event) => setName(event.target.value)} maxLength={NAME_MAX} autoComplete="name" required />
-          </label>
-          <label className={LABEL}>
-            {t("ask.field.email")}
-            <input className={FIELD} type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required />
-            <span className={HINT}>{t("ask.field.email.hint")}</span>
-          </label>
+          <div className={GROUP}>
+            <label htmlFor={ids.name} className={LABEL}>
+              {t("ask.field.name")}
+            </label>
+            <input
+              ref={nameField}
+              id={ids.name}
+              className={FIELD}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              maxLength={NAME_MAX}
+              autoComplete="name"
+              required
+              aria-invalid={invalid("name")}
+              aria-describedby={describedBy("name")}
+            />
+          </div>
+          <div className={GROUP}>
+            <label htmlFor={ids.email} className={LABEL}>
+              {t("ask.field.email")}
+            </label>
+            <input
+              ref={emailField}
+              id={ids.email}
+              className={FIELD}
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              autoComplete="email"
+              required
+              aria-invalid={invalid("email")}
+              aria-describedby={describedBy("email", ids.emailHint)}
+            />
+            <span id={ids.emailHint} className={HINT}>
+              {t("ask.field.email.hint")}
+            </span>
+          </div>
         </div>
       )}
 
@@ -245,8 +401,8 @@ export function AskForm({
       </p>
 
       {problem ? (
-        <p role="alert" className="text-body font-semibold text-[var(--tone-red-ink)]" data-testid="ask-problem">
-          {t(problem)}
+        <p id={ids.problem} role="alert" className="text-body font-semibold text-[var(--tone-red-ink)]" data-testid="ask-problem">
+          {t(problem.key)}
         </p>
       ) : null}
       <div>

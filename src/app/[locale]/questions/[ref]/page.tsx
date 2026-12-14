@@ -39,10 +39,17 @@ const sizeOf = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 102
 export default async function QuestionLinkPage({ params }: Props) {
   const { locale, ref } = await params;
   if (!isLocale(locale)) notFound();
+  // Decoded once: a malformed escape (`%E0%A4%A`) is a wrong link, so the same 404 as any other.
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(ref);
+  } catch {
+    notFound();
+  }
   const t = makeT(locale);
   const settings = await getSettings();
   const limit = await checkLinkLimit(requestClientIp(await headers()));
-  const id = limit.allowed ? questionIdOfRef(decodeURIComponent(ref)) : null;
+  const id = limit.allowed ? questionIdOfRef(decoded) : null;
   const question = id ? await getAskerQuestion(id) : null;
   if (limit.allowed && !question) notFound();
   const date = new Intl.DateTimeFormat(locale === "th" ? "th-TH" : "en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Bangkok" });
@@ -62,25 +69,25 @@ export default async function QuestionLinkPage({ params }: Props) {
           </p>
         ) : (
           <div className="mt-6 flex max-w-[800px] flex-col gap-5" data-testid="qtrack">
-            <section className={CARD} aria-labelledby="qtrack-status">
+            <section className={CARD} aria-labelledby="qtrack-title">
               <div className="flex flex-wrap items-center gap-3">
                 <span className={TONE[question.status]} data-testid="qtrack-status-chip">
                   {t(`qtrack.status.${question.status}`)}
                 </span>
                 {question.status !== "PENDING_VERIFY" ? (
-                  <span id="qtrack-status" className="text-body font-semibold text-ink" data-testid="qtrack-number">
+                  <span className="text-body font-semibold text-ink" data-testid="qtrack-number">
                     {t("qtrack.number", { number: question.number })}
                   </span>
                 ) : null}
               </div>
-              <h2 lang={question.locale} className="mt-4 text-card font-bold text-ink [overflow-wrap:anywhere]">
+              <h2 id="qtrack-title" lang={question.locale} className="mt-4 text-card font-bold text-ink [overflow-wrap:anywhere]">
                 {question.title}
               </h2>
               <p className="mt-1 text-note text-ink-muted">{t("qtrack.asked", { date: date.format(new Date(question.createdAt)) })}</p>
               {question.status === "PENDING_VERIFY" ? (
                 <div className="mt-5 flex flex-col gap-4">
                   <p className="text-body text-ink-2">{t("qtrack.verify.body")}</p>
-                  <VerifyButton questionRef={decodeURIComponent(ref)} />
+                  <VerifyButton questionRef={decoded} />
                 </div>
               ) : null}
               {question.status === "RECEIVED" ? <p className="mt-5 text-body text-ink-2">{t("qtrack.received.body")}</p> : null}
@@ -109,7 +116,7 @@ export default async function QuestionLinkPage({ params }: Props) {
                         <li key={file.id} className="flex items-center gap-2 text-body">
                           <FileText aria-hidden className="size-4 shrink-0 text-ink-2" />
                           <a
-                            href={`/api/v1/public/questions/${decodeURIComponent(ref)}/attachments/${file.id}`}
+                            href={`/api/v1/public/questions/${encodeURIComponent(decoded)}/attachments/${encodeURIComponent(file.id)}`}
                             className={`min-w-0 font-semibold text-brand-ink [overflow-wrap:anywhere] hover:underline ${FOCUS_RING}`}
                           >
                             {file.fileName}

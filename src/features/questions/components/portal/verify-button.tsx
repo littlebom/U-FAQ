@@ -6,7 +6,7 @@ import { BTN_PRIMARY } from "@/shared/components/ui";
 import { useT } from "@/shared/lib/i18n/client";
 
 /** "ยืนยันคำถาม" of the question-link page: a click, never the page load, confirms the address (spec 2 §6). */
-export function VerifyButton({ questionRef }: { questionRef: string }) {
+export function VerifyButton({ questionRef }: { /** the decoded `<id>.<signature>`: encoded here for the URL */ questionRef: string }) {
   const t = useT();
   const router = useRouter();
   const [state, setState] = useState<"idle" | "working">("idle");
@@ -16,7 +16,7 @@ export function VerifyButton({ questionRef }: { questionRef: string }) {
     setState("working");
     setFailed(false);
     try {
-      const response = await fetch(`/api/v1/public/questions/${questionRef}/verify`, { method: "POST" });
+      const response = await fetch(`/api/v1/public/questions/${encodeURIComponent(questionRef)}/verify`, { method: "POST" });
       if (!response.ok) throw new Error("verify failed");
       router.refresh();
     } catch {

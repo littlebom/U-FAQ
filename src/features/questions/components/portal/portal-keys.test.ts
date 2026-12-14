@@ -14,8 +14,8 @@ const FILES = [
   "src/app/[locale]/questions/[ref]/page.tsx",
 ];
 
-/** `t("key")`, `translate(locale, "key")` and the quoted values of a key map ("ask.error.x"). */
-const KEY = /\b(?:t|translate\([^,]+,)\s*\(?\s*"([a-z][\w.]+)"|:\s*"((?:ask|qtrack)\.[\w.]+)"/g;
+/** `t("key")`, `translate(locale, "key")`, `setProblem("key")` and the quoted values of a key map ("ask.error.x"). */
+const KEY = /\b(?:t|translate\([^,]+,|setProblem)\s*\(?\s*"([a-z][\w.]+)"|:\s*"((?:ask|qtrack)\.[\w.]+)"/g;
 
 describe("the Portal pages of the question system", () => {
   it("use only message keys that exist", () => {
@@ -24,6 +24,11 @@ describe("the Portal pages of the question system", () => {
       return [...text.matchAll(KEY)].map((match) => match[1] ?? match[2]).filter((key) => !(key in UI_MESSAGES)).map((key) => `${file}: ${key}`);
     });
     expect(missing).toEqual([]);
+  });
+
+  it("see the keys given to setProblem", () => {
+    const keys = [...'setProblem("ask.error.name", "name")'.matchAll(KEY)].map((match) => match[1] ?? match[2]);
+    expect(keys).toEqual(["ask.error.name"]);
   });
 
   it("have a message for every status an asker can see", () => {
