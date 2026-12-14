@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("better-auth/next-js", async (importOriginal) => ({
@@ -10,10 +9,11 @@ vi.mock("@/shared/lib/email/email.queue", () => ({ enqueueEmail: vi.fn(() => Pro
 import { POST as askRoute } from "@/app/api/v1/public/questions/route";
 import { GET as fileRoute } from "@/app/api/v1/public/questions/[ref]/attachments/[attachmentId]/route";
 import { POST as verifyRoute } from "@/app/api/v1/public/questions/[ref]/verify/route";
-import { refOfQuestion } from "@/features/questions/server";
+import { askEmailLimitKey, refOfQuestion } from "@/features/questions/server";
 import { saveQuestionSettings } from "@/features/settings/server";
 import { enqueueEmail } from "@/shared/lib/email/email.queue";
 import { prisma } from "@/shared/lib/infra/prisma";
+import { RATE_LIMIT_KEY_PREFIX } from "@/shared/lib/infra/rate-limit";
 import { redis } from "@/shared/lib/infra/redis";
 import { resetContent, signedIn } from "./content-helpers";
 
@@ -69,8 +69,7 @@ const download = (ref: string, attachmentId: string, from = ip()) =>
  * that a second run within the hour does not meet 429. Every other address and client in this file is random.
  */
 async function resetAccountAskLimit() {
-  const hash = createHash("sha256").update("user@example.com").digest("hex").slice(0, 32);
-  const keys = await redis!.keys(`rl:ask-email:${hash}:*`);
+  const keys = await redis!.keys(`${RATE_LIMIT_KEY_PREFIX}${askEmailLimitKey("user@example.com")}:*`);
   if (keys.length > 0) await redis!.del(...keys);
 }
 
@@ -178,6 +177,21 @@ describe("POST /api/v1/public/questions", () => {
     expect(await prisma.question.count()).toBe(0);
   });
 
+  it("spends the hourly quota only on a question that is otherwise valid", async () => {
+    const from = ip();
+    for (let n = 0; n < 5; n += 1) expect((await ask(fields(), { from, files: [{ name: "a.png", bytes: EXE }] })).status).toBe(422);
+    for (let n = 0; n < 5; n += 1) expect((await ask(fields(), { from })).status).toBe(201);
+  });
+
+  it("refuses the 21st attempt within ten minutes from one client, even when every attempt is invalid", async () => {
+    const from = ip();
+    for (let n = 0; n < 20; n += 1) expect((await ask(fields({ title: "สั้น" }), { from })).status).toBe(422);
+    const refused = await ask(fields({ title: "สั้น" }), { from });
+    expect(refused.status).toBe(429);
+    expect(await code(refused)).toBe("RATE_LIMITED");
+    expect(Number(refused.headers.get("Retry-After"))).toBeGreaterThan(0);
+  });
+
   it("allows five questions an hour from one client and three from one address", async () => {
     const from = ip();
     for (let n = 0; n < 5; n += 1) expect((await ask(fields(), { from })).status).toBe(201);
@@ -237,7 +251,9 @@ describe("GET /api/v1/public/questions/[ref]/attachments/[attachmentId]", () => 
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/png");
     expect(res.headers.get("content-length")).toBe(String(PNG.length));
-    expect(res.headers.get("content-disposition")).toBe(`attachment; filename*=UTF-8''${encodeURIComponent("ใบสมัคร.png")}`);
+    expect(res.headers.get("content-disposition")).toBe(
+      "attachment; filename=\"_______.png\"; filename*=UTF-8''%E0%B9%83%E0%B8%9A%E0%B8%AA%E0%B8%A1%E0%B8%B1%E0%B8%84%E0%B8%A3.png",
+    );
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(PNG);
@@ -249,5 +265,12 @@ describe("GET /api/v1/public/questions/[ref]/attachments/[attachmentId]", () => 
     await ask(fields());
     const other = await prisma.question.findFirstOrThrow({ where: { id: { not: row.id } } });
     expect((await download(refOfQuestion(other.id), file.id)).status).toBe(404);
+  });
+
+  it("escapes ' ( ) in the encoded name and gives an ASCII fallback (RFC 5987)", async () => {
+    await ask(fields(), { files: [{ name: "it's (draft).png", bytes: PNG }] });
+    const row = await prisma.question.findFirstOrThrow({ include: { attachments: true } });
+    const res = await download(refOfQuestion(row.id), row.attachments[0].id);
+    expect(res.headers.get("content-disposition")).toBe("attachment; filename=\"it_s__draft_.png\"; filename*=UTF-8''it%27s%20%28draft%29.png");
   });
 });

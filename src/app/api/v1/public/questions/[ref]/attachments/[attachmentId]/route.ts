@@ -3,6 +3,14 @@ import { checkLinkLimit, openAskerAttachment, questionIdOfRef } from "@/features
 import { fail } from "@/shared/lib/utils/api-response";
 import { errors, handleApiError } from "@/shared/lib/utils/errors";
 
+/** RFC 5987 `filename*` value: encodeURIComponent leaves ' ( ) * as they are, and the RFC forbids them there. */
+function rfc5987(name: string): string {
+  return encodeURIComponent(name).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+}
+
+/** The plain `filename` for clients that ignore `filename*`: ASCII letters, digits, dot, dash and underscore only. */
+const asciiFallback = (name: string): string => name.replace(/[^A-Za-z0-9._-]/g, "_");
+
 type Context = { params: Promise<{ ref: string; attachmentId: string }> };
 
 /**
@@ -25,7 +33,7 @@ export async function GET(request: Request, { params }: Context) {
       headers: {
         "Content-Type": file.mimeType,
         "Content-Length": String(file.size),
-        "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
+        "Content-Disposition": `attachment; filename="${asciiFallback(file.fileName)}"; filename*=UTF-8''${rfc5987(file.fileName)}`,
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "private, no-store",
       },

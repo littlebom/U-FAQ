@@ -20,6 +20,8 @@ export const UNVERIFIED_DAYS = 7;
 export const SWEEP_UNVERIFIED_EVERY_MS = 24 * 60 * 60_000;
 
 export const QUESTION_LIMITS = {
+  /** every send, valid or not, before the form is read: protects the server, not the desk */
+  askAttempt: { limit: 20, windowSec: 600 },
   askPerIp: { limit: 5, windowSec: 3600 },
   askPerEmail: { limit: 3, windowSec: 3600 },
   suggest: { limit: 30, windowSec: 60 },

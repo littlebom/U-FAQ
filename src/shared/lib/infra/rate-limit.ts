@@ -9,6 +9,9 @@ export interface RateLimitStore {
 
 export type RateLimitResult = { allowed: true } | { allowed: false; retryAfterSec: number; unavailable?: true };
 
+/** Every counter's Redis key is `<prefix><key>:<window>`: the one place the prefix is spelled. */
+export const RATE_LIMIT_KEY_PREFIX = "rl:";
+
 const STORE_TIMEOUT_MS = 500;
 /** How long a caller is told to wait when the counter itself cannot be reached. */
 const UNAVAILABLE_RETRY_SEC = 30;
@@ -43,7 +46,7 @@ export async function hitRateLimit(opts: {
   if (!store) return unavailable("no store", opts.onUnavailable ?? "allow");
   const nowSec = Math.floor((opts.now ?? Date.now()) / 1000);
   const window = Math.floor(nowSec / opts.windowSec);
-  const key = `rl:${opts.key}:${window}`;
+  const key = `${RATE_LIMIT_KEY_PREFIX}${opts.key}:${window}`;
   const timeout = () => new Error("rate limit store timed out");
   try {
     const count = await withTimeout(store.incr(key), STORE_TIMEOUT_MS, timeout);

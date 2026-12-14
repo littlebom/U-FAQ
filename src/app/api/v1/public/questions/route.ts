@@ -1,6 +1,6 @@
 import { requestClientIp } from "@/features/auth/client-ip";
 import { getCurrentUser } from "@/features/auth/server";
-import { askInput, checkAskLimit, checkUploads, createQuestion, MAX_FILE_BYTES, MAX_FILES, MAX_REQUEST_BYTES } from "@/features/questions/server";
+import { askInput, checkAskAttemptLimit, checkAskLimit, checkUploads, createQuestion, MAX_FILE_BYTES, MAX_FILES, MAX_REQUEST_BYTES } from "@/features/questions/server";
 import { getQuestionSettings } from "@/features/settings/server";
 import { assertSameOrigin } from "@/shared/lib/http/origin";
 import { fail, ok } from "@/shared/lib/utils/api-response";
@@ -25,10 +25,22 @@ function precheck(files: File[]): void {
   if (files.some((file) => file.size > MAX_FILE_BYTES)) throw new AppError("FILE_TOO_LARGE", "ไฟล์แนบต้องไม่เกิน 5 MB ต่อไฟล์", 422);
 }
 
+function rateLimited(retryAfterSec: number, unavailable = false): Response {
+  const response = unavailable
+    ? fail("LIMIT_UNAVAILABLE", "ระบบรับคำถามไม่ได้ชั่วคราว กรุณาลองใหม่ภายหลัง", 503)
+    : fail("RATE_LIMITED", "คุณส่งคำถามบ่อยเกินไป กรุณาลองใหม่ภายหลัง", 429);
+  response.headers.set("Retry-After", String(retryAfterSec));
+  return response;
+}
+
 /**
  * Spec 2 §6: send a question, with up to three files. Signed in: OPEN at once. Anonymous (mode OPEN only):
  * PENDING_VERIFY, and the link travels by email only, so the answer is the same whether or not the address has an
  * account.
+ *
+ * The order is the cost order: origin, declared size, a cheap per-client attempt limit before anything is read, then
+ * settings and session, the form, the files, and only then the strict hourly limits, so that a request refused for a
+ * bad field or file never spends the asker's quota.
  */
 export async function POST(request: Request) {
   try {
@@ -39,6 +51,10 @@ export async function POST(request: Request) {
     if (Number(declared) > MAX_REQUEST_BYTES) {
       return fail("TOO_LARGE", "คำขอมีขนาดใหญ่เกินไป แนบไฟล์ได้ไม่เกิน 3 ไฟล์ ไฟล์ละไม่เกิน 5 MB", 413);
     }
+    const ip = requestClientIp(request.headers);
+    const attempt = await checkAskAttemptLimit(ip);
+    if (!attempt.allowed) return rateLimited(attempt.retryAfterSec);
+
     const [{ questionMode }, user] = await Promise.all([getQuestionSettings(), getCurrentUser(request.headers)]);
     if (questionMode === "CLOSED") throw new AppError("QUESTIONS_CLOSED", "ขณะนี้ปิดรับคำถาม", 403);
     if (questionMode === "LOGIN" && !user) throw new AppError("LOGIN_REQUIRED", "กรุณาเข้าสู่ระบบก่อนส่งคำถาม", 403);
@@ -51,18 +67,13 @@ export async function POST(request: Request) {
     }
     const input = askInput(!user).parse(text);
 
-    const limit = await checkAskLimit(requestClientIp(request.headers), user ? user.email.toLowerCase() : input.email!);
-    if (!limit.allowed) {
-      const response = limit.unavailable
-        ? fail("LIMIT_UNAVAILABLE", "ระบบรับคำถามไม่ได้ชั่วคราว กรุณาลองใหม่ภายหลัง", 503)
-        : fail("RATE_LIMITED", "คุณส่งคำถามบ่อยเกินไป กรุณาลองใหม่ภายหลัง", 429);
-      response.headers.set("Retry-After", String(limit.retryAfterSec));
-      return response;
-    }
-
+    // formData() has already buffered the files: reading their bytes here costs nothing more.
     const files = form.getAll("files").filter((value): value is File => value instanceof File && value.size > 0);
     precheck(files);
     const uploads = checkUploads(await Promise.all(files.map(async (file) => ({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }))));
+
+    const limit = await checkAskLimit(ip, user ? user.email.toLowerCase() : input.email!);
+    if (!limit.allowed) return rateLimited(limit.retryAfterSec, limit.unavailable === true);
 
     const made = await createQuestion(input, uploads, user);
     return ok(made.status === "OPEN" ? { status: made.status, ref: made.ref } : { status: made.status }, { status: 201 });
