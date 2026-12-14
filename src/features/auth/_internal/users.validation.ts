@@ -14,12 +14,12 @@ const email = z.string().trim().toLowerCase().pipe(z.email().max(320));
 export const addStaffInput = z.strictObject({
   email,
   name: z.string().trim().min(1).max(100).optional(),
-  role: z.enum(["STAFF", "ADMIN"]),
+  role: z.enum(["STAFF", "SUPERVISOR", "ADMIN"]),
 });
 
 export const updateUserInput = z
   .strictObject({
-    role: z.enum(["USER", "STAFF", "ADMIN"]).optional(),
+    role: z.enum(["USER", "STAFF", "SUPERVISOR", "ADMIN"]).optional(),
     isActive: z.boolean().optional(),
   })
   .refine((value) => value.role !== undefined || value.isActive !== undefined, { message: "nothing to update" });

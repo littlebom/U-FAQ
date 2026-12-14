@@ -3,7 +3,7 @@ import type { Locale } from "@/shared/lib/i18n/config";
 
 /** The same four states as the articles feature's IndexStatus (the `IndexStatus` enum of prisma/schema.prisma). */
 export type IndexState = "READY" | "PENDING" | "FAILED" | "NONE";
-export type UserRole = "USER" | "STAFF" | "ADMIN";
+export type UserRole = "USER" | "STAFF" | "SUPERVISOR" | "ADMIN";
 
 /** Why an article is in the "needs action" list (plan 1G decision 3). Every group is counted per article. */
 export type NeedKind = "noEnglish" | "aiDraft" | "indexFailed";

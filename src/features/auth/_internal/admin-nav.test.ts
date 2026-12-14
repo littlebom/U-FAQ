@@ -69,6 +69,10 @@ describe("navGroupsFor", () => {
     expect(groups.map((group) => group.id)).toEqual(["overview", "content"]);
     expect(groups.flatMap((group) => group.items).some((item) => item.adminOnly)).toBe(false);
   });
+
+  it("gives a SUPERVISOR the same groups as STAFF", () => {
+    expect(navGroupsFor("SUPERVISOR")).toEqual(navGroupsFor("STAFF"));
+  });
 });
 
 describe("badgeText", () => {

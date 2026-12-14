@@ -72,6 +72,7 @@ test("an admin sees the overview: figures, what needs action, the index, recent 
   const users = page.getByTestId("dash-users");
   await expect(users).toContainText("เฉพาะ ADMIN");
   await expect(users.getByTestId("dash-users-ADMIN").locator("dd")).toHaveText(/^[1-9][\d,]*$/);
+  await expect(users.getByTestId("dash-users-SUPERVISOR").locator("dd")).toHaveText(/^[\d,]+$/);
   await expect(users.getByRole("link", { name: "จัดการผู้ใช้" })).toHaveAttribute("href", "/admin/users");
 
   // "See all" opens the article list with the same filter.

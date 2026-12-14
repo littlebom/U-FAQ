@@ -6,7 +6,7 @@ import { wholeNumber } from "../_internal/format";
 import type { UserCounts, UserRole } from "../_internal/types";
 import { Card, CARD_LINK } from "./card";
 
-const ROLES: readonly UserRole[] = ["ADMIN", "STAFF", "USER"];
+const ROLES: readonly UserRole[] = ["ADMIN", "SUPERVISOR", "STAFF", "USER"];
 
 /** "ผู้ใช้": counts only, never a name or an email. The page draws it for an ADMIN alone (spec §5). */
 export function UsersCard({ users, locale }: { users: UserCounts; locale: Locale }) {
@@ -19,7 +19,7 @@ export function UsersCard({ users, locale }: { users: UserCounts; locale: Locale
       title={t("dash.users.title")}
       aside={<span className="rounded-[6px] bg-soft px-2 py-0.5 text-tag font-bold text-ink-2">{t("dash.users.adminOnly")}</span>}
     >
-      <dl aria-label={t("dash.users.active")} className="grid grid-cols-3 gap-3">
+      <dl aria-label={t("dash.users.active")} className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {ROLES.map((role) => (
           // The term comes first in the markup and the number shows above it.
           <div key={role} className="flex flex-col-reverse rounded-[12px] bg-soft px-4 py-3" data-testid={`dash-users-${role}`}>

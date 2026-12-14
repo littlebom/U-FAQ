@@ -8,7 +8,10 @@ import type { Role } from "../../_internal/policies";
 import type { AdminUser, AdminUserList, UserRoleFilter } from "../../_internal/user-types";
 import { USERS_API, userErrorKey, userListPath } from "../../_internal/user-view";
 
-const ROLES: readonly Role[] = ["USER", "STAFF", "ADMIN"];
+const ROLES: readonly Role[] = ["USER", "STAFF", "SUPERVISOR", "ADMIN"];
+/** The roles a person can be added with: adding never makes a USER. */
+type StaffRole = Exclude<Role, "USER">;
+const STAFF_ROLE_OPTIONS: readonly StaffRole[] = ["STAFF", "SUPERVISOR", "ADMIN"];
 const FILTERS: readonly UserRoleFilter[] = ["staff", "user", "all"];
 
 type View = { filter: UserRoleFilter; q: string };
@@ -30,7 +33,7 @@ export function UserManager({ initial, meId }: { initial: AdminUserList; meId: s
   const [shown, setShown] = useState<View>({ filter: "staff", q: "" });
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
-  const [role, setRole] = useState<"STAFF" | "ADMIN">("STAFF");
+  const [role, setRole] = useState<StaffRole>("STAFF");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -130,9 +133,12 @@ export function UserManager({ initial, meId }: { initial: AdminUserList; meId: s
           </div>
           <div className="field">
             <label htmlFor={roleId}>{t("users.field.role")}</label>
-            <select id={roleId} className="select" value={role} onChange={(event) => setRole(event.target.value as "STAFF" | "ADMIN")}>
-              <option value="STAFF">{t("account.role.STAFF")}</option>
-              <option value="ADMIN">{t("account.role.ADMIN")}</option>
+            <select id={roleId} className="select" value={role} onChange={(event) => setRole(event.target.value as StaffRole)}>
+              {STAFF_ROLE_OPTIONS.map((option) => (
+                <option key={option} value={option}>
+                  {t(`account.role.${option}`)}
+                </option>
+              ))}
             </select>
           </div>
         </div>

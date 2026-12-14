@@ -28,6 +28,8 @@ ADMIN_PASSWORD='choose-a-long-password' npm run admin:create -- --email you@exam
 npm run dev
 ```
 
+`UPLOAD_DIR` (optional) is where question attachments are stored; the default is `.local-services/uploads`.
+
 Open http://localhost:3010 (`npm run dev` serves port 3010; 3000 is left to other projects). Mail sent in development is at http://localhost:8026.
 
 Run the worker in a second terminal:
@@ -64,6 +66,9 @@ zone, holds every time written back then a few hours early (in Bangkok: 7). That
 `publishedAt` and `createdAt` of articles and categories show 7 hours early, sign-in sessions end that much sooner and
 pending email links are void. Nothing is rewritten: sign in again, and save an article to give it a correct time.
 
+`prisma migrate diff` always prints `DROP INDEX "article_chunks_embedding_hnsw"`: the index is hand-written and Prisma
+does not know it. Never copy that line into a migration.
+
 ## Signing in
 
 - Staff and admins: Microsoft 365, when `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID` and `ENTRA_CLIENT_SECRET` are set.
@@ -99,13 +104,20 @@ rest of the admin area keeps working.
 
 Only an admin sees these two pages; staff get "for administrators only" (HTTP 403).
 
-- `/admin/users`: add a staff member by email and role before the person's first Microsoft 365 sign-in, change a role,
-  close or reopen an account. Closing an account signs the person out at once and voids their pending email links;
-  their articles stay. The last active admin cannot be closed or lowered: the app refuses it (409 `LAST_ADMIN`) and so
-  does the database (trigger `ufaq_keep_one_admin`), also for changes made with psql.
+- `/admin/users`: add a person by email as staff, supervisor or admin before their first Microsoft 365 sign-in,
+  change a role, close or reopen an account. Closing an account signs the person out at once and voids their pending
+  email links; their articles stay. The last active admin cannot be closed or lowered: the app refuses it (409
+  `LAST_ADMIN`) and so does the database (trigger `ufaq_keep_one_admin`), also for changes made with psql.
 - `/admin/settings`: the site name in Thai and English (empty: the built-in name), the contact email, and the privacy
   policy shown at `/th/privacy` and `/en/privacy`. English may be empty; the Thai text is then shown with a notice.
   The values are three rows of the `settings` table and take effect at once, with no restart.
+- Roles: `USER` < `STAFF` < `SUPERVISOR` < `ADMIN`. Only an admin manages users and settings. The question pages
+  arrive with plans 2B to 2D; until then a supervisor has exactly the rights of staff. Once they ship, a supervisor will
+  also see every question, hand questions to staff, review answers and close questions (spec 2).
+- `/admin/settings`, card "ระบบคำถาม" in Thai, "Questions" in English: who will be allowed to ask (`OPEN` everyone,
+  `LOGIN` signed-in people, `CLOSED` no one; the default is `CLOSED`) and whether a supervisor will review answers
+  written by staff before they are sent. Two more rows of the `settings` table (`questionMode`, `answerReview`), saved
+  on their own. They are stored now, but nothing reads them until the question pages of plans 2B to 2D arrive.
 
 ## Content
 

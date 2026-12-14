@@ -7,6 +7,7 @@ export const MESSAGES: Record<string, Message> = {
   "account.role": { th: "บทบาท", en: "Role" },
   "account.role.USER": { th: "ผู้ใช้ทั่วไป", en: "User" },
   "account.role.STAFF": { th: "เจ้าหน้าที่", en: "Staff" },
+  "account.role.SUPERVISOR": { th: "หัวหน้างาน", en: "Supervisor" },
   "account.role.ADMIN": { th: "ผู้ดูแลระบบ", en: "Administrator" },
   "account.name": { th: "ชื่อที่แสดง", en: "Display name" },
   "account.save": { th: "บันทึก", en: "Save" },

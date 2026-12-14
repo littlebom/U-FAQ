@@ -40,7 +40,45 @@ enum AiFeature {
 enum Role {
   USER
   STAFF
+  SUPERVISOR
   ADMIN
+}
+
+enum QuestionStatus {
+  PENDING_VERIFY
+  OPEN
+  ASSIGNED
+  IN_REVIEW
+  ANSWERED
+  CLOSED
+}
+
+enum QuestionCloseReason {
+  SPAM
+  DUPLICATE
+  OUT_OF_SCOPE
+  OTHER
+}
+
+enum QuestionEmailStatus {
+  NONE
+  PENDING
+  SENT
+  FAILED
+}
+
+enum QuestionEventType {
+  CREATED
+  VERIFIED
+  ASSIGNED
+  SUBMITTED
+  RETURNED
+  ANSWERED
+  CLOSED
+  UNASSIGNED
+  EMAIL_FAILED
+  EMAIL_RESENT
+  CONVERTED
 }
 
 model Category {
@@ -54,6 +92,7 @@ model Category {
 
   translations CategoryTranslation[]
   articles     Article[]
+  questions    Question[]
 
   @@map("categories")
 }
@@ -79,19 +118,21 @@ model Article {
   type             ArticleType @default(FAQ)
   sortOrder        Int         @default(0) @map("sort_order")
   viewCount        Int         @default(0) @map("view_count")
-  // The question this article was converted from. The foreign key is added with the questions table (spec 2).
+  // The question this article was converted from (spec 2 §8). A deleted question leaves the article in place.
   sourceQuestionId String?     @map("source_question_id") @db.Uuid
   createdById      String?     @map("created_by_id") @db.Uuid
   createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz()
 
-  category     Category?            @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  createdBy    User?                @relation("ArticleCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  translations ArticleTranslation[]
+  category       Category?            @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  createdBy      User?                @relation("ArticleCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  sourceQuestion Question?            @relation(fields: [sourceQuestionId], references: [id], onDelete: SetNull)
+  translations   ArticleTranslation[]
 
   @@index([categoryId])
   @@index([type])
   @@index([createdById])
+  @@index([sourceQuestionId])
   @@map("articles")
 }
 
@@ -148,6 +189,91 @@ model ArticleChunk {
   @@index([articleId])
   @@index([locale])
   @@map("article_chunks")
+}
+
+// ── Questions (spec 2 §4) ───────────────────────────────────────────────────────────────────────────────────
+// Private between the asker and the staff. Deleting the asker's account deletes their questions (cascade); deleting a
+// staff account keeps the questions and empties the columns that named them (set null).
+
+model Question {
+  id                String               @id @default(uuid()) @db.Uuid
+  number            Int                  @unique @default(autoincrement()) // the reference people read: #1234
+  status            QuestionStatus
+  locale            Locale // the Portal language when it was asked: the language of emails to the asker
+  title             String               @db.VarChar(200)
+  body              String               @db.Text // plain text, never HTML
+  categoryId        String?              @map("category_id") @db.Uuid
+  askerName         String               @map("asker_name") @db.VarChar(100)
+  askerEmail        String               @map("asker_email") @db.VarChar(320) // always lowercase
+  userId            String?              @map("user_id") @db.Uuid
+  verifiedAt        DateTime?            @map("verified_at") @db.Timestamptz()
+  assignedToId      String?              @map("assigned_to_id") @db.Uuid
+  assignedById      String?              @map("assigned_by_id") @db.Uuid
+  assignedAt        DateTime?            @map("assigned_at") @db.Timestamptz()
+  answerHtml        String?              @map("answer_html") @db.Text // sanitized HTML: the draft, then the answer
+  answeredById      String?              @map("answered_by_id") @db.Uuid
+  answeredAt        DateTime?            @map("answered_at") @db.Timestamptz()
+  reviewNote        String?              @map("review_note") @db.VarChar(1000)
+  closedReason      QuestionCloseReason? @map("closed_reason")
+  closedNote        String?              @map("closed_note") @db.VarChar(1000)
+  closedById        String?              @map("closed_by_id") @db.Uuid
+  closedAt          DateTime?            @map("closed_at") @db.Timestamptz()
+  answerEmailStatus QuestionEmailStatus  @default(NONE) @map("answer_email_status")
+  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt         DateTime             @updatedAt @map("updated_at") @db.Timestamptz()
+
+  category    Category?            @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  user        User?                @relation("QuestionAsker", fields: [userId], references: [id], onDelete: Cascade)
+  assignedTo  User?                @relation("QuestionAssignedTo", fields: [assignedToId], references: [id], onDelete: SetNull)
+  assignedBy  User?                @relation("QuestionAssignedBy", fields: [assignedById], references: [id], onDelete: SetNull)
+  answeredBy  User?                @relation("QuestionAnsweredBy", fields: [answeredById], references: [id], onDelete: SetNull)
+  closedBy    User?                @relation("QuestionClosedBy", fields: [closedById], references: [id], onDelete: SetNull)
+  attachments QuestionAttachment[]
+  events      QuestionEvent[]
+  articles    Article[]
+
+  @@index([status, createdAt])
+  @@index([assignedToId, status])
+  @@index([userId, createdAt])
+  @@index([askerEmail])
+  @@index([categoryId])
+  @@index([assignedById])
+  @@index([answeredById])
+  @@index([closedById])
+  @@map("questions")
+}
+
+model QuestionAttachment {
+  id         String   @id @default(uuid()) @db.Uuid
+  questionId String   @map("question_id") @db.Uuid
+  fileName   String   @map("file_name") @db.VarChar(150)
+  mimeType   String   @map("mime_type") @db.VarChar(100) // the type the server detected, never the one the sender claimed
+  size       Int
+  storageKey String   @unique @map("storage_key") @db.VarChar(100)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId])
+  @@map("question_attachments")
+}
+
+model QuestionEvent {
+  id         String            @id @default(uuid()) @db.Uuid
+  questionId String            @map("question_id") @db.Uuid
+  actorId    String?           @map("actor_id") @db.Uuid // null: the asker or the system
+  type       QuestionEventType
+  note       String?           @db.VarChar(1000)
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt  DateTime          @updatedAt @map("updated_at") @db.Timestamptz()
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  actor    User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([questionId, createdAt])
+  @@index([actorId])
+  @@map("question_events")
 }
 
 model Setting {
@@ -208,6 +334,12 @@ model User {
   accounts            Account[]
   articlesCreated     Article[]            @relation("ArticleCreatedBy")
   translationsUpdated ArticleTranslation[] @relation("TranslationUpdatedBy")
+  questionsAsked      Question[]           @relation("QuestionAsker")
+  questionsAssigned   Question[]           @relation("QuestionAssignedTo")
+  questionsHandedOut  Question[]           @relation("QuestionAssignedBy")
+  questionsAnswered   Question[]           @relation("QuestionAnsweredBy")
+  questionsClosed     Question[]           @relation("QuestionClosedBy")
+  questionEvents      QuestionEvent[]
 
   @@index([role, isActive])
   @@map("users")

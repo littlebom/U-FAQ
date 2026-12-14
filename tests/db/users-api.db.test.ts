@@ -7,6 +7,7 @@ vi.mock("better-auth/next-js", async (importOriginal) => ({
 }));
 
 import { GET as meRoute } from "@/app/api/v1/admin/me/route";
+import { GET as settingsRoute } from "@/app/api/v1/admin/settings/route";
 import { GET as listRoute, POST as addRoute } from "@/app/api/v1/admin/users/route";
 import { PATCH as patchRoute } from "@/app/api/v1/admin/users/[id]/route";
 import { prisma } from "@/shared/lib/infra/prisma";
@@ -159,5 +160,46 @@ describe("PATCH /api/v1/admin/users/[id]", () => {
     expect((await patch("not-a-uuid", cookie, { isActive: false })).status).toBe(404);
     expect((await patch(userId, cookie, {})).status).toBe(422);
     expect((await patch(userId, cookie, { email: "new@example.com" })).status).toBe(422);
+  });
+});
+
+describe("the SUPERVISOR role (spec 2 §2)", () => {
+  it("is staff for /admin, and is refused where only an ADMIN may go", async () => {
+    const { cookie } = await signedIn("SUPERVISOR");
+    const me = await meRoute(apiRequest("GET", "/api/v1/admin/me", { cookie }));
+    expect(me.status).toBe(200);
+    expect(await me.json()).toMatchObject({ data: { role: "SUPERVISOR" } });
+    expect((await listRoute(apiRequest("GET", PATH, { cookie }))).status).toBe(403);
+    expect((await settingsRoute(apiRequest("GET", "/api/v1/admin/settings", { cookie }))).status).toBe(403);
+  });
+
+  it("an ADMIN adds a SUPERVISOR, and moves a person to and from the role", async () => {
+    const { cookie } = await signedIn("ADMIN");
+    const added = await addRoute(apiRequest("POST", PATH, { cookie, body: { email: "head@example.com", role: "SUPERVISOR" } }));
+    expect(added.status).toBe(201);
+    const { data } = (await added.json()) as { data: { id: string; role: string } };
+    expect(data.role).toBe("SUPERVISOR");
+
+    expect((await patch(data.id, cookie, { role: "STAFF" })).status).toBe(200);
+    expect((await patch(data.id, cookie, { role: "SUPERVISOR" })).status).toBe(200);
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: data.id } })).toMatchObject({ role: "SUPERVISOR" });
+  });
+
+  it("refuses to lower the last active ADMIN to SUPERVISOR", async () => {
+    const { cookie, userId } = await signedIn("ADMIN");
+
+    const res = await patch(userId, cookie, { role: "SUPERVISOR" });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ success: false, error: { code: "LAST_ADMIN" } });
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: userId } })).toMatchObject({ role: "ADMIN", isActive: true });
+  });
+
+  it("lists ADMINs, then SUPERVISORs, then STAFF", async () => {
+    const { cookie } = await signedIn("ADMIN");
+    await signedIn("STAFF");
+    await signedIn("SUPERVISOR");
+    await signedIn("USER");
+    const body = await (await listRoute(apiRequest("GET", PATH, { cookie }))).json();
+    expect(body.data.users.map((user: { role: string }) => user.role)).toEqual(["ADMIN", "SUPERVISOR", "STAFF"]);
   });
 });

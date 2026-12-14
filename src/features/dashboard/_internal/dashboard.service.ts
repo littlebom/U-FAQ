@@ -186,7 +186,7 @@ async function usage(now: Date): Promise<DashboardData["usage"]> {
 async function userCounts(): Promise<UserCounts> {
   const rows = await prisma.$queryRaw<Array<{ role: UserRole; is_active: boolean; n: number }>>`
     SELECT role::text AS role, is_active, count(*)::int AS n FROM users GROUP BY 1, 2`;
-  const counts: UserCounts = { active: { USER: 0, STAFF: 0, ADMIN: 0 }, closed: 0 };
+  const counts: UserCounts = { active: { USER: 0, STAFF: 0, SUPERVISOR: 0, ADMIN: 0 }, closed: 0 };
   for (const row of rows) {
     if (row.is_active) counts.active[row.role] += row.n;
     else counts.closed += row.n;

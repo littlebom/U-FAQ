@@ -8,6 +8,8 @@ const schema = z.object({
   SMTP_HOST: z.string().min(1),
   SMTP_PORT: z.coerce.number().int().positive(),
   MAIL_FROM: z.string().min(1),
+  /** where uploaded files are kept; absent: .local-services/uploads (development) */
+  UPLOAD_DIR: z.string().min(1).optional(),
 });
 
 export type AppEnv = z.infer<typeof schema>;

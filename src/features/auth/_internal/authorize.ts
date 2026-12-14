@@ -9,7 +9,11 @@ export interface CurrentUser {
   locale: Locale;
 }
 
-export const STAFF_ROLES: readonly Role[] = ["STAFF", "ADMIN"];
+/** Everyone who works in /admin: content is theirs to manage (spec 1 §5, spec 2 §2). */
+export const STAFF_ROLES: readonly Role[] = ["STAFF", "SUPERVISOR", "ADMIN"];
+
+/** Who sees every question, hands questions out, reviews answers and closes questions (spec 2 §2). */
+export const QUESTION_MANAGER_ROLES: readonly Role[] = ["SUPERVISOR", "ADMIN"];
 
 /** Who manages users and settings (spec §5). */
 export const ADMIN_ROLES: readonly Role[] = ["ADMIN"];

@@ -10,6 +10,7 @@ describe("magicLinkAllowed", () => {
   it("refuses staff, admins and inactive accounts", () => {
     expect(magicLinkAllowed({ role: "STAFF", isActive: true })).toBe(false);
     expect(magicLinkAllowed({ role: "ADMIN", isActive: true })).toBe(false);
+    expect(magicLinkAllowed({ role: "SUPERVISOR", isActive: true })).toBe(false);
     expect(magicLinkAllowed({ role: "USER", isActive: false })).toBe(false);
   });
 });

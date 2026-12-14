@@ -15,14 +15,16 @@ vi.mock("@/shared/lib/i18n/server", () => ({ getCookieLocale: vi.fn(async () => 
 
 import { requireAdminPage, requireStaffPage } from "./page-guard";
 
-const user = (role: "USER" | "STAFF" | "ADMIN") => ({ id: "u1", name: "N", email: "n@example.com", role, locale: "th" as const });
+const user = (role: "USER" | "STAFF" | "SUPERVISOR" | "ADMIN") => ({ id: "u1", name: "N", email: "n@example.com", role, locale: "th" as const });
 
 beforeEach(() => mocks.getCurrentUser.mockReset());
 
 describe("requireStaffPage", () => {
-  it("returns the user for STAFF and ADMIN", async () => {
+  it("returns the user for STAFF, SUPERVISOR and ADMIN", async () => {
     mocks.getCurrentUser.mockResolvedValue(user("STAFF"));
     await expect(requireStaffPage("/admin")).resolves.toMatchObject({ role: "STAFF" });
+    mocks.getCurrentUser.mockResolvedValue(user("SUPERVISOR"));
+    await expect(requireStaffPage("/admin")).resolves.toMatchObject({ role: "SUPERVISOR" });
     mocks.getCurrentUser.mockResolvedValue(user("ADMIN"));
     await expect(requireStaffPage("/admin")).resolves.toMatchObject({ role: "ADMIN" });
   });
@@ -46,8 +48,10 @@ describe("requireAdminPage", () => {
     await expect(requireAdminPage("/admin/users")).resolves.toMatchObject({ role: "ADMIN" });
   });
 
-  it("answers forbidden to STAFF and to a USER", async () => {
+  it("answers forbidden to STAFF, a SUPERVISOR and a USER", async () => {
     mocks.getCurrentUser.mockResolvedValue(user("STAFF"));
+    await expect(requireAdminPage("/admin/users")).rejects.toThrow("FORBIDDEN");
+    mocks.getCurrentUser.mockResolvedValue(user("SUPERVISOR"));
     await expect(requireAdminPage("/admin/users")).rejects.toThrow("FORBIDDEN");
     mocks.getCurrentUser.mockResolvedValue(user("USER"));
     await expect(requireAdminPage("/admin/users")).rejects.toThrow("FORBIDDEN");

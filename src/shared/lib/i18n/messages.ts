@@ -10,6 +10,7 @@ import { MESSAGES as search } from "./messages/search";
 import { MESSAGES as users } from "./messages/users";
 import { MESSAGES as settings } from "./messages/settings";
 import { MESSAGES as dashboard } from "./messages/dashboard";
+import { MESSAGES as questions } from "./messages/questions";
 
 /**
  * UI message dictionary (Thai / English): the one source of system UI strings. Not for content (articles, categories),
@@ -32,4 +33,5 @@ export const UI_MESSAGES: Record<string, Message> = {
   ...users,
   ...settings,
   ...dashboard,
+  ...questions,
 };
