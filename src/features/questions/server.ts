@@ -4,7 +4,7 @@ import "server-only";
 export { QUESTION_LIMITS, SUGGEST_LIMIT, SUGGEST_MIN_CHARS } from "./_internal/constants";
 export { checkAskLimit, checkLinkLimit, checkSuggestLimit } from "./_internal/rate-limit";
 export { askerStatus, type AskerQuestion, type AskerStatus } from "./_internal/asker-view";
-export { MAX_REQUEST_BYTES } from "./_internal/constants";
+export { MAX_FILE_BYTES, MAX_FILES, MAX_REQUEST_BYTES } from "./_internal/constants";
 export { checkUploads, type CheckedUpload } from "./_internal/file-type";
 export { askInput, type AskInput } from "./_internal/validation";
 export { createQuestion, getAskerQuestion, openAskerAttachment, questionIdOfRef, questionUrl, refOfQuestion, verifyQuestion } from "./_internal/ask.service";

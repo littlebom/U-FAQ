@@ -1,0 +1,69 @@
+import { requestClientIp } from "@/features/auth/client-ip";
+import { getCurrentUser } from "@/features/auth/server";
+import { askInput, checkAskLimit, checkUploads, createQuestion, MAX_FILE_BYTES, MAX_FILES, MAX_REQUEST_BYTES } from "@/features/questions/server";
+import { getQuestionSettings } from "@/features/settings/server";
+import { assertSameOrigin } from "@/shared/lib/http/origin";
+import { fail, ok } from "@/shared/lib/utils/api-response";
+import { AppError, errors, handleApiError } from "@/shared/lib/utils/errors";
+
+const TEXT_FIELDS = ["title", "body", "categoryId", "locale", "name", "email"] as const;
+
+async function readForm(request: Request): Promise<FormData> {
+  try {
+    return await request.formData();
+  } catch {
+    throw errors.badRequest("เนื้อหาของคำขอไม่ใช่แบบฟอร์มที่ถูกต้อง");
+  }
+}
+
+/**
+ * Count and size from the form's own metadata, before any file is read into memory. The same codes as checkUploads,
+ * which still checks the bytes themselves.
+ */
+function precheck(files: File[]): void {
+  if (files.length > MAX_FILES) throw new AppError("TOO_MANY_FILES", "แนบไฟล์ได้ไม่เกิน 3 ไฟล์", 422);
+  if (files.some((file) => file.size > MAX_FILE_BYTES)) throw new AppError("FILE_TOO_LARGE", "ไฟล์แนบต้องไม่เกิน 5 MB ต่อไฟล์", 422);
+}
+
+/**
+ * Spec 2 §6: send a question, with up to three files. Signed in: OPEN at once. Anonymous (mode OPEN only):
+ * PENDING_VERIFY, and the link travels by email only, so the answer is the same whether or not the address has an
+ * account.
+ */
+export async function POST(request: Request) {
+  try {
+    assertSameOrigin(request, process.env.APP_URL ?? "");
+    if (Number(request.headers.get("content-length") ?? 0) > MAX_REQUEST_BYTES) {
+      return fail("TOO_LARGE", "คำขอมีขนาดใหญ่เกินไป แนบไฟล์ได้ไม่เกิน 3 ไฟล์ ไฟล์ละไม่เกิน 5 MB", 413);
+    }
+    const [{ questionMode }, user] = await Promise.all([getQuestionSettings(), getCurrentUser(request.headers)]);
+    if (questionMode === "CLOSED") throw new AppError("QUESTIONS_CLOSED", "ขณะนี้ปิดรับคำถาม", 403);
+    if (questionMode === "LOGIN" && !user) throw new AppError("LOGIN_REQUIRED", "กรุณาเข้าสู่ระบบก่อนส่งคำถาม", 403);
+
+    const form = await readForm(request);
+    const text: Record<string, string> = {};
+    for (const name of TEXT_FIELDS) {
+      const value = form.get(name);
+      if (typeof value === "string" && value !== "") text[name] = value;
+    }
+    const input = askInput(!user).parse(text);
+
+    const limit = await checkAskLimit(requestClientIp(request.headers), user ? user.email.toLowerCase() : input.email!);
+    if (!limit.allowed) {
+      const response = limit.unavailable
+        ? fail("LIMIT_UNAVAILABLE", "ระบบรับคำถามไม่ได้ชั่วคราว กรุณาลองใหม่ภายหลัง", 503)
+        : fail("RATE_LIMITED", "คุณส่งคำถามบ่อยเกินไป กรุณาลองใหม่ภายหลัง", 429);
+      response.headers.set("Retry-After", String(limit.retryAfterSec));
+      return response;
+    }
+
+    const files = form.getAll("files").filter((value): value is File => value instanceof File && value.size > 0);
+    precheck(files);
+    const uploads = checkUploads(await Promise.all(files.map(async (file) => ({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }))));
+
+    const made = await createQuestion(input, uploads, user);
+    return ok(made.status === "OPEN" ? { status: made.status, ref: made.ref } : { status: made.status }, { status: 201 });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
