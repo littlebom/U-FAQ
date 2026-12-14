@@ -178,6 +178,10 @@ export const MESSAGES: Record<string, Message> = {
   "desk.review.return": { th: "ส่งกลับ", en: "Return" },
   "desk.review.returned": { th: "ส่งกลับแล้ว", en: "Returned." },
   "desk.review.noteRequired": { th: "กรุณาเขียนหมายเหตุก่อนส่งกลับ", en: "Please write a note before returning." },
+  "desk.review.writerGone": {
+    th: "ผู้เขียนคำตอบไม่อยู่แล้ว: มอบหมายผู้ตอบใหม่ หรืออนุมัติคำตอบนี้",
+    en: "The writer is no longer on staff: assign someone else, or approve this answer.",
+  },
   "desk.close.title": { th: "ปิดคำถามโดยไม่ตอบ", en: "Close without an answer" },
   "desk.close.reason": { th: "เหตุผล", en: "Reason" },
   "desk.close.reason.SPAM": { th: "สแปม", en: "Spam" },
@@ -200,6 +204,10 @@ export const MESSAGES: Record<string, Message> = {
   "desk.email.FAILED": { th: "ส่งไม่สำเร็จ ผู้ถามยังไม่ได้รับอีเมล", en: "Not sent: the asker has not received the email" },
   "desk.email.resend": { th: "ส่งอีเมลอีกครั้ง", en: "Send the email again" },
   "desk.email.resent": { th: "ส่งเข้าคิวอีกครั้งแล้ว", en: "Queued again." },
+  "desk.email.stale": {
+    th: "ส่งค้างนานผิดปกติ ผู้ถามอาจยังไม่ได้รับอีเมล",
+    en: "Sending has taken unusually long: the asker may not have received the email",
+  },
   "desk.timeline.title": { th: "ประวัติ", en: "History" },
   "desk.event.CREATED": { th: "ผู้ถามส่งคำถาม", en: "The asker sent the question" },
   "desk.event.VERIFIED": { th: "ผู้ถามยืนยันอีเมล", en: "The asker confirmed the email address" },

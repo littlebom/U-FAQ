@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ApiCallError } from "@/shared/lib/http/admin-fetch";
 import { UI_MESSAGES } from "@/shared/lib/i18n/messages";
-import { answerToAdopt, approveBody, DESK_ERROR_KEYS, deskErrorKey } from "./desk-api";
+import { approveBody, DESK_ERROR_KEYS, deskErrorKey, initialAnswer, saved, seeServer, typed } from "./desk-api";
 
 const ROOT = join(import.meta.dirname, "../../../../..");
 
@@ -59,21 +59,38 @@ describe("the desk pages of the question system", () => {
   });
 });
 
-describe("answerToAdopt", () => {
-  it("takes a new server answer when nothing was typed since the last one", () => {
-    expect(answerToAdopt({ server: "<p>new</p>", adopted: "<p>old</p>", dirty: false, force: false })).toBe("<p>new</p>");
+describe("the answer editor's state", () => {
+  const v1 = "<p>v1</p>";
+
+  it("save v2 while the page still shows v1: nothing is taken, the typed v2 stays, no remount", () => {
+    const typedV2 = typed(initialAnswer(v1), "<p>v2 </p>");
+    const afterSave = saved(typedV2);
+    expect(afterSave).toEqual({ answer: "<p>v2 </p>", lastSeenServer: v1, dirty: false, revision: 0 });
+    expect(seeServer(afterSave, v1, false)).toBe(afterSave);
   });
 
-  it("keeps what was typed when the person has changed the answer", () => {
-    expect(answerToAdopt({ server: "<p>new</p>", adopted: "<p>old</p>", dirty: true, force: false })).toBeNull();
+  it("then the refreshed v2' (sanitized) arrives and nothing was typed: it is taken", () => {
+    const afterSave = saved(typed(initialAnswer(v1), "<p>v2 </p>"));
+    expect(seeServer(afterSave, "<p>v2</p>", false)).toEqual({ answer: "<p>v2</p>", lastSeenServer: "<p>v2</p>", dirty: false, revision: 1 });
   });
 
-  it("does nothing when the server still has the answer last taken", () => {
-    expect(answerToAdopt({ server: "<p>old</p>", adopted: "<p>old</p>", dirty: false, force: false })).toBeNull();
+  it("never takes a server answer over typing, but notes it as seen", () => {
+    const typing = typed(initialAnswer(v1), "<p>mine</p>");
+    const next = seeServer(typing, "<p>theirs</p>", false);
+    expect(next).toEqual({ answer: "<p>mine</p>", lastSeenServer: "<p>theirs</p>", dirty: true, revision: 0 });
+    // once saved, the answer already seen is not taken later either
+    const afterSave = saved(next);
+    expect(seeServer(afterSave, "<p>theirs</p>", false)).toBe(afterSave);
   });
 
-  it("takes the server answer after this person's own action, typed or not", () => {
-    expect(answerToAdopt({ server: "<p>old</p>", adopted: "<p>old</p>", dirty: true, force: true })).toBe("<p>old</p>");
+  it("does nothing while the server answer is unchanged", () => {
+    const state = initialAnswer(v1);
+    expect(seeServer(state, v1, false)).toBe(state);
+  });
+
+  it("after this person's own action, takes the refreshed server answer even over typing", () => {
+    const typing = typed(initialAnswer(v1), "<p>mine</p>");
+    expect(seeServer(typing, v1, true)).toEqual({ answer: v1, lastSeenServer: v1, dirty: false, revision: 1 });
   });
 });
 

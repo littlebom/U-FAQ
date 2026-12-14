@@ -59,7 +59,12 @@ export async function reportEmailOutcome(job: SendEmailJob, outcome: EmailOutcom
   }
 }
 
-/** BullMQ calls `failed` after every attempt; only the last one is final. */
+/**
+ * BullMQ calls `failed` after every attempt; only the last one is final. A job can also end before its last attempt
+ * (stalled more often than BullMQ allows, or thrown as UnrecoverableError): this says "not final" for it, so its
+ * outcome is never reported and the question's email stays PENDING. The questions feature covers that case: a PENDING
+ * older than EMAIL_PENDING_STALE_MS is offered for sending again at the desk.
+ */
 export function isFinalFailure(job: { attemptsMade: number; opts: { attempts?: number } } | undefined): boolean {
   return job !== undefined && job.attemptsMade >= (job.opts.attempts ?? 1);
 }
@@ -89,21 +94,27 @@ export async function enqueueEmail(job: SendEmailJob): Promise<void> {
   });
 }
 
+/** The worker's `failed` listener: every attempt is logged; only the final one is reported. */
+export async function onEmailJobFailed(job: { data: SendEmailJob; attemptsMade: number; opts: { attempts?: number } } | undefined, err: Error): Promise<void> {
+  logger.error("send-email failed", {
+    component: "email",
+    template: job?.data.template,
+    attempt: job?.attemptsMade,
+    ...errFields(err),
+  });
+  if (job && isFinalFailure(job)) await reportEmailOutcome(job.data, "failed");
+}
+
+/** The worker's `completed` listener. */
+export const onEmailJobCompleted = (job: { data: SendEmailJob }): Promise<void> => reportEmailOutcome(job.data, "sent");
+
 export function startEmailWorker(): void {
   emailQueue.startWorker({
     shutdownName: "email-worker",
     options: { concurrency: 5 },
     process: (job) => processEmailJob(job.data),
-    onFailed: (job, err) => {
-      logger.error("send-email failed", {
-        component: "email",
-        template: job?.data.template,
-        attempt: job?.attemptsMade,
-        ...errFields(err),
-      });
-      if (job && isFinalFailure(job)) void reportEmailOutcome(job.data, "failed");
-    },
-    onCompleted: (job) => reportEmailOutcome(job.data, "sent"),
+    onFailed: (job, err) => void onEmailJobFailed(job, err),
+    onCompleted: onEmailJobCompleted,
     logs: {
       noRedis: ["email worker not started: REDIS_URL is not set"],
       started: ["email worker started"],

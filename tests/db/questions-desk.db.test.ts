@@ -46,6 +46,10 @@ const question = (data: Partial<Parameters<typeof prisma.question.create>[0]["da
   });
 const rowOf = (id: string) => prisma.question.findUniqueOrThrow({ where: { id } });
 const statusOf = async (id: string) => (await rowOf(id)).status;
+/** The version token the question page sends with approve and return (`DeskQuestion.updatedAt`). */
+const seenOf = async (id: string) => (await rowOf(id)).updatedAt.toISOString();
+const ageBy = (id: string, minutes: number) =>
+  prisma.$executeRaw`UPDATE questions SET updated_at = now() - make_interval(mins => ${minutes}) WHERE id = ${id}::uuid`;
 const eventsOf = async (id: string) => (await prisma.questionEvent.findMany({ where: { questionId: id }, orderBy: { createdAt: "asc" } })).map((e) => e.type);
 const templatesTo = (address: string) => sent.mock.calls.filter(([job]) => job.to === address).map(([job]) => job.template);
 const jobTo = (address: string) => sent.mock.calls.find(([job]) => job.to === address)?.[0];
@@ -172,6 +176,23 @@ describe("assign", () => {
     expect(row.assignedToId).toBe(choice.get(events.at(-1)!.actorId!));
     expect(row.assignedToId).toBe(choice.get(row.assignedById!));
   });
+
+  it("of two reassignments of an ASSIGNED question at the same moment, exactly one succeeds and the other gets 409", async () => {
+    const headA = await person("head-a", "SUPERVISOR");
+    const headB = await person("head-b", "SUPERVISOR");
+    const first = await person("first", "STAFF");
+    const one = await person("one", "STAFF");
+    const two = await person("two", "STAFF");
+    const q = await question({ status: "ASSIGNED", assignedToId: first.id, assignedAt: new Date() });
+
+    const results = await Promise.allSettled([assignQuestion(headA, q.id, one.id), assignQuestion(headB, q.id, two.id)]);
+
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    const rejected = results.filter((result) => result.status === "rejected");
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0].reason).toMatchObject({ statusCode: 409, code: "QUESTION_CONFLICT" });
+    expect(await eventsOf(q.id)).toEqual(["ASSIGNED"]);
+  });
 });
 
 describe("draft and submit", () => {
@@ -264,6 +285,14 @@ describe("draft and submit", () => {
     expect(await eventsOf(q.id)).toEqual([]);
   });
 
+  it("checks who may submit before what was submitted: a supervisor who is not the assignee gets 403 for an empty answer", async () => {
+    const staff = await person("writer", "STAFF");
+    const head = await person("head", "SUPERVISOR");
+    const q = await question({ status: "ASSIGNED", assignedToId: staff.id });
+    await expect(submitAnswer(head, q.id, "<p> </p>")).rejects.toMatchObject({ statusCode: 403 });
+    expect(await statusOf(q.id)).toBe("ASSIGNED");
+  });
+
   it("of two submits at the same moment, one succeeds and one gets 409; one ANSWERED event and one email", async () => {
     const staff = await person("writer", "STAFF");
     const q = await question({ status: "ASSIGNED", assignedToId: staff.id });
@@ -297,7 +326,7 @@ describe("review", () => {
     const staff = await person("writer", "STAFF");
     const q = await question({ status: "IN_REVIEW", assignedToId: staff.id, answeredById: staff.id, answerHtml: "<p>ร่าง</p>" });
 
-    await approveAnswer(head, q.id);
+    await approveAnswer(head, q.id, await seenOf(q.id));
 
     const row = await rowOf(q.id);
     expect(row).toMatchObject({ status: "ANSWERED", answeredById: staff.id, answerHtml: "<p>ร่าง</p>", answerEmailStatus: "PENDING" });
@@ -308,7 +337,7 @@ describe("review", () => {
     expect(jobTo(ASKER)).toMatchObject({ questionId: q.id, vars: { answerHtml: "<p>ร่าง</p>" } });
 
     const corrected = await question({ status: "IN_REVIEW", assignedToId: staff.id, answeredById: staff.id, answerHtml: "<p>ร่าง</p>" });
-    await approveAnswer(head, corrected.id, '<p onclick="x()">แก้แล้ว</p><script>1</script>');
+    await approveAnswer(head, corrected.id, await seenOf(corrected.id), '<p onclick="x()">แก้แล้ว</p><script>1</script>');
     expect(await rowOf(corrected.id)).toMatchObject({ status: "ANSWERED", answerHtml: "<p>แก้แล้ว</p>", answeredById: staff.id });
   });
 
@@ -318,7 +347,7 @@ describe("review", () => {
     const staff = await person("writer", "STAFF");
     const q = await question({ status: "IN_REVIEW", assignedToId: staff.id, answeredById: staff.id, answerHtml: "<p>ร่าง</p>" });
 
-    await returnAnswer(head, q.id, "เพิ่มเวลาทำการ");
+    await returnAnswer(head, q.id, await seenOf(q.id), "เพิ่มเวลาทำการ");
 
     expect(await rowOf(q.id)).toMatchObject({ status: "ASSIGNED", reviewNote: "เพิ่มเวลาทำการ", assignedToId: staff.id });
     const events = await prisma.questionEvent.findMany({ where: { questionId: q.id } });
@@ -333,8 +362,9 @@ describe("review", () => {
     const staff = await person("writer", "STAFF");
     const q = await question({ status: "IN_REVIEW", assignedToId: staff.id, answeredById: staff.id, answerHtml: "<p>ร่าง</p>" });
 
-    await expect(approveAnswer(staff, q.id)).rejects.toMatchObject({ statusCode: 403 });
-    await expect(returnAnswer(staff, q.id, "ไม่")).rejects.toMatchObject({ statusCode: 403 });
+    const seen = await seenOf(q.id);
+    await expect(approveAnswer(staff, q.id, seen)).rejects.toMatchObject({ statusCode: 403 });
+    await expect(returnAnswer(staff, q.id, seen, "ไม่")).rejects.toMatchObject({ statusCode: 403 });
     expect(await statusOf(q.id)).toBe("IN_REVIEW");
   });
 
@@ -345,7 +375,8 @@ describe("review", () => {
     const staff = await person("writer", "STAFF");
     const q = await question({ status: "IN_REVIEW", assignedToId: staff.id, answeredById: staff.id, answerHtml: "<p>ร่าง</p>" });
 
-    const results = await Promise.allSettled([approveAnswer(headA, q.id), returnAnswer(headB, q.id, "แก้")]);
+    const seen = await seenOf(q.id);
+    const results = await Promise.allSettled([approveAnswer(headA, q.id, seen), returnAnswer(headB, q.id, seen, "แก้")]);
 
     expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
     const rejected = results.filter((result) => result.status === "rejected");
@@ -354,6 +385,76 @@ describe("review", () => {
     const events = await eventsOf(q.id);
     expect(events).toHaveLength(1);
     expect(await statusOf(q.id)).toBe(events[0] === "ANSWERED" ? "ANSWERED" : "ASSIGNED");
+  });
+
+  it("approve or return from a page older than the answer (returned and sent again since): 409, nothing changes, no email", async () => {
+    await review(true);
+    const headA = await person("head-a", "SUPERVISOR");
+    const headB = await person("head-b", "SUPERVISOR");
+    const staff = await person("writer", "STAFF");
+    const q = await question({ status: "IN_REVIEW", assignedToId: staff.id, answeredById: staff.id, answerHtml: "<p>v1</p>" });
+    const stale = await seenOf(q.id);
+    await returnAnswer(headB, q.id, stale, "แก้");
+    await submitAnswer(staff, q.id, "<p>v2</p>");
+    const before = await eventsOf(q.id);
+    sent.mockClear();
+
+    await expect(approveAnswer(headA, q.id, stale)).rejects.toMatchObject({ statusCode: 409, code: "QUESTION_CONFLICT" });
+    await expect(approveAnswer(headA, q.id, stale, "<p>v1 แก้แล้ว</p>")).rejects.toMatchObject({ statusCode: 409, code: "QUESTION_CONFLICT" });
+    await expect(returnAnswer(headA, q.id, stale, "อีกที")).rejects.toMatchObject({ statusCode: 409, code: "QUESTION_CONFLICT" });
+
+    expect(await rowOf(q.id)).toMatchObject({ status: "IN_REVIEW", answerHtml: "<p>v2</p>", answerEmailStatus: "NONE" });
+    expect(await eventsOf(q.id)).toEqual(before);
+    expect(sent).not.toHaveBeenCalled();
+
+    const fresh = (await getDeskQuestion(headA, q.id)).updatedAt;
+    expect(fresh).toBe(await seenOf(q.id));
+    await approveAnswer(headA, q.id, fresh);
+    expect(await rowOf(q.id)).toMatchObject({ status: "ANSWERED", answerHtml: "<p>v2</p>" });
+    expect(templatesTo(ASKER)).toEqual(["question-answered"]);
+  });
+
+  it("return with a fresh page works after a stale one was refused", async () => {
+    await review(true);
+    const head = await person("head", "SUPERVISOR");
+    const staff = await person("writer", "STAFF");
+    const q = await question({ status: "IN_REVIEW", assignedToId: staff.id, answeredById: staff.id, answerHtml: "<p>v1</p>" });
+    const stale = await seenOf(q.id);
+    await returnAnswer(head, q.id, stale, "แก้");
+    await submitAnswer(staff, q.id, "<p>v2</p>");
+
+    await expect(returnAnswer(head, q.id, stale, "อีกที")).rejects.toMatchObject({ statusCode: 409 });
+    await returnAnswer(head, q.id, await seenOf(q.id), "อีกที");
+    expect(await rowOf(q.id)).toMatchObject({ status: "ASSIGNED", reviewNote: "อีกที" });
+  });
+
+  it("return refuses an answer whose writer has left (inactive, or no assignee): 422, nothing changes; approve still works", async () => {
+    await review(true);
+    const head = await person("head", "SUPERVISOR");
+    const gone = await person("gone", "STAFF", { isActive: false });
+    const writer = await person("writer", "STAFF");
+    const inactive = await question({ status: "IN_REVIEW", assignedToId: gone.id, answeredById: gone.id, answerHtml: "<p>คำตอบ</p>" });
+    const nobody = await question({ status: "IN_REVIEW", assignedToId: null, answeredById: null, answerHtml: "<p>คำตอบ</p>" });
+    const present = await question({ status: "IN_REVIEW", assignedToId: writer.id, answeredById: writer.id, answerHtml: "<p>คำตอบ</p>" });
+
+    for (const q of [inactive, nobody]) {
+      await expect(returnAnswer(head, q.id, await seenOf(q.id), "แก้")).rejects.toMatchObject({ statusCode: 422, code: "ASSIGNEE_INVALID" });
+      expect(await rowOf(q.id)).toMatchObject({ status: "IN_REVIEW", reviewNote: null });
+      expect(await eventsOf(q.id)).toEqual([]);
+      const view = await getDeskQuestion(head, q.id);
+      expect(view.writerGone).toBe(true);
+      expect(view.can).toMatchObject({ approve: true, return: false });
+    }
+    expect(sent).not.toHaveBeenCalled();
+    const view = await getDeskQuestion(head, present.id);
+    expect(view.writerGone).toBe(false);
+    expect(view.can).toMatchObject({ approve: true, return: true });
+
+    for (const q of [inactive, nobody]) {
+      await approveAnswer(head, q.id, await seenOf(q.id));
+      expect(await statusOf(q.id)).toBe("ANSWERED");
+    }
+    expect(templatesTo(ASKER)).toEqual(["question-answered", "question-answered"]);
   });
 });
 
@@ -428,8 +529,11 @@ describe("email status", () => {
     const toFail = await question({ status: "ANSWERED", answerEmailStatus: "PENDING" });
     const none = await question({ status: "CLOSED", answerEmailStatus: "NONE" });
     const done = await question({ status: "ANSWERED", answerEmailStatus: "SENT" });
+    const lateSent = await question({ status: "ANSWERED", answerEmailStatus: "FAILED" });
 
     await recordAnswerEmail(toSend.id, "sent");
+    // a send that succeeded after its failure was reported (a resend's job, or a stalled one) is true news
+    await recordAnswerEmail(lateSent.id, "sent");
     await recordAnswerEmail(toFail.id, "failed");
     for (const id of [none.id, done.id]) {
       await recordAnswerEmail(id, "sent");
@@ -444,6 +548,11 @@ describe("email status", () => {
     expect((await rowOf(done.id)).answerEmailStatus).toBe("SENT");
     expect(await eventsOf(none.id)).toEqual([]);
     expect(await eventsOf(done.id)).toEqual([]);
+    expect((await rowOf(lateSent.id)).answerEmailStatus).toBe("SENT");
+    expect(await eventsOf(lateSent.id)).toEqual([]);
+    // a late "failed" does not undo a FAILED → SENT
+    await recordAnswerEmail(lateSent.id, "failed");
+    expect((await rowOf(lateSent.id)).answerEmailStatus).toBe("SENT");
   });
 
   it("resend: only when FAILED, only a manager, sets PENDING, writes EMAIL_RESENT, queues the email the status owes", async () => {
@@ -469,6 +578,54 @@ describe("email status", () => {
     expect(await eventsOf(closed.id)).toEqual(["EMAIL_RESENT"]);
     expect(templatesTo("closed@example.com")).toEqual(["question-closed"]);
     expect(jobTo("closed@example.com")).toMatchObject({ questionId: closed.id, vars: { note: "ปิดแล้ว" } });
+  });
+
+  it("a PENDING left for more than 10 minutes can be sent again; a fresh PENDING cannot", async () => {
+    const head = await person("head", "SUPERVISOR");
+    const staff = await person("writer", "STAFF");
+    const stuck = await question({ status: "ANSWERED", answerEmailStatus: "PENDING", answeredById: staff.id, answerHtml: "<p>คำตอบ</p>" });
+    const fresh = await question({ status: "ANSWERED", answerEmailStatus: "PENDING", answeredById: staff.id, answerHtml: "<p>คำตอบ</p>", askerEmail: "fresh@example.com" });
+    await ageBy(stuck.id, 11);
+
+    const stuckView = await getDeskQuestion(head, stuck.id);
+    expect(stuckView.can.resend).toBe(true);
+    expect(stuckView.emailFailed).toBe(true);
+    const freshView = await getDeskQuestion(head, fresh.id);
+    expect(freshView.can.resend).toBe(false);
+    expect(freshView.emailFailed).toBe(false);
+    const answered = await listDeskQuestions(head, { tab: "answered", page: 1, unverified: false });
+    expect(answered.data.find((item) => item.id === stuck.id)?.emailFailed).toBe(true);
+    expect(answered.data.find((item) => item.id === fresh.id)?.emailFailed).toBe(false);
+    expect((await getDeskQuestion(staff, stuck.id)).can.resend).toBe(false);
+
+    await expect(resendAnswerEmail(head, fresh.id)).rejects.toMatchObject({ statusCode: 409, code: "QUESTION_CONFLICT" });
+    expect(templatesTo("fresh@example.com")).toEqual([]);
+
+    await resendAnswerEmail(head, stuck.id);
+    expect((await rowOf(stuck.id)).answerEmailStatus).toBe("PENDING");
+    expect(await eventsOf(stuck.id)).toEqual(["EMAIL_RESENT"]);
+    expect(templatesTo(ASKER)).toEqual(["question-answered"]);
+    // the resend made it fresh again
+    expect((await getDeskQuestion(head, stuck.id)).can.resend).toBe(false);
+  });
+
+  it("the resent email carries the stored answer sanitized, whatever the stored html holds", async () => {
+    const head = await person("head", "SUPERVISOR");
+    const q = await question({ status: "ANSWERED", answerEmailStatus: "FAILED", answerHtml: '<p onclick="steal()">ไปที่ชั้น 2</p><script>alert(1)</script>' });
+    await resendAnswerEmail(head, q.id);
+    const html = (jobTo(ASKER)?.vars as { answerHtml: string }).answerHtml;
+    expect(html).toBe("<p>ไปที่ชั้น 2</p>");
+  });
+
+  it("the answer email makes the answer's site-relative links absolute", async () => {
+    const staff = await person("writer", "STAFF");
+    const q = await question({ status: "ASSIGNED", assignedToId: staff.id });
+    await submitAnswer(staff, q.id, '<p>ดู <a href="/th/a/fees">ค่าธรรมเนียม</a> และ <a href="https://other.example/x">ที่อื่น</a></p>');
+    const html = (jobTo(ASKER)?.vars as { answerHtml: string }).answerHtml;
+    expect(html).toContain(`href="${process.env.APP_URL}/th/a/fees"`);
+    expect(html).toContain('href="https://other.example/x"');
+    // the stored answer keeps the link as written
+    expect((await rowOf(q.id)).answerHtml).toContain('href="/th/a/fees"');
   });
 });
 
@@ -506,6 +663,8 @@ describe("reading", () => {
       ["CLOSED", "head", "SPAM"],
     ]);
     expect(seen.can).toEqual({ assign: true, saveDraft: false, submit: false, approve: false, return: false, close: true, resend: false });
+    expect(seen.writerGone).toBe(false);
+    expect(seen.updatedAt).toBe((await rowOf(q.id)).updatedAt.toISOString());
 
     await expect(getDeskQuestion(staff, q.id)).rejects.toMatchObject({ statusCode: 404 });
     await expect(getDeskQuestion(staff, MISSING)).rejects.toMatchObject({ statusCode: 404 });
@@ -517,6 +676,12 @@ describe("reading", () => {
     expect(view.submitGoesTo).toBe("review");
     expect(view.can).toEqual({ assign: false, saveDraft: true, submit: true, approve: false, return: false, close: false, resend: false });
     expect((await getDeskQuestion(head, mine.id)).submitGoesTo).toBe("asker");
+  });
+
+  it("getDeskQuestion gives a stored answer back sanitized", async () => {
+    const head = await person("head", "SUPERVISOR");
+    const q = await question({ status: "ANSWERED", answerHtml: '<p onclick="steal()">ไปที่ <strong>ชั้น 2</strong></p><script>alert(1)</script>' });
+    expect((await getDeskQuestion(head, q.id)).answerHtml).toBe("<p>ไปที่ <strong>ชั้น 2</strong></p>");
   });
 
   it("listDeskQuestions: tabs, search, pages and order", async () => {

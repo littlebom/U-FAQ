@@ -11,7 +11,8 @@ export interface DeskListItem {
   createdAt: string;
   /** the moment the question started waiting in its present state: createdAt, assignedAt, answeredAt or closedAt */
   since: string;
-  emailFailed: boolean; // answerEmailStatus === "FAILED"
+  /** answerEmailStatus is FAILED, or PENDING for longer than EMAIL_PENDING_STALE_MS (the email can be sent again) */
+  emailFailed: boolean;
 }
 
 export interface DeskQuestion extends DeskListItem {
@@ -29,6 +30,10 @@ export interface DeskQuestion extends DeskListItem {
   closedNote: string | null;
   closedAt: string | null;
   answerEmailStatus: "NONE" | "PENDING" | "SENT" | "FAILED";
+  /** when the question last changed (ISO): the page sends it back with approve and return as `seen` */
+  updatedAt: string;
+  /** in review, for a viewer who may approve: the assignee left the desk (gone, closed, or no longer staff), so it cannot be returned */
+  writerGone: boolean;
   events: Array<{ id: string; type: string; note: string | null; actorName: string | null; createdAt: string }>;
   /** what this viewer may do now, from transition(): the page draws only these */
   can: { assign: boolean; saveDraft: boolean; submit: boolean; approve: boolean; return: boolean; close: boolean; resend: boolean };

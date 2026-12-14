@@ -7,7 +7,7 @@ import { BTN_PRIMARY, BTN_SECONDARY, FOCUS_RING } from "@/shared/components/ui";
 import { useT } from "@/shared/lib/i18n/client";
 import { CLOSE_REASONS, NOTE_MAX, type CloseReason } from "../../_internal/desk.validation";
 import type { DeskQuestion } from "../../_internal/desk.types";
-import { adminFetch, answerToAdopt, API, ApiCallError, approveBody, deskErrorKey } from "./desk-api";
+import { adminFetch, API, ApiCallError, approveBody, deskErrorKey, initialAnswer, saved, seeServer, typed } from "./desk-api";
 
 /** TipTap is large: the editor is its own chunk, loaded in the browser only when an answer can be written. */
 const RichTextEditor = dynamic(() => import("@/features/articles/editor").then((m) => m.RichTextEditor), {
@@ -25,9 +25,11 @@ type Assignee = { id: string; name: string; role: string; open: number };
  * The action panels of /admin/questions/[id] (spec 2 §7–§9). Which panels show comes from `question.can`, worked out
  * on the server by transition(): nothing here decides what the viewer may do. After every action the server page is
  * refreshed and the panels redraw from the fresh `question`. This component stays mounted for the whole visit, so the
- * messages and the typed answer survive a refresh (a 409 keeps what was typed). The editor takes a new server answer
- * whenever nothing was typed since the last one it took (`dirty`), and always after this person's own submit, approve,
- * return or assign went through.
+ * messages and the typed answer survive a refresh (a 403, 404 or 409 keeps what was typed). The editor takes a server
+ * answer only when the page brings a new one and nothing was typed (`seeServer` in desk-api.ts); a save never remounts
+ * it. After this person's own submit, approve, return or assign, the server's answer replaces the typed one once the
+ * refreshed question has arrived. Approve and return send the `updatedAt` of the question shown (`seen`): a page older
+ * than the answer is refused, never sent unread.
  */
 export function QuestionDesk({
   question,
@@ -46,16 +48,14 @@ export function QuestionDesk({
   const ids = useId();
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const [refreshing, startRefresh] = useTransition();
-  const [answer, setAnswer] = useState(question.answerHtml ?? "");
-  // The server answer the editor last took, and whether the person has typed since.
-  const [adopted, setAdopted] = useState(question.answerHtml ?? "");
-  const [dirty, setDirty] = useState(false);
+  // What the editor shows, the server answer last seen, whether the person typed since, and the editor's mount number.
+  const [editor, setEditor] = useState(() => initialAnswer(question.answerHtml ?? ""));
+  const { answer, dirty } = editor;
   // Counts the edits typed, so that an action finishing after more typing does not mark that typing as saved.
   const edits = useRef(0);
-  // The editor reads `value` only when it mounts: a new number mounts it again with the server's answer.
-  const [editorRevision, setEditorRevision] = useState(0);
-  // Set after an action whose result should replace the typed answer; applied once the refreshed question has landed.
-  const [resync, setResync] = useState(false);
+  // After an action whose result should replace the typed answer: the `updatedAt` of the question it acted on. The
+  // server's answer is taken once a newer question has arrived (never from the old one, should the refresh fail).
+  const [resyncFrom, setResyncFrom] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -77,28 +77,22 @@ export function QuestionDesk({
   const busy = sending || refreshing;
 
   // Adjusting state to the fresh props during render (not in an effect): take the server's answer when it is new and
-  // nothing was typed, or once the refresh after this person's own action is done.
-  const force = resync && !refreshing;
-  const take = answerToAdopt({ server: question.answerHtml ?? "", adopted, dirty, force });
-  if (take !== null) {
-    if (force) setResync(false);
-    setAnswer(take);
-    setAdopted(take);
-    setDirty(false);
-    setEditorRevision((revision) => revision + 1);
-  }
+  // nothing was typed, or once the question refreshed after this person's own action has arrived.
+  const force = resyncFrom !== null && question.updatedAt !== resyncFrom;
+  if (force) setResyncFrom(null);
+  const seen = seeServer(editor, question.answerHtml ?? "", force);
+  if (seen !== editor) setEditor(seen);
 
   const type = (html: string) => {
     edits.current += 1;
-    setAnswer(html);
-    setDirty(true);
+    setEditor((state) => typed(state, html));
   };
 
   const refresh = () => startRefresh(() => router.refresh());
 
   /**
    * One desk call. `replaceAnswer`: on success the server's answer replaces the typed one (never on an error).
-   * `savesAnswer`: on success the answer that was sent counts as the server's, unless more was typed meanwhile.
+   * `savesAnswer`: on success the typed answer counts as saved (not dirty), unless more was typed meanwhile.
    */
   const act = async (
     run: () => Promise<unknown>,
@@ -106,7 +100,7 @@ export function QuestionDesk({
     { replaceAnswer = false, savesAnswer = false, after }: { replaceAnswer?: boolean; savesAnswer?: boolean; after?: () => void } = {},
   ) => {
     const editsBefore = edits.current;
-    const sentAnswer = answer;
+    const version = question.updatedAt;
     setSending(true);
     setProblem(null);
     setDone(null);
@@ -114,16 +108,14 @@ export function QuestionDesk({
       await run();
       setDone(doneKey);
       after?.();
-      if (savesAnswer && edits.current === editsBefore) {
-        // The server now holds what the editor shows: no remount when the refresh brings it back.
-        setAdopted(sentAnswer);
-        setDirty(false);
-      }
-      if (replaceAnswer) setResync(true);
+      // The server holds what the editor shows: no longer dirty, and no remount (the refresh brings it back sanitized).
+      if (savesAnswer && edits.current === editsBefore) setEditor(saved);
+      if (replaceAnswer) setResyncFrom(version);
       refresh();
     } catch (error) {
       setProblem(deskErrorKey(error));
-      if (error instanceof ApiCallError && error.status === 409) refresh(); // show what the other person did; the typed answer stays
+      // Show what changed meanwhile (taken, moved on, no longer this person's); the typed answer stays.
+      if (error instanceof ApiCallError && [403, 404, 409].includes(error.status)) refresh();
     } finally {
       setSending(false);
     }
@@ -140,7 +132,8 @@ export function QuestionDesk({
   const approve = () => {
     if (!window.confirm(t("desk.review.approveConfirm"))) return;
     // An untouched answer is not sent back: the server sends the stored one, so a stale copy can never overwrite it.
-    void act(() => adminFetch("POST", `${base}/approve`, approveBody(answer, dirty)), "desk.review.approved", { replaceAnswer: true, savesAnswer: true });
+    const body = { seen: question.updatedAt, ...approveBody(answer, dirty) };
+    void act(() => adminFetch("POST", `${base}/approve`, body), "desk.review.approved", { replaceAnswer: true, savesAnswer: true });
   };
   const sendBack = () => {
     const note = returnNote.trim();
@@ -151,7 +144,10 @@ export function QuestionDesk({
       noteRef.current?.focus();
       return;
     }
-    void act(() => adminFetch("POST", `${base}/return`, { note }), "desk.review.returned", { replaceAnswer: true, after: () => setReturnNote("") });
+    void act(() => adminFetch("POST", `${base}/return`, { seen: question.updatedAt, note }), "desk.review.returned", {
+      replaceAnswer: true,
+      after: () => setReturnNote(""),
+    });
   };
   const close = () => {
     if (!window.confirm(t("desk.close.confirm"))) return;
@@ -179,7 +175,7 @@ export function QuestionDesk({
                 </div>
               ) : null}
               <div lang={question.locale}>
-                <RichTextEditor key={editorRevision} value={answer} onChange={type} label={t("desk.answer.editor")} placeholder={t("editor.placeholder")} />
+                <RichTextEditor key={editor.revision} value={answer} onChange={type} label={t("desk.answer.editor")} placeholder={t("editor.placeholder")} />
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 {can.submit ? (
@@ -204,6 +200,11 @@ export function QuestionDesk({
                   </button>
                 ) : null}
               </div>
+              {question.writerGone ? (
+                <p className="text-body text-ink-2" data-testid="desk-writer-gone">
+                  {t("desk.review.writerGone")}
+                </p>
+              ) : null}
               {can.return ? (
                 <div className="flex flex-col gap-2">
                   <label htmlFor={`${ids}-return`} className="text-body font-semibold">
@@ -308,6 +309,11 @@ export function QuestionDesk({
               <p lang={question.locale} className="mt-1 whitespace-pre-wrap text-body [overflow-wrap:anywhere]">
                 {question.closedNote}
               </p>
+              {question.answerEmailStatus === "NONE" ? (
+                <p className="mt-1 text-note text-ink-muted" data-testid="desk-closed-note-hidden">
+                  {t("desk.close.noteHidden")}
+                </p>
+              ) : null}
             </div>
           ) : null}
         </section>
@@ -323,6 +329,11 @@ export function QuestionDesk({
               {t(`desk.email.${question.answerEmailStatus}`)}
             </span>
           </p>
+          {question.answerEmailStatus === "PENDING" && can.resend ? (
+            <p className="text-body text-ink-2" data-testid="desk-email-stale">
+              {t("desk.email.stale")}
+            </p>
+          ) : null}
           {can.resend ? (
             <button
               type="button"

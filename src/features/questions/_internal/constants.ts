@@ -19,6 +19,12 @@ export const SUGGEST_DEBOUNCE_MS = 400;
 export const UNVERIFIED_DAYS = 7;
 export const SWEEP_UNVERIFIED_EVERY_MS = 24 * 60 * 60_000;
 
+/**
+ * An asker's email still "sending" (PENDING) this long after it was queued is taken as lost (spec 2 §10): the desk may
+ * send it again. It covers the jobs whose outcome is never reported (stalled past BullMQ's limit, a worker that is down).
+ */
+export const EMAIL_PENDING_STALE_MS = 10 * 60_000;
+
 export const QUESTION_LIMITS = {
   /** every send, valid or not, before the form is read: protects the server, not the desk */
   askAttempt: { limit: 20, windowSec: 600 },

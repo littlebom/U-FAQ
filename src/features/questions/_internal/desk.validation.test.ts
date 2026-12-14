@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { approveInput, assignInput, closeInput, deskListQuery, draftInput, returnInput, submitInput } from "./desk.validation";
 
 const ID = "0b0f6f0e-0000-4000-8000-000000000001";
+const SEEN = "2026-12-15T08:00:00.000Z";
 
 describe("desk inputs", () => {
   it("reads the list query with defaults, and a number search with or without #", () => {
@@ -20,14 +21,21 @@ describe("desk inputs", () => {
     expect(draftInput.parse({ answerHtml: "" })).toEqual({ answerHtml: "" });
     expect(submitInput.parse({ answerHtml: "<p>a</p>" })).toEqual({ answerHtml: "<p>a</p>" });
     expect(submitInput.safeParse({ answerHtml: "x".repeat(100_001) }).success).toBe(false);
-    expect(approveInput.parse({})).toEqual({});
-    expect(approveInput.parse({ answerHtml: "<p>b</p>" })).toEqual({ answerHtml: "<p>b</p>" });
+    expect(approveInput.parse({ seen: SEEN })).toEqual({ seen: SEEN });
+    expect(approveInput.parse({ seen: SEEN, answerHtml: "<p>b</p>" })).toEqual({ seen: SEEN, answerHtml: "<p>b</p>" });
   });
 
   it("requires a note of 1 to 1,000 characters to return an answer", () => {
-    expect(returnInput.parse({ note: " แก้ย่อหน้าแรก " })).toEqual({ note: "แก้ย่อหน้าแรก" });
-    expect(returnInput.safeParse({ note: "  " }).success).toBe(false);
-    expect(returnInput.safeParse({ note: "x".repeat(1001) }).success).toBe(false);
+    expect(returnInput.parse({ seen: SEEN, note: " แก้ย่อหน้าแรก " })).toEqual({ seen: SEEN, note: "แก้ย่อหน้าแรก" });
+    expect(returnInput.safeParse({ seen: SEEN, note: "  " }).success).toBe(false);
+    expect(returnInput.safeParse({ seen: SEEN, note: "x".repeat(1001) }).success).toBe(false);
+  });
+
+  it("approve and return carry the version of the question the page showed (`seen`), 1 to 40 characters", () => {
+    expect(approveInput.safeParse({}).success).toBe(false);
+    expect(returnInput.safeParse({ note: "แก้" }).success).toBe(false);
+    expect(approveInput.safeParse({ seen: "" }).success).toBe(false);
+    expect(approveInput.safeParse({ seen: "x".repeat(41) }).success).toBe(false);
   });
 
   it("reads a close: a reason, an optional note, and whether to tell the asker", () => {

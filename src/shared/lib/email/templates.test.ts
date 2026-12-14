@@ -111,4 +111,12 @@ describe("renderEmail", () => {
     expect(bare.subject).toBe("Your question #12 was closed");
     expect(bare.text).not.toContain("Message from our staff");
   });
+
+  it("escapes the closing note in the html of question-closed", () => {
+    const vars = { siteName: "U-FAQ", number: 12, title: "ขอใบรับรอง", url: "http://localhost:3000/th/questions/abc.def", note: '<img src=x onerror="alert(1)"> & <b>ตัวหนา</b>' };
+    const { html } = renderEmail({ template: "question-closed", vars }, "th");
+    expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt; &amp; &lt;b&gt;ตัวหนา&lt;/b&gt;");
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("<b>");
+  });
 });

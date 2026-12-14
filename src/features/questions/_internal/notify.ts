@@ -5,6 +5,7 @@ import { enqueueEmail } from "@/shared/lib/email/email.queue";
 import { asLocale, type Locale } from "@/shared/lib/i18n/config";
 import { logger } from "@/shared/lib/infra/logger";
 import { prisma } from "@/shared/lib/infra/prisma";
+import { absoluteLinks } from "./absolute-links";
 import { UNVERIFIED_DAYS } from "./constants";
 
 const appUrl = () => (process.env.APP_URL ?? "").replace(/\/$/, "");
@@ -132,7 +133,8 @@ export async function sendAskerResult(
   const common = { siteName, number: question.number, title: question.title, url: askerUrl(question.locale, ref) };
   const base = { to: question.askerEmail, locale: question.locale, questionId: question.id };
   if (question.status === "ANSWERED") {
-    const answerHtml = sanitizeHtml(question.answerHtml ?? "");
+    // Sanitized first; then the answer's links into the site are made absolute, since an email has no site to be relative to.
+    const answerHtml = absoluteLinks(sanitizeHtml(question.answerHtml ?? ""), appUrl());
     await enqueueEmail({ ...base, template: "question-answered", vars: { ...common, answerHtml, answerText: toPlainText(answerHtml) } });
     return;
   }

@@ -8,6 +8,7 @@ import { logger } from "@/shared/lib/infra/logger";
 import { prisma } from "@/shared/lib/infra/prisma";
 import { AppError, errors } from "@/shared/lib/utils/errors";
 import { openAttachment, refOfQuestion } from "./ask.service";
+import { EMAIL_PENDING_STALE_MS } from "./constants";
 import type { DeskListItem, DeskQuestion } from "./desk.types";
 import { DESK_PAGE_SIZE, type CloseInput, type DeskListQuery } from "./desk.validation";
 import { recordAnswerEmail, registerAnswerEmailStatus } from "./email-status";
@@ -21,6 +22,9 @@ registerAnswerEmailStatus();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const conflict = () => new AppError("QUESTION_CONFLICT", "มีผู้ดำเนินการกับคำถามนี้ไปแล้ว กรุณาโหลดหน้าใหม่", 409);
 const answerRequired = () => new AppError("ANSWER_REQUIRED", "กรุณาเขียนคำตอบก่อนส่ง", 422);
+const writerGone = () => new AppError("ASSIGNEE_INVALID", "ผู้เขียนคำตอบไม่อยู่แล้ว กรุณามอบหมายใหม่หรืออนุมัติ", 422);
+/** Before this moment, an email still PENDING is taken as lost and may be sent again. */
+const staleBefore = () => new Date(Date.now() - EMAIL_PENDING_STALE_MS);
 const errName = (err: unknown) => (err instanceof Error ? err.name : typeof err);
 
 /** The row every action starts from. 404 when it does not exist or this person may not see it. */
@@ -40,10 +44,19 @@ async function load(user: CurrentUser, id: string) {
       answerHtml: true,
       answerEmailStatus: true,
       closedNote: true,
+      updatedAt: true,
     },
   });
   if (!row || !canSeeQuestion(user, row)) throw errors.notFound();
   return row;
+}
+
+/**
+ * Approve and return act on the answer the reviewer read: `seen` is the page's `updatedAt`. A page older than the row
+ * (the answer was returned and sent again since, same status, same assignee) is a conflict, not a silent overwrite.
+ */
+function assertSeen(row: { updatedAt: Date }, seen: string): void {
+  if (row.updatedAt.toISOString() !== seen) throw conflict();
 }
 
 /** transition() decides; a refusal becomes 403 or 409. */
@@ -84,7 +97,11 @@ async function deliver(id: string): Promise<void> {
       where: { id },
       select: { id: true, number: true, title: true, locale: true, askerEmail: true, status: true, answerHtml: true, closedNote: true },
     });
-    if (row.status !== "ANSWERED" && row.status !== "CLOSED") return;
+    // Moved on before the email was queued: nothing to send, but the PENDING must not stay (spec 2 §10).
+    if (row.status !== "ANSWERED" && row.status !== "CLOSED") {
+      await recordAnswerEmail(id, "failed");
+      return;
+    }
     await sendAskerResult({ ...row, status: row.status }, refOfQuestion(id));
   } catch (err) {
     try {
@@ -107,7 +124,7 @@ export async function assignQuestion(user: CurrentUser, id: string, assigneeId: 
   if (!assignee || !assignable(assignee)) throw new AppError("ASSIGNEE_INVALID", "ผู้ตอบที่เลือกไม่พร้อมรับงาน", 422);
   await write(
     id,
-    { status: row.status },
+    { status: row.status, assignedToId: row.assignedToId },
     { status: to, assignedToId: assignee.id, assignedById: user.id, assignedAt: new Date() },
     { type: "ASSIGNED", actorId: user.id },
   );
@@ -127,10 +144,10 @@ export async function saveDraft(user: CurrentUser, id: string, answerHtml: strin
 /** The assignee sends the answer: to the asker at once, or to a supervisor first when review is on for STAFF. */
 export async function submitAnswer(user: CurrentUser, id: string, answerHtml: string): Promise<{ status: "ANSWERED" | "IN_REVIEW" }> {
   const row = await load(user, id);
-  const html = sanitizeHtml(answerHtml);
-  if (toPlainText(html).trim() === "") throw answerRequired();
   const settings = await getQuestionSettings();
   const to = next(row, "submit", user, settings.answerReview);
+  const html = sanitizeHtml(answerHtml);
+  if (toPlainText(html).trim() === "") throw answerRequired();
   const guard = { status: row.status, assignedToId: row.assignedToId };
   if (to === "ANSWERED") {
     await write(
@@ -150,10 +167,11 @@ export async function submitAnswer(user: CurrentUser, id: string, answerHtml: st
 }
 
 /** A supervisor sends an answer in review to the asker, corrected or as it stands. The writer stays the writer. */
-export async function approveAnswer(user: CurrentUser, id: string, answerHtml?: string): Promise<void> {
+export async function approveAnswer(user: CurrentUser, id: string, seen: string, answerHtml?: string): Promise<void> {
   const row = await load(user, id);
   const settings = await getQuestionSettings();
   next(row, "approve", user, settings.answerReview);
+  assertSeen(row, seen);
   const html = sanitizeHtml(answerHtml ?? row.answerHtml ?? "");
   if (toPlainText(html).trim() === "") throw answerRequired();
   await write(
@@ -166,11 +184,23 @@ export async function approveAnswer(user: CurrentUser, id: string, answerHtml?: 
   done("approved", id, user.id);
 }
 
-/** A supervisor sends an answer in review back to its writer with a note. */
-export async function returnAnswer(user: CurrentUser, id: string, note: string): Promise<void> {
+/** The assignee of a question in review can still take it back: they exist, are active and are staff. */
+async function writerPresent(assignedToId: string | null): Promise<boolean> {
+  if (!assignedToId) return false;
+  const writer = await prisma.user.findUnique({ where: { id: assignedToId }, select: { id: true, role: true, isActive: true } });
+  return writer !== null && assignable(writer);
+}
+
+/**
+ * A supervisor sends an answer in review back to its writer with a note. Not when the writer has left the desk: it
+ * would wait, ASSIGNED, for no one (422); the supervisor assigns someone else or approves.
+ */
+export async function returnAnswer(user: CurrentUser, id: string, seen: string, note: string): Promise<void> {
   const row = await load(user, id);
   const settings = await getQuestionSettings();
   const to = next(row, "return", user, settings.answerReview);
+  assertSeen(row, seen);
+  if (!(await writerPresent(row.assignedToId))) throw writerGone();
   await write(id, { status: row.status, assignedToId: row.assignedToId }, { status: to, reviewNote: note }, { type: "RETURNED", actorId: user.id, note });
   if (row.assignedToId) await notifyAssignee(row, row.assignedToId, note, null);
   done("returned", id, user.id);
@@ -199,13 +229,16 @@ export async function closeQuestion(user: CurrentUser, id: string, input: CloseI
   done("closed", id, user.id);
 }
 
-/** Queue again the asker's email that failed. Managers only. */
+/** Queue again the asker's email that failed, or that has been "sending" for too long. Managers only. */
 export async function resendAnswerEmail(user: CurrentUser, id: string): Promise<void> {
   await load(user, id);
   if (!isQuestionManager(user.role)) throw errors.forbidden();
   await write(
     id,
-    { answerEmailStatus: "FAILED", status: { in: ["ANSWERED", "CLOSED"] } },
+    {
+      status: { in: ["ANSWERED", "CLOSED"] },
+      OR: [{ answerEmailStatus: "FAILED" }, { answerEmailStatus: "PENDING", updatedAt: { lt: staleBefore() } }],
+    },
     { answerEmailStatus: "PENDING" },
     { type: "EMAIL_RESENT", actorId: user.id },
   );
@@ -244,11 +277,16 @@ const listSelect = {
   answeredAt: true,
   closedAt: true,
   answerEmailStatus: true,
+  updatedAt: true,
   category: thaiCategory,
   assignedTo: { select: { id: true, name: true } },
 } as const;
 
 type ListRow = Prisma.QuestionGetPayload<{ select: typeof listSelect }>;
+
+/** The asker's email failed, or has been PENDING so long that it is taken as lost: either way it may be sent again. */
+const emailLost = (row: { answerEmailStatus: string; updatedAt: Date }): boolean =>
+  row.answerEmailStatus === "FAILED" || (row.answerEmailStatus === "PENDING" && row.updatedAt < staleBefore());
 
 function listItem(row: ListRow): DeskListItem {
   return {
@@ -257,10 +295,10 @@ function listItem(row: ListRow): DeskListItem {
     title: row.title,
     status: row.status,
     categoryName: thaiName(row.category),
-    assignedTo: row.assignedTo,
+    assignedTo: row.assignedTo ? { id: row.assignedTo.id, name: row.assignedTo.name } : null,
     createdAt: row.createdAt.toISOString(),
     since: sinceOf(row),
-    emailFailed: row.answerEmailStatus === "FAILED",
+    emailFailed: emailLost(row),
   };
 }
 
@@ -271,6 +309,7 @@ export async function getDeskQuestion(user: CurrentUser, id: string): Promise<De
     where: { id },
     select: {
       ...listSelect,
+      assignedTo: { select: { id: true, name: true, role: true, isActive: true } },
       locale: true,
       body: true,
       askerName: true,
@@ -296,6 +335,8 @@ export async function getDeskQuestion(user: CurrentUser, id: string): Promise<De
   const may = (action: QuestionAction) => transition(row, action, actor, settings).ok;
   const submit = transition(row, "submit", actor, settings);
   const goesToReview = submit.ok ? submit.next === "IN_REVIEW" : settings.answerReview && user.role === "STAFF";
+  const writerAway = !row.assignedTo || !assignable(row.assignedTo);
+  const gone = row.status === "IN_REVIEW" && may("approve") && writerAway;
   return {
     ...listItem(row),
     locale: row.locale,
@@ -312,6 +353,8 @@ export async function getDeskQuestion(user: CurrentUser, id: string): Promise<De
     closedNote: row.closedNote,
     closedAt: iso(row.closedAt),
     answerEmailStatus: row.answerEmailStatus,
+    updatedAt: row.updatedAt.toISOString(),
+    writerGone: gone,
     events: row.events.map((event) => ({
       id: event.id,
       type: event.type,
@@ -324,9 +367,9 @@ export async function getDeskQuestion(user: CurrentUser, id: string): Promise<De
       saveDraft: may("saveDraft"),
       submit: submit.ok,
       approve: may("approve"),
-      return: may("return"),
+      return: may("return") && !writerAway,
       close: may("close"),
-      resend: isQuestionManager(user.role) && row.answerEmailStatus === "FAILED",
+      resend: isQuestionManager(user.role) && (row.status === "ANSWERED" || row.status === "CLOSED") && emailLost(row),
     },
     submitGoesTo: goesToReview ? "review" : "asker",
   };

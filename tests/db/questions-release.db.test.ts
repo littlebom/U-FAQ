@@ -109,6 +109,15 @@ describe("staff who leave through the admin users API", () => {
     expect(await rowOf(qLowered.id)).toMatchObject({ status: "OPEN", assignedToId: null });
     expect(await rowOf(qRaised.id)).toMatchObject({ status: "ASSIGNED", assignedToId: raised.id });
     expect(await rowOf(qReopened.id)).toMatchObject({ status: "ASSIGNED", assignedToId: reopened.id });
+    for (const q of [qClosing, qLowered]) {
+      const events = await prisma.questionEvent.findMany({ where: { questionId: q.id } });
+      expect(events.map((event) => [event.type, event.actorId])).toEqual([["UNASSIGNED", null]]);
+    }
+    expect(await prisma.questionEvent.count({ where: { questionId: { in: [qRaised.id, qReopened.id] } } })).toBe(0);
+    // one question-new to the desk (the admin: there is no supervisor) for each question released, none for the others
+    const desk = sent.mock.calls.filter(([job]) => job.template === "question-new");
+    expect(desk.every(([job]) => job.to === "admin@example.com")).toBe(true);
+    expect(desk.map(([job]) => (job.vars as { number?: number }).number).sort()).toEqual([qClosing.number, qLowered.number].sort());
   });
 });
 

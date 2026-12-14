@@ -9,6 +9,8 @@ export type CloseReason = (typeof CLOSE_REASONS)[number];
 
 const answerHtml = z.string().max(ANSWER_MAX);
 const note = z.string().trim().min(1).max(NOTE_MAX);
+/** `DeskQuestion.updatedAt` of the page the reviewer acted on: a page older than the answer is refused (409). */
+const seen = z.string().min(1).max(40);
 
 /** `?tab=&q=&page=&unverified=1` of /admin/questions and of its API. */
 export const deskListQuery = z.object({
@@ -26,7 +28,7 @@ export const assignInput = z.object({ assigneeId: z.uuid() });
 export const draftInput = z.object({ answerHtml });
 export const submitInput = z.object({ answerHtml });
 /** A supervisor may correct the answer while approving it (spec 2 §5). */
-export const approveInput = z.object({ answerHtml: answerHtml.optional() });
-export const returnInput = z.object({ note });
+export const approveInput = z.object({ seen, answerHtml: answerHtml.optional() });
+export const returnInput = z.object({ seen, note });
 export const closeInput = z.object({ reason: z.enum(CLOSE_REASONS), note: note.optional(), notify: z.boolean() });
 export type CloseInput = z.infer<typeof closeInput>;
