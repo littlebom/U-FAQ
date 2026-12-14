@@ -11,8 +11,9 @@ export interface DeskListItem {
   createdAt: string;
   /** the moment the question started waiting in its present state: createdAt, assignedAt, answeredAt or closedAt */
   since: string;
-  /** answerEmailStatus is FAILED, or PENDING for longer than EMAIL_PENDING_STALE_MS (the email can be sent again) */
-  emailFailed: boolean;
+  emailFailed: boolean; // answerEmailStatus === "FAILED"
+  /** answerEmailStatus is PENDING for longer than EMAIL_PENDING_STALE_MS: taken as lost, the email can be sent again */
+  emailStale: boolean;
 }
 
 export interface DeskQuestion extends DeskListItem {

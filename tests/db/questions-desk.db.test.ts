@@ -184,8 +184,22 @@ describe("assign", () => {
     const one = await person("one", "STAFF");
     const two = await person("two", "STAFF");
     const q = await question({ status: "ASSIGNED", assignedToId: first.id, assignedAt: new Date() });
+    // A barrier: the assignee lookup sits between load() and the write, so both calls have read the row before either writes.
+    const findUser = prisma.user.findUnique.bind(prisma.user);
+    let arrived = 0;
+    let release = () => {};
+    const both = new Promise<void>((resolve) => (release = resolve));
+    const barrier = vi.spyOn(prisma.user, "findUnique").mockImplementation((async (args: Parameters<typeof findUser>[0]) => {
+      if (arrived < 2) {
+        arrived += 1;
+        if (arrived === 2) release();
+        await both;
+      }
+      return findUser(args);
+    }) as never);
 
-    const results = await Promise.allSettled([assignQuestion(headA, q.id, one.id), assignQuestion(headB, q.id, two.id)]);
+    const results = await Promise.allSettled([assignQuestion(headA, q.id, one.id), assignQuestion(headB, q.id, two.id)]).finally(() => barrier.mockRestore());
+    expect(arrived).toBe(2);
 
     expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
     const rejected = results.filter((result) => result.status === "rejected");
@@ -589,13 +603,16 @@ describe("email status", () => {
 
     const stuckView = await getDeskQuestion(head, stuck.id);
     expect(stuckView.can.resend).toBe(true);
-    expect(stuckView.emailFailed).toBe(true);
+    expect(stuckView).toMatchObject({ emailFailed: false, emailStale: true });
     const freshView = await getDeskQuestion(head, fresh.id);
     expect(freshView.can.resend).toBe(false);
-    expect(freshView.emailFailed).toBe(false);
+    expect(freshView).toMatchObject({ emailFailed: false, emailStale: false });
     const answered = await listDeskQuestions(head, { tab: "answered", page: 1, unverified: false });
-    expect(answered.data.find((item) => item.id === stuck.id)?.emailFailed).toBe(true);
-    expect(answered.data.find((item) => item.id === fresh.id)?.emailFailed).toBe(false);
+    expect(answered.data.find((item) => item.id === stuck.id)).toMatchObject({ emailFailed: false, emailStale: true });
+    expect(answered.data.find((item) => item.id === fresh.id)).toMatchObject({ emailFailed: false, emailStale: false });
+    const failed = await question({ status: "ANSWERED", answerEmailStatus: "FAILED", answeredById: staff.id });
+    await ageBy(failed.id, 11);
+    expect(await getDeskQuestion(head, failed.id)).toMatchObject({ emailFailed: true, emailStale: false });
     expect((await getDeskQuestion(staff, stuck.id)).can.resend).toBe(false);
 
     await expect(resendAnswerEmail(head, fresh.id)).rejects.toMatchObject({ statusCode: 409, code: "QUESTION_CONFLICT" });
@@ -655,6 +672,7 @@ describe("reading", () => {
       assignedTo: null,
       answerHtml: null,
       emailFailed: false,
+      emailStale: false,
       answerEmailStatus: "NONE",
       attachments: [{ id: file.id, fileName: "photo.png", size: 12 }],
     });

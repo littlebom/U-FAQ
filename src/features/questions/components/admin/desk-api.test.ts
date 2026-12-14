@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ApiCallError } from "@/shared/lib/http/admin-fetch";
 import { UI_MESSAGES } from "@/shared/lib/i18n/messages";
-import { approveBody, DESK_ERROR_KEYS, deskErrorKey, initialAnswer, saved, seeServer, typed } from "./desk-api";
+import { approveBody, DESK_ERROR_KEYS, deskErrorKey, initialAnswer, loadLatest, saved, seenFor, seeServer, typed } from "./desk-api";
 
 const ROOT = join(import.meta.dirname, "../../../../..");
 
@@ -61,36 +61,65 @@ describe("the desk pages of the question system", () => {
 
 describe("the answer editor's state", () => {
   const v1 = "<p>v1</p>";
+  const T1 = "2026-12-15T08:00:00.000Z";
+  const T2 = "2026-12-15T08:05:00.000Z";
+  const T3 = "2026-12-15T08:10:00.000Z";
+  const start = () => initialAnswer(v1, T1);
+
+  it("starts from the server's answer and its version", () => {
+    expect(start()).toEqual({ answer: v1, lastSeenServer: v1, basedOn: T1, dirty: false, behind: false, revision: 0 });
+  });
 
   it("save v2 while the page still shows v1: nothing is taken, the typed v2 stays, no remount", () => {
-    const typedV2 = typed(initialAnswer(v1), "<p>v2 </p>");
-    const afterSave = saved(typedV2);
-    expect(afterSave).toEqual({ answer: "<p>v2 </p>", lastSeenServer: v1, dirty: false, revision: 0 });
-    expect(seeServer(afterSave, v1, false)).toBe(afterSave);
+    const afterSave = saved(typed(start(), "<p>v2 </p>"));
+    expect(afterSave).toMatchObject({ answer: "<p>v2 </p>", lastSeenServer: v1, basedOn: T1, dirty: false, revision: 0 });
+    expect(seeServer(afterSave, v1, T1, false)).toBe(afterSave);
   });
 
-  it("then the refreshed v2' (sanitized) arrives and nothing was typed: it is taken", () => {
-    const afterSave = saved(typed(initialAnswer(v1), "<p>v2 </p>"));
-    expect(seeServer(afterSave, "<p>v2</p>", false)).toEqual({ answer: "<p>v2</p>", lastSeenServer: "<p>v2</p>", dirty: false, revision: 1 });
+  it("then the refreshed v2' (sanitized, different) arrives and nothing was typed: it is taken, basedOn moves", () => {
+    const afterSave = saved(typed(start(), "<p>v2 </p>"));
+    expect(seeServer(afterSave, "<p>v2</p>", T2, false)).toEqual({ answer: "<p>v2</p>", lastSeenServer: "<p>v2</p>", basedOn: T2, dirty: false, behind: false, revision: 1 });
   });
 
-  it("never takes a server answer over typing, but notes it as seen", () => {
-    const typing = typed(initialAnswer(v1), "<p>mine</p>");
-    const next = seeServer(typing, "<p>theirs</p>", false);
-    expect(next).toEqual({ answer: "<p>mine</p>", lastSeenServer: "<p>theirs</p>", dirty: true, revision: 0 });
-    // once saved, the answer already seen is not taken later either
-    const afterSave = saved(next);
-    expect(seeServer(afterSave, "<p>theirs</p>", false)).toBe(afterSave);
+  it("a refreshed answer equal to what the editor shows is noted without a remount (the caret stays)", () => {
+    const afterSave = saved(typed(start(), "<p>v2</p>"));
+    expect(seeServer(afterSave, "<p>v2</p>", T2, false)).toEqual({ answer: "<p>v2</p>", lastSeenServer: "<p>v2</p>", basedOn: T2, dirty: false, behind: false, revision: 0 });
   });
 
-  it("does nothing while the server answer is unchanged", () => {
-    const state = initialAnswer(v1);
-    expect(seeServer(state, v1, false)).toBe(state);
+  it("not dirty, the server changes: adopted, basedOn moves", () => {
+    expect(seeServer(start(), "<p>theirs</p>", T2, false)).toEqual({ answer: "<p>theirs</p>", lastSeenServer: "<p>theirs</p>", basedOn: T2, dirty: false, behind: false, revision: 1 });
+  });
+
+  it("dirty, the server's answer changes: the typing stays, behind, basedOn does not move", () => {
+    const next = seeServer(typed(start(), "<p>mine</p>"), "<p>theirs</p>", T2, false);
+    expect(next).toEqual({ answer: "<p>mine</p>", lastSeenServer: "<p>theirs</p>", basedOn: T1, dirty: true, behind: true, revision: 0 });
+    // a later change of the row that leaves the answer as it is does not clear it
+    expect(seeServer(next, "<p>theirs</p>", T3, false)).toBe(next);
+  });
+
+  it("dirty, the row changes but not its answer: still based on the same answer, basedOn moves, no remount", () => {
+    const typing = typed(start(), "<p>mine</p>");
+    expect(seeServer(typing, v1, T2, false)).toEqual({ ...typing, basedOn: T2 });
+  });
+
+  it("does nothing while the server answer and version are unchanged", () => {
+    const state = start();
+    expect(seeServer(state, v1, T1, false)).toBe(state);
+  });
+
+  it("loadLatest throws the typing away for the server's latest answer", () => {
+    const behind = seeServer(typed(start(), "<p>mine</p>"), "<p>theirs</p>", T2, false);
+    expect(loadLatest(behind, "<p>theirs</p>", T2)).toEqual({ answer: "<p>theirs</p>", lastSeenServer: "<p>theirs</p>", basedOn: T2, dirty: false, behind: false, revision: 1 });
   });
 
   it("after this person's own action, takes the refreshed server answer even over typing", () => {
-    const typing = typed(initialAnswer(v1), "<p>mine</p>");
-    expect(seeServer(typing, v1, true)).toEqual({ answer: v1, lastSeenServer: v1, dirty: false, revision: 1 });
+    expect(seeServer(typed(start(), "<p>mine</p>"), v1, T2, true)).toEqual({ answer: v1, lastSeenServer: v1, basedOn: T2, dirty: false, behind: false, revision: 1 });
+  });
+
+  it("approve and return carry the version the typed answer is based on while dirty, the page's otherwise", () => {
+    const behind = seeServer(typed(start(), "<p>mine</p>"), "<p>theirs</p>", T2, false);
+    expect(seenFor(behind, T2)).toBe(T1);
+    expect(seenFor(start(), T2)).toBe(T2);
   });
 });
 

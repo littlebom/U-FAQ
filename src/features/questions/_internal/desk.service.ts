@@ -284,9 +284,10 @@ const listSelect = {
 
 type ListRow = Prisma.QuestionGetPayload<{ select: typeof listSelect }>;
 
-/** The asker's email failed, or has been PENDING so long that it is taken as lost: either way it may be sent again. */
-const emailLost = (row: { answerEmailStatus: string; updatedAt: Date }): boolean =>
-  row.answerEmailStatus === "FAILED" || (row.answerEmailStatus === "PENDING" && row.updatedAt < staleBefore());
+/** The asker's email has been PENDING so long that it is taken as lost. */
+const emailStale = (row: { answerEmailStatus: string; updatedAt: Date }): boolean => row.answerEmailStatus === "PENDING" && row.updatedAt < staleBefore();
+/** The asker's email failed, or is stale: either way it may be sent again. */
+const emailLost = (row: { answerEmailStatus: string; updatedAt: Date }): boolean => row.answerEmailStatus === "FAILED" || emailStale(row);
 
 function listItem(row: ListRow): DeskListItem {
   return {
@@ -298,7 +299,8 @@ function listItem(row: ListRow): DeskListItem {
     assignedTo: row.assignedTo ? { id: row.assignedTo.id, name: row.assignedTo.name } : null,
     createdAt: row.createdAt.toISOString(),
     since: sinceOf(row),
-    emailFailed: emailLost(row),
+    emailFailed: row.answerEmailStatus === "FAILED",
+    emailStale: emailStale(row),
   };
 }
 

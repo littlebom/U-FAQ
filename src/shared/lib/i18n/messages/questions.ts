@@ -125,6 +125,7 @@ export const MESSAGES: Record<string, Message> = {
   "desk.noCategory": { th: "ไม่ระบุ", en: "None" },
   "desk.noAssignee": { th: "ยังไม่มอบหมาย", en: "Not assigned" },
   "desk.emailFailed": { th: "อีเมลถึงผู้ถามล้มเหลว", en: "Email to the asker failed" },
+  "desk.emailStale": { th: "อีเมลถึงผู้ถามค้างส่ง", en: "Email to the asker is stuck" },
   "desk.empty": { th: "ไม่มีคำถามในกลุ่มนี้", en: "No questions in this group." },
   "desk.pager.label": { th: "หน้าของรายการคำถาม", en: "Pages of the question list" },
   "desk.pager.prev": { th: "ก่อนหน้า", en: "Previous" },
@@ -204,6 +205,11 @@ export const MESSAGES: Record<string, Message> = {
   "desk.email.FAILED": { th: "ส่งไม่สำเร็จ ผู้ถามยังไม่ได้รับอีเมล", en: "Not sent: the asker has not received the email" },
   "desk.email.resend": { th: "ส่งอีเมลอีกครั้ง", en: "Send the email again" },
   "desk.email.resent": { th: "ส่งเข้าคิวอีกครั้งแล้ว", en: "Queued again." },
+  "desk.answer.behind": {
+    th: "มีคำตอบฉบับใหม่กว่าที่คุณกำลังแก้ การส่งจะถูกปฏิเสธจนกว่าคุณจะดูฉบับล่าสุด",
+    en: "There is a newer answer than the one you are editing. Sending is refused until you have looked at the latest one.",
+  },
+  "desk.answer.loadLatest": { th: "ทิ้งที่พิมพ์ไว้และดูฉบับล่าสุด", en: "Discard my edits and show the latest" },
   "desk.email.stale": {
     th: "ส่งค้างนานผิดปกติ ผู้ถามอาจยังไม่ได้รับอีเมล",
     en: "Sending has taken unusually long: the asker may not have received the email",

@@ -107,10 +107,11 @@ export default async function AdminQuestionsPage({ searchParams }: Props) {
                   </td>
                   <td>
                     {row.title}
-                    {current === "mine" || row.emailFailed ? (
+                    {current === "mine" || row.emailFailed || row.emailStale ? (
                       <span className="mt-1.5 flex flex-wrap gap-1.5">
                         {current === "mine" ? <QuestionStatusChip status={row.status} label={t(`desk.status.${row.status}`)} /> : null}
                         {row.emailFailed ? <span className="st bad">{t("desk.emailFailed")}</span> : null}
+                        {row.emailStale ? <span className="st bad">{t("desk.emailStale")}</span> : null}
                       </span>
                     ) : null}
                   </td>

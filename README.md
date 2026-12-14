@@ -163,12 +163,14 @@ account pages ("my questions") and "convert to FAQ" come with step 2D.
 - Closing a staff account, or lowering it to `USER`, returns the questions that person was answering (not those in
   review) to "รอมอบหมาย" with their drafts, and the desk is emailed about them again. A staff member who deletes their
   own account returns their open work the same way. Answers of theirs still in "รอตรวจ" stay there: a supervisor
-  approves them or assigns them to someone else (returning one to its writer is no longer possible).
+  approves them or assigns them to someone else. Returning an answer to its writer is refused only when that writer is
+  no longer on staff (account closed, deleted or lowered to `USER`).
 
 Before switching the mode from `CLOSED` to `OPEN` (or `LOGIN`):
 
 - The worker must be running. Without it the answers are stored but the asker is never told: the email status stays
-  "กำลังส่ง", and after 10 minutes the desk offers "ส่งอีเมลอีกครั้ง".
+  "กำลังส่ง", and after 10 minutes the desk offers "ส่งอีเมลอีกครั้ง". After a long worker outage, an email sent again
+  this way can reach the asker twice: the old job may still run once the worker is back.
 - `APP_URL` must be the public URL of the site: every link in the emails (the asker's link, the desk's links, links
   inside an answer) is built from it.
 - At least one active SUPERVISOR or ADMIN must exist: the desk hears of new questions only by email.

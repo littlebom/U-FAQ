@@ -7,7 +7,7 @@ import { BTN_PRIMARY, BTN_SECONDARY, FOCUS_RING } from "@/shared/components/ui";
 import { useT } from "@/shared/lib/i18n/client";
 import { CLOSE_REASONS, NOTE_MAX, type CloseReason } from "../../_internal/desk.validation";
 import type { DeskQuestion } from "../../_internal/desk.types";
-import { adminFetch, API, ApiCallError, approveBody, deskErrorKey, initialAnswer, saved, seeServer, typed } from "./desk-api";
+import { adminFetch, API, ApiCallError, approveBody, deskErrorKey, initialAnswer, loadLatest, saved, seenFor, seeServer, typed } from "./desk-api";
 
 /** TipTap is large: the editor is its own chunk, loaded in the browser only when an answer can be written. */
 const RichTextEditor = dynamic(() => import("@/features/articles/editor").then((m) => m.RichTextEditor), {
@@ -28,8 +28,10 @@ type Assignee = { id: string; name: string; role: string; open: number };
  * messages and the typed answer survive a refresh (a 403, 404 or 409 keeps what was typed). The editor takes a server
  * answer only when the page brings a new one and nothing was typed (`seeServer` in desk-api.ts); a save never remounts
  * it. After this person's own submit, approve, return or assign, the server's answer replaces the typed one once the
- * refreshed question has arrived. Approve and return send the `updatedAt` of the question shown (`seen`): a page older
- * than the answer is refused, never sent unread.
+ * refreshed question has arrived. Approve and return send `seen`: the `updatedAt` the typed answer is built on (or the
+ * page's, when nothing was typed), so an answer edited from an older one is refused, and a newer answer is never
+ * overwritten or sent unread. When the server's answer changes under typing, the editor is `behind`: sending waits
+ * until the person loads the latest answer.
  */
 export function QuestionDesk({
   question,
@@ -49,7 +51,7 @@ export function QuestionDesk({
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const [refreshing, startRefresh] = useTransition();
   // What the editor shows, the server answer last seen, whether the person typed since, and the editor's mount number.
-  const [editor, setEditor] = useState(() => initialAnswer(question.answerHtml ?? ""));
+  const [editor, setEditor] = useState(() => initialAnswer(question.answerHtml ?? "", question.updatedAt));
   const { answer, dirty } = editor;
   // Counts the edits typed, so that an action finishing after more typing does not mark that typing as saved.
   const edits = useRef(0);
@@ -75,12 +77,14 @@ export function QuestionDesk({
   const assigneeId = assigneeByHand ?? question.assignedTo?.id ?? "";
   // Buttons stay disabled until the refreshed question has landed, not only until the call returns.
   const busy = sending || refreshing;
+  // Sending the answer (or returning it) waits while a newer server answer has not been looked at.
+  const blocked = busy || editor.behind;
 
   // Adjusting state to the fresh props during render (not in an effect): take the server's answer when it is new and
   // nothing was typed, or once the question refreshed after this person's own action has arrived.
   const force = resyncFrom !== null && question.updatedAt !== resyncFrom;
   if (force) setResyncFrom(null);
-  const seen = seeServer(editor, question.answerHtml ?? "", force);
+  const seen = seeServer(editor, question.answerHtml ?? "", question.updatedAt, force);
   if (seen !== editor) setEditor(seen);
 
   const type = (html: string) => {
@@ -132,7 +136,7 @@ export function QuestionDesk({
   const approve = () => {
     if (!window.confirm(t("desk.review.approveConfirm"))) return;
     // An untouched answer is not sent back: the server sends the stored one, so a stale copy can never overwrite it.
-    const body = { seen: question.updatedAt, ...approveBody(answer, dirty) };
+    const body = { seen: seenFor(editor, question.updatedAt), ...approveBody(answer, dirty) };
     void act(() => adminFetch("POST", `${base}/approve`, body), "desk.review.approved", { replaceAnswer: true, savesAnswer: true });
   };
   const sendBack = () => {
@@ -144,7 +148,7 @@ export function QuestionDesk({
       noteRef.current?.focus();
       return;
     }
-    void act(() => adminFetch("POST", `${base}/return`, { seen: question.updatedAt, note }), "desk.review.returned", {
+    void act(() => adminFetch("POST", `${base}/return`, { seen: seenFor(editor, question.updatedAt), note }), "desk.review.returned", {
       replaceAnswer: true,
       after: () => setReturnNote(""),
     });
@@ -174,24 +178,38 @@ export function QuestionDesk({
                   <p className="mt-1 whitespace-pre-wrap text-body [overflow-wrap:anywhere]">{question.reviewNote}</p>
                 </div>
               ) : null}
+              {editor.behind ? (
+                <div className="flex flex-col items-start gap-2 rounded-[12px] border border-line bg-soft px-4 py-3" data-testid="desk-answer-behind">
+                  <p className="text-body">{t("desk.answer.behind")}</p>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setEditor((state) => loadLatest(state, question.answerHtml ?? "", question.updatedAt))}
+                    className={BTN_SECONDARY}
+                    data-testid="desk-load-latest"
+                  >
+                    {t("desk.answer.loadLatest")}
+                  </button>
+                </div>
+              ) : null}
               <div lang={question.locale}>
                 <RichTextEditor key={editor.revision} value={answer} onChange={type} label={t("desk.answer.editor")} placeholder={t("editor.placeholder")} />
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 {can.submit ? (
-                  <button type="button" disabled={busy} onClick={submit} className={BTN_PRIMARY} data-testid="desk-submit">
+                  <button type="button" disabled={blocked} onClick={submit} className={BTN_PRIMARY} data-testid="desk-submit">
                     {question.submitGoesTo === "review" ? t("desk.answer.submitReview") : t("desk.answer.submit")}
                   </button>
                 ) : null}
                 {can.approve ? (
-                  <button type="button" disabled={busy} onClick={approve} className={BTN_PRIMARY} data-testid="desk-approve">
+                  <button type="button" disabled={blocked} onClick={approve} className={BTN_PRIMARY} data-testid="desk-approve">
                     {t("desk.review.approve")}
                   </button>
                 ) : null}
                 {can.saveDraft ? (
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={blocked}
                     onClick={() => void act(() => adminFetch("PUT", `${base}/draft`, { answerHtml: answer }), "desk.answer.saved", { savesAnswer: true })}
                     className={BTN_SECONDARY}
                     data-testid="desk-save-draft"
@@ -229,7 +247,7 @@ export function QuestionDesk({
                       {t("desk.review.noteRequired")}
                     </p>
                   ) : null}
-                  <button type="button" disabled={busy} onClick={sendBack} className={`${BTN_SECONDARY} self-start`} data-testid="desk-return">
+                  <button type="button" disabled={blocked} onClick={sendBack} className={`${BTN_SECONDARY} self-start`} data-testid="desk-return">
                     {t("desk.review.return")}
                   </button>
                 </div>
