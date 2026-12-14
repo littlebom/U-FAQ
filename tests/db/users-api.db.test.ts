@@ -185,6 +185,15 @@ describe("the SUPERVISOR role (spec 2 §2)", () => {
     expect(await prisma.user.findUniqueOrThrow({ where: { id: data.id } })).toMatchObject({ role: "SUPERVISOR" });
   });
 
+  it("refuses to lower the last active ADMIN to SUPERVISOR", async () => {
+    const { cookie, userId } = await signedIn("ADMIN");
+
+    const res = await patch(userId, cookie, { role: "SUPERVISOR" });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ success: false, error: { code: "LAST_ADMIN" } });
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: userId } })).toMatchObject({ role: "ADMIN", isActive: true });
+  });
+
   it("lists ADMINs, then SUPERVISORs, then STAFF", async () => {
     const { cookie } = await signedIn("ADMIN");
     await signedIn("STAFF");

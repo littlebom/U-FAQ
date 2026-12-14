@@ -14,6 +14,12 @@ export interface QuestionActor {
   role: Role;
 }
 
+/**
+ * Who asks for a move. A person (QuestionActor); `null`, no one signed in, the holder of the question's link;
+ * or `"system"`, the application itself (it alone may unassign; it is never a manager or an assignee).
+ */
+export type TransitionActor = QuestionActor | "system" | null;
+
 /** forbidden: this person may never do this here (HTTP 403). wrong_status: someone got there first (HTTP 409). */
 export type TransitionResult = { ok: true; next: QuestionStatus } | { ok: false; reason: "forbidden" | "wrong_status" };
 
@@ -30,28 +36,33 @@ const RULES: Record<QuestionAction, { who: Who; from: Partial<Record<QuestionSta
   unassign: { who: "system", from: { ASSIGNED: "OPEN" } },
 };
 
-function allowed(who: Who, actor: QuestionActor | null, assignedToId: string | null): boolean {
+function person(actor: TransitionActor): QuestionActor | null {
+  return actor === null || actor === "system" ? null : actor;
+}
+
+function allowed(who: Who, actor: TransitionActor, assignedToId: string | null): boolean {
+  const me = person(actor);
   switch (who) {
     case "anyone":
       return true;
     case "system":
-      return actor === null;
+      return actor === "system";
     case "manager":
-      return actor !== null && QUESTION_MANAGER_ROLES.includes(actor.role);
+      return me !== null && QUESTION_MANAGER_ROLES.includes(me.role);
     case "assignee":
-      return actor !== null && actor.id === assignedToId && STAFF_ROLES.includes(actor.role);
+      return me !== null && me.id === assignedToId && STAFF_ROLES.includes(me.role);
   }
 }
 
 /**
  * The one place that knows the state rules of spec 2 §5. Services call it, then write with
  * `WHERE id = ? AND status = ?` so that a rule checked here cannot be overtaken by another request.
- * `actor` null: the holder of the question's link, or the system.
+ * `actor`: a person; null, the holder of the question's link (verify only); "system", the application (verify, unassign).
  */
 export function transition(
   question: { status: QuestionStatus; assignedToId: string | null },
   action: QuestionAction,
-  actor: QuestionActor | null,
+  actor: TransitionActor,
   settings: { answerReview: boolean },
 ): TransitionResult {
   const rule = RULES[action];
@@ -59,7 +70,7 @@ export function transition(
   const next = rule.from[question.status];
   if (next === undefined) return { ok: false, reason: "wrong_status" };
   // Review is for answers written by STAFF: a supervisor's or an admin's own answer is sent at once (spec 2 §5).
-  if (action === "submit" && settings.answerReview && actor?.role === "STAFF") return { ok: true, next: "IN_REVIEW" };
+  if (action === "submit" && settings.answerReview && person(actor)?.role === "STAFF") return { ok: true, next: "IN_REVIEW" };
   return { ok: true, next };
 }
 

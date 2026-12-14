@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Role } from "@/features/auth/roles";
-import { assignable, transition, type QuestionAction, type QuestionStatus } from "./transitions";
+import { assignable, transition, type QuestionAction, type QuestionStatus, type TransitionActor, type TransitionResult } from "./transitions";
 
 const STATUSES: QuestionStatus[] = ["PENDING_VERIFY", "OPEN", "ASSIGNED", "IN_REVIEW", "ANSWERED", "CLOSED"];
 const actor = (role: Role, id = role.toLowerCase()) => ({ id, role });
@@ -9,7 +9,7 @@ const REVIEW = { answerReview: true };
 const at = (status: QuestionStatus, assignedToId: string | null = null) => ({ status, assignedToId });
 
 /** Every status the action is allowed from, with the status it leads to; every other status must answer wrong_status. */
-function expectTable(action: QuestionAction, who: ReturnType<typeof actor> | null, allowed: Partial<Record<QuestionStatus, QuestionStatus>>, assignedToId: string | null = null) {
+function expectTable(action: QuestionAction, who: TransitionActor, allowed: Partial<Record<QuestionStatus, QuestionStatus>>, assignedToId: string | null = null) {
   for (const status of STATUSES) {
     const result = transition(at(status, assignedToId), action, who, NO_REVIEW);
     if (status in allowed) expect(result, `${action} from ${status}`).toEqual({ ok: true, next: allowed[status] });
@@ -18,8 +18,9 @@ function expectTable(action: QuestionAction, who: ReturnType<typeof actor> | nul
 }
 
 describe("verify", () => {
-  it("opens a question that waits for its email, whoever holds the link", () => {
+  it("opens a question that waits for its email, whoever holds the link, and the system", () => {
     expectTable("verify", null, { PENDING_VERIFY: "OPEN" });
+    expectTable("verify", "system", { PENDING_VERIFY: "OPEN" });
     expectTable("verify", actor("USER"), { PENDING_VERIFY: "OPEN" });
   });
 });
@@ -31,8 +32,8 @@ describe("assign", () => {
     }
   });
 
-  it("is refused to staff, users and no one", () => {
-    for (const who of [actor("STAFF"), actor("USER"), null]) {
+  it("is refused to staff, users, no one and the system", () => {
+    for (const who of [actor("STAFF"), actor("USER"), null, "system"] as const) {
       expect(transition(at("OPEN"), "assign", who, NO_REVIEW)).toEqual({ ok: false, reason: "forbidden" });
     }
   });
@@ -48,7 +49,7 @@ describe("saveDraft and submit", () => {
   });
 
   it("are refused to anyone else, a supervisor included", () => {
-    for (const who of [actor("STAFF", "other"), actor("SUPERVISOR", "other"), actor("ADMIN", "other"), null]) {
+    for (const who of [actor("STAFF", "other"), actor("SUPERVISOR", "other"), actor("ADMIN", "other"), null, "system"] as const) {
       expect(transition(at("ASSIGNED", "me"), "saveDraft", who, NO_REVIEW)).toEqual({ ok: false, reason: "forbidden" });
       expect(transition(at("ASSIGNED", "me"), "submit", who, NO_REVIEW)).toEqual({ ok: false, reason: "forbidden" });
     }
@@ -76,7 +77,7 @@ describe("approve and return", () => {
   });
 
   it("are refused to the writer and to users", () => {
-    for (const who of [actor("STAFF", "writer"), actor("USER"), null]) {
+    for (const who of [actor("STAFF", "writer"), actor("USER"), null, "system"] as const) {
       expect(transition(at("IN_REVIEW", "writer"), "approve", who, REVIEW)).toEqual({ ok: false, reason: "forbidden" });
       expect(transition(at("IN_REVIEW", "writer"), "return", who, REVIEW)).toEqual({ ok: false, reason: "forbidden" });
     }
@@ -97,7 +98,13 @@ describe("close", () => {
 
 describe("unassign", () => {
   it("is the system's: it sends a question whose writer left back to the queue", () => {
-    expectTable("unassign", null, { ASSIGNED: "OPEN" }, "gone");
+    expectTable("unassign", "system", { ASSIGNED: "OPEN" }, "gone");
+  });
+
+  it("is refused to the holder of a question's link", () => {
+    for (const status of STATUSES) {
+      expect(transition(at(status, "gone"), "unassign", null, NO_REVIEW), status).toEqual({ ok: false, reason: "forbidden" });
+    }
   });
 
   it("is refused to every person", () => {
@@ -112,7 +119,7 @@ describe("an answered or closed question", () => {
     const actions: QuestionAction[] = ["verify", "assign", "saveDraft", "submit", "approve", "return", "close", "unassign"];
     for (const status of ["ANSWERED", "CLOSED"] as const) {
       for (const action of actions) {
-        const who = action === "unassign" || action === "verify" ? null : actor("ADMIN", "me");
+        const who = action === "unassign" || action === "verify" ? "system" : actor("ADMIN", "me");
         expect(transition(at(status, "me"), action, who, REVIEW), `${action} from ${status}`).toEqual({ ok: false, reason: "wrong_status" });
       }
     }
@@ -132,6 +139,77 @@ describe("permission comes before status", () => {
   });
   it("refuses unassign to an admin on an open question as forbidden", () => {
     expect(transition(at("OPEN"), "unassign", actor("ADMIN"), NO_REVIEW)).toEqual(forbidden);
+  });
+});
+
+/**
+ * Spec 2 §5 restated plainly, independent of RULES: every status x action x actor x answerReview must agree with it.
+ * Who may act is judged first (forbidden); then the status (wrong_status).
+ */
+function oracle(status: QuestionStatus, action: QuestionAction, who: TransitionActor, assignedToId: string | null, answerReview: boolean): TransitionResult {
+  const person = who !== null && who !== "system" ? who : null;
+  const isManager = person !== null && (person.role === "SUPERVISOR" || person.role === "ADMIN");
+  const isAssignee = person !== null && person.id === assignedToId && (person.role === "STAFF" || person.role === "SUPERVISOR" || person.role === "ADMIN");
+  let permitted: boolean;
+  let next: QuestionStatus | undefined;
+  if (action === "verify") {
+    permitted = true;
+    if (status === "PENDING_VERIFY") next = "OPEN";
+  } else if (action === "assign") {
+    permitted = isManager;
+    if (status === "OPEN" || status === "ASSIGNED" || status === "IN_REVIEW") next = "ASSIGNED";
+  } else if (action === "saveDraft") {
+    permitted = isAssignee;
+    if (status === "ASSIGNED") next = "ASSIGNED";
+  } else if (action === "submit") {
+    permitted = isAssignee;
+    if (status === "ASSIGNED") next = answerReview && person?.role === "STAFF" ? "IN_REVIEW" : "ANSWERED";
+  } else if (action === "approve") {
+    permitted = isManager;
+    if (status === "IN_REVIEW") next = "ANSWERED";
+  } else if (action === "return") {
+    permitted = isManager;
+    if (status === "IN_REVIEW") next = "ASSIGNED";
+  } else if (action === "close") {
+    permitted = isManager;
+    if (status === "PENDING_VERIFY" || status === "OPEN" || status === "ASSIGNED" || status === "IN_REVIEW") next = "CLOSED";
+  } else {
+    permitted = who === "system";
+    if (status === "ASSIGNED") next = "OPEN";
+  }
+  if (!permitted) return { ok: false, reason: "forbidden" };
+  if (next === undefined) return { ok: false, reason: "wrong_status" };
+  return { ok: true, next };
+}
+
+describe("the whole table", () => {
+  it("agrees with spec 2 §5 for every status, action, actor and review setting", () => {
+    const actions: QuestionAction[] = ["verify", "assign", "saveDraft", "submit", "approve", "return", "close", "unassign"];
+    const actors: TransitionActor[] = [
+      null,
+      "system",
+      actor("USER", "other"),
+      actor("STAFF", "other"),
+      actor("SUPERVISOR", "other"),
+      actor("ADMIN", "other"),
+      actor("STAFF", "me"),
+      actor("SUPERVISOR", "me"),
+      actor("ADMIN", "me"),
+      actor("USER", "me"),
+    ];
+    let cases = 0;
+    for (const status of STATUSES) {
+      for (const action of actions) {
+        for (const who of actors) {
+          for (const answerReview of [false, true]) {
+            const label = `${action} from ${status} by ${who === null ? "null" : who === "system" ? "system" : `${who.role}:${who.id}`} review=${answerReview}`;
+            expect(transition(at(status, "me"), action, who, { answerReview }), label).toEqual(oracle(status, action, who, "me", answerReview));
+            cases++;
+          }
+        }
+      }
+    }
+    expect(cases).toBe(6 * 8 * 10 * 2);
   });
 });
 

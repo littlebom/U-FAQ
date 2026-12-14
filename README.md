@@ -111,12 +111,13 @@ Only an admin sees these two pages; staff get "for administrators only" (HTTP 40
 - `/admin/settings`: the site name in Thai and English (empty: the built-in name), the contact email, and the privacy
   policy shown at `/th/privacy` and `/en/privacy`. English may be empty; the Thai text is then shown with a notice.
   The values are three rows of the `settings` table and take effect at once, with no restart.
-- Roles: `USER` < `STAFF` < `SUPERVISOR` < `ADMIN`. A supervisor has every right of staff and, in the question system
-  (spec 2), sees every question, hands questions to staff, reviews answers and closes questions. Only an admin manages
-  users and settings.
-- `/admin/settings`, card "ระบบคำถาม": who may ask (`OPEN` everyone, `LOGIN` signed-in people, `CLOSED` no one; the
-  default is `CLOSED`) and whether a supervisor reviews answers written by staff before they are sent. Two more rows of
-  the `settings` table (`questionMode`, `answerReview`), saved on their own.
+- Roles: `USER` < `STAFF` < `SUPERVISOR` < `ADMIN`. Only an admin manages users and settings. The question pages
+  arrive with plans 2B to 2D; until then a supervisor has exactly the rights of staff. Once they ship, a supervisor will
+  also see every question, hand questions to staff, review answers and close questions (spec 2).
+- `/admin/settings`, card "ระบบคำถาม" in Thai, "Questions" in English: who will be allowed to ask (`OPEN` everyone,
+  `LOGIN` signed-in people, `CLOSED` no one; the default is `CLOSED`) and whether a supervisor will review answers
+  written by staff before they are sent. Two more rows of the `settings` table (`questionMode`, `answerReview`), saved
+  on their own. They are stored now, but nothing reads them until the question pages of plans 2B to 2D arrive.
 
 ## Content
 

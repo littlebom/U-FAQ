@@ -5,5 +5,6 @@ export {
   type QuestionAction,
   type QuestionActor,
   type QuestionStatus,
+  type TransitionActor,
   type TransitionResult,
 } from "./_internal/transitions";
