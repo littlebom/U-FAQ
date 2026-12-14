@@ -40,6 +40,7 @@ enum AiFeature {
 enum Role {
   USER
   STAFF
+  SUPERVISOR
   ADMIN
 }
 

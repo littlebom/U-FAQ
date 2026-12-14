@@ -7,7 +7,7 @@ export const BASE = "http://localhost:3000";
 export async function createCredentialUser(opts: {
   email: string;
   password: string;
-  role?: "USER" | "STAFF" | "ADMIN";
+  role?: "USER" | "STAFF" | "SUPERVISOR" | "ADMIN";
   isActive?: boolean;
 }) {
   const user = await prisma.user.create({

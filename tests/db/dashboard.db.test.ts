@@ -42,7 +42,7 @@ describe("getDashboard on an empty database", () => {
     expect(data.recent).toEqual([]);
     expect(data.usage.days).toHaveLength(30);
     expect(data.usage.totals.allCalls).toBe(0);
-    expect(data.users).toEqual({ active: { USER: 0, STAFF: 0, ADMIN: 0 }, closed: 0 });
+    expect(data.users).toEqual({ active: { USER: 0, STAFF: 0, SUPERVISOR: 0, ADMIN: 0 }, closed: 0 });
     expect(await countAiDrafts()).toBe(0);
   });
 });
@@ -203,7 +203,7 @@ describe("users (ADMIN only)", () => {
         { name: "U2", email: "u2@example.com", role: "USER", isActive: false },
       ],
     });
-    expect((await getDashboard({ includeUsers: true, now: NOW })).users).toEqual({ active: { USER: 1, STAFF: 2, ADMIN: 1 }, closed: 2 });
+    expect((await getDashboard({ includeUsers: true, now: NOW })).users).toEqual({ active: { USER: 1, STAFF: 2, SUPERVISOR: 0, ADMIN: 1 }, closed: 2 });
     expect((await getDashboard({ includeUsers: false, now: NOW })).users).toBeNull();
   });
 });

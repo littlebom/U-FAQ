@@ -19,7 +19,7 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-type RoleName = "USER" | "STAFF" | "ADMIN";
+type RoleName = "USER" | "STAFF" | "SUPERVISOR" | "ADMIN";
 
 function makeUser(email: string, role: RoleName, isActive = true) {
   return prisma.user.create({ data: { email, name: email.split("@")[0], role, isActive, emailVerified: true } });

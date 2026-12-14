@@ -1,10 +1,10 @@
 import { asLocale, type Locale } from "@/shared/lib/i18n/config";
 
-export type Role = "USER" | "STAFF" | "ADMIN";
+export type Role = "USER" | "STAFF" | "SUPERVISOR" | "ADMIN";
 
 /**
  * Who may receive an email sign-in link: unknown addresses (they become USER on first sign-in) and active USERs.
- * Staff and admins sign in with Microsoft 365 or a password (spec §5). The caller answers the same either way.
+ * Staff, supervisors and admins sign in with Microsoft 365 or a password (spec §5). The caller answers the same either way.
  */
 export function magicLinkAllowed(user: { role: Role; isActive: boolean } | null): boolean {
   return user === null || (user.role === "USER" && user.isActive);

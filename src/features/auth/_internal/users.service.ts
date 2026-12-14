@@ -44,13 +44,13 @@ function toAdminUser(row: Row): AdminUser {
 /** Staff by default (closed accounts included), ADMINs first, then by email. `q` matches part of the email or name. */
 export async function listUsers(query: UserListQuery): Promise<AdminUserList> {
   const where: Prisma.UserWhereInput = {};
-  if (query.role === "staff") where.role = { in: ["STAFF", "ADMIN"] };
+  if (query.role === "staff") where.role = { not: "USER" };
   else if (query.role === "user") where.role = "USER";
   if (query.q) {
     where.OR = [{ email: { contains: query.q, mode: "insensitive" } }, { name: { contains: query.q, mode: "insensitive" } }];
   }
   const [rows, total] = await Promise.all([
-    // The Role enum is declared USER, STAFF, ADMIN, so descending puts ADMINs first.
+    // The Role enum is declared USER, STAFF, SUPERVISOR, ADMIN, so descending puts ADMINs first.
     prisma.user.findMany({ where, select: SELECT, orderBy: [{ role: "desc" }, { email: "asc" }], take: USER_LIST_LIMIT }),
     prisma.user.count({ where }),
   ]);

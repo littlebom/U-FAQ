@@ -10,7 +10,7 @@ import { authClient } from "../auth-client";
 export interface AccountPanelUser {
   name: string;
   email: string;
-  role: "USER" | "STAFF" | "ADMIN";
+  role: "USER" | "STAFF" | "SUPERVISOR" | "ADMIN";
   locale: Locale;
 }
 

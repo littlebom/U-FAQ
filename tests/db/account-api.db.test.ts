@@ -19,7 +19,7 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-async function signedIn(role: "USER" | "STAFF" | "ADMIN"): Promise<string> {
+async function signedIn(role: "USER" | "STAFF" | "SUPERVISOR" | "ADMIN"): Promise<string> {
   const email = `${role.toLowerCase()}@example.com`;
   await createCredentialUser({ email, password: "a-long-password-1", role });
   const res = await auth.handler(authRequest("/sign-in/email", { body: { email, password: "a-long-password-1" } }));

@@ -49,7 +49,7 @@ export const auth = betterAuth({
   account: { accountLinking: { enabled: true, trustedProviders: ["microsoft"] } },
   user: {
     additionalFields: {
-      role: { type: ["USER", "STAFF", "ADMIN"], required: false, defaultValue: "USER", input: false },
+      role: { type: ["USER", "STAFF", "SUPERVISOR", "ADMIN"], required: false, defaultValue: "USER", input: false },
       isActive: { type: "boolean", required: false, defaultValue: true, input: false },
       locale: { type: ["th", "en"], required: false, defaultValue: "th", input: false },
     },

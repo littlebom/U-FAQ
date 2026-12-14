@@ -15,7 +15,7 @@ vi.mock("@/shared/lib/i18n/server", () => ({ getCookieLocale: vi.fn(async () => 
 
 import { requireAdminPage, requireStaffPage } from "./page-guard";
 
-const user = (role: "USER" | "STAFF" | "ADMIN") => ({ id: "u1", name: "N", email: "n@example.com", role, locale: "th" as const });
+const user = (role: "USER" | "STAFF" | "SUPERVISOR" | "ADMIN") => ({ id: "u1", name: "N", email: "n@example.com", role, locale: "th" as const });
 
 beforeEach(() => mocks.getCurrentUser.mockReset());
 
