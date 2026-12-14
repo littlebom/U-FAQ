@@ -22,7 +22,10 @@ import {
 import { enqueueEmail } from "@/shared/lib/email/email.queue";
 import { logger } from "@/shared/lib/infra/logger";
 import { prisma } from "@/shared/lib/infra/prisma";
-import { resetContent } from "./content-helpers";
+import { getFileStore } from "@/shared/lib/storage";
+import { auth } from "@/features/auth/server";
+import { authRequest } from "./auth-helpers";
+import { resetContent, signedIn } from "./content-helpers";
 
 const sent = vi.mocked(enqueueEmail);
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
@@ -141,6 +144,41 @@ describe("createQuestion", () => {
     expect(sent).not.toHaveBeenCalled();
   });
 
+  it("cuts a long account name to 100 characters, and falls back to the address when the name is empty", async () => {
+    const long = await prisma.user.create({ data: { email: "long@example.com", name: `\u0007${"ก".repeat(150)}`, role: "USER", emailVerified: true } });
+    const made = await createQuestion(input, [], asUser(long));
+    const row = await prisma.question.findUniqueOrThrow({ where: { id: made.id } });
+    expect(Array.from(row.askerName)).toHaveLength(100);
+    expect(row.askerName).toBe("ก".repeat(100));
+
+    const blank = await prisma.user.create({ data: { email: "blank.name@example.com", name: " \u0001\u001f\u007f ", role: "USER", emailVerified: true } });
+    const second = await createQuestion(input, [], asUser(blank));
+    expect((await prisma.question.findUniqueOrThrow({ where: { id: second.id } })).askerName).toBe("blank.name");
+  });
+
+  it("writes the CREATED event without an actor, also for a signed-in asker (spec 2 §4)", async () => {
+    const user = await person("user@example.com", "USER");
+    const made = await createQuestion(input, [], asUser(user));
+    expect(await prisma.questionEvent.findMany({ where: { questionId: made.id }, select: { type: true, actorId: true } })).toEqual([{ type: "CREATED", actorId: null }]);
+  });
+
+  it("removes the first file again when the second cannot be stored, and stores no row", async () => {
+    const store = getFileStore();
+    const put = store.put.bind(store);
+    let calls = 0;
+    vi.spyOn(store, "put").mockImplementation((key, bytes) => {
+      calls += 1;
+      return calls === 2 ? Promise.reject(new Error("disk full")) : put(key, bytes);
+    });
+    const before = filesOnDisk();
+    await expect(createQuestion(anonymous, [upload(), upload("second.png")], null)).rejects.toThrow("disk full");
+    expect(calls).toBe(2);
+    expect(filesOnDisk()).toEqual(before);
+    expect(await prisma.question.count()).toBe(0);
+    expect(await prisma.questionAttachment.count()).toBe(0);
+    expect(sent).not.toHaveBeenCalled();
+  });
+
   it("keeps a signed-in question when its emails cannot be queued", async () => {
     const user = await person("user@example.com", "USER");
     sent.mockRejectedValue(new Error("redis down"));
@@ -245,6 +283,35 @@ describe("deleting", () => {
     expect(stored(key)).toBe(false);
     expect(await deleteQuestions([made.id])).toBe(0);
     expect(await deleteQuestions([])).toBe(0);
+  });
+
+  it("deletes a person's own questions with their files when they delete their account, and nobody else's", async () => {
+    const { cookie, userId } = await signedIn("USER");
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    const mine = await createQuestion(input, [upload(), upload("second.png")], asUser(user));
+    const other = await createQuestion(anonymous, [upload()], null);
+    const keys = (await prisma.questionAttachment.findMany({ where: { questionId: mine.id } })).map((file) => file.storageKey);
+    const otherKey = (await prisma.questionAttachment.findFirstOrThrow({ where: { questionId: other.id } })).storageKey;
+    expect(keys.every(stored)).toBe(true);
+
+    const res = await auth.handler(authRequest("/delete-user", { body: {}, cookie }));
+
+    expect(res.status).toBe(200);
+    expect(await prisma.user.count({ where: { id: userId } })).toBe(0);
+    expect(await prisma.question.findMany({ select: { id: true } })).toEqual([{ id: other.id }]);
+    expect(keys.some(stored)).toBe(false);
+    expect(stored(otherKey)).toBe(true);
+  });
+
+  it("deletes nothing of a person whose account cannot be deleted (the last active admin)", async () => {
+    const { cookie, userId } = await signedIn("ADMIN");
+    const admin = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    const made = await createQuestion(input, [upload()], { ...asUser(admin), role: "ADMIN" });
+    const key = (await prisma.questionAttachment.findFirstOrThrow()).storageKey;
+
+    expect((await auth.handler(authRequest("/delete-user", { body: {}, cookie }))).status).toBe(409);
+    expect(await prisma.question.count({ where: { id: made.id } })).toBe(1);
+    expect(stored(key)).toBe(true);
   });
 
   it("sweeps unverified questions older than seven days, and nothing else", async () => {

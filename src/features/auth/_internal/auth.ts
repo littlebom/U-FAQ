@@ -4,6 +4,7 @@ import { APIError } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { magicLink } from "better-auth/plugins";
+import { deleteQuestionsOfUser } from "@/features/questions/cleanup";
 import { prisma } from "@/shared/lib/infra/prisma";
 import { QueueUnavailableError } from "@/shared/lib/infra/queue/define-queue";
 import { AppError, isWriteConflict } from "@/shared/lib/utils/errors";
@@ -57,9 +58,11 @@ export const auth = betterAuth({
       enabled: true,
       // The check and the step that takes the ADMIN away are one transaction under the admin lock (users.service.ts):
       // two ADMINs who delete their accounts at the same moment cannot both pass.
+      // Once the account may go, its questions go first with their files: the cascade would leave the files (spec 2 §9).
       beforeDelete: async (user) => {
         try {
           await closeAdminBeforeDelete(user.id);
+          await deleteQuestionsOfUser(user.id);
         } catch (error) {
           if (error instanceof AppError && error.code === "LAST_ADMIN") {
             throw new APIError("CONFLICT", { code: "LAST_ADMIN", message: "The last active admin cannot delete their account" });

@@ -9,6 +9,7 @@ import { getFileStore, newStorageKey } from "@/shared/lib/storage";
 import { AppError } from "@/shared/lib/utils/errors";
 import { askerStatus, type AskerQuestion } from "./asker-view";
 import { deleteQuestions, removeFiles } from "./cleanup";
+import { NAME_MAX } from "./constants";
 import type { CheckedUpload } from "./file-type";
 import { askerUrl, notifyQuestionOpen, sendVerifyEmail } from "./notify";
 import { parseQuestionRef, questionRef } from "./question-link";
@@ -18,6 +19,20 @@ import type { AskInput } from "./validation";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const secret = () => readAuthEnv(process.env).secret;
+
+const cutName = (text: string): string =>
+  Array.from(text.replace(/[\u0000-\u001f\u007f]/g, "").trim())
+    .slice(0, NAME_MAX)
+    .join("")
+    .trim();
+
+/**
+ * The asker's name from an account: User.name may be longer (255) than a question's askerName (100) and is not
+ * checked by this feature. Control characters are dropped and the rest cut to NAME_MAX; an empty result falls back
+ * to the part of the address before "@".
+ */
+export const accountAskerName = (account: { name: string; email: string }): string =>
+  cutName(account.name ?? "") || cutName(account.email.split("@")[0] ?? "");
 
 /** `<id>.<signature>` of a question, for its link. */
 export const refOfQuestion = (id: string): string => questionRef(id, secret());
@@ -62,12 +77,13 @@ export async function createQuestion(
         title: input.title,
         body: input.body,
         categoryId: input.categoryId ?? null,
-        askerName: asker ? asker.name : input.name!,
+        askerName: asker ? accountAskerName(asker) : input.name!,
         askerEmail,
         userId: asker?.id ?? null,
         verifiedAt: asker ? new Date() : null,
         attachments: { create: files.map(({ fileName, mimeType, size, storageKey }) => ({ fileName, mimeType, size, storageKey })) },
-        events: { create: { type: "CREATED", actorId: asker?.id ?? null } },
+        // The asker is never an actor of an event, signed in or not (spec 2 §4).
+        events: { create: { type: "CREATED", actorId: null } },
       },
       select: { id: true, number: true },
     });

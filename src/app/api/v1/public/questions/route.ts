@@ -68,7 +68,8 @@ export async function POST(request: Request) {
     const input = askInput(!user).parse(text);
 
     // formData() has already buffered the files: reading their bytes here costs nothing more.
-    const files = form.getAll("files").filter((value): value is File => value instanceof File && value.size > 0);
+    // An empty file is not dropped: it has no type, so checkUploads refuses it with FILE_TYPE like any other.
+    const files = form.getAll("files").filter((value): value is File => value instanceof File);
     precheck(files);
     const uploads = checkUploads(await Promise.all(files.map(async (file) => ({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }))));
 

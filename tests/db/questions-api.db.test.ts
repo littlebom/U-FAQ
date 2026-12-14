@@ -1,3 +1,4 @@
+import { existsSync, readdirSync } from "node:fs";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("better-auth/next-js", async (importOriginal) => ({
@@ -21,6 +22,8 @@ const BASE = process.env.APP_URL!;
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
 const EXE = new Uint8Array([0x4d, 0x5a, 0x90, 0x00, 1, 2, 3, 4]);
 const ip = () => `198.18.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
+/** Every file in the test upload directory, compared before and after. */
+const filesOnDisk = () => (existsSync(process.env.UPLOAD_DIR!) ? readdirSync(process.env.UPLOAD_DIR!).sort() : []);
 const address = () => `asker-${Math.random().toString(36).slice(2, 10)}@example.com`;
 
 type Fields = Record<string, string>;
@@ -155,6 +158,29 @@ describe("POST /api/v1/public/questions", () => {
     expect(await code(await ask(fields(), { files: [{ name: "big.png", bytes: big }] }))).toBe("FILE_TOO_LARGE");
     expect(await prisma.question.count()).toBe(0);
     expect(await prisma.questionAttachment.count()).toBe(0);
+  });
+
+  it("refuses an empty file with FILE_TYPE instead of dropping it", async () => {
+    const res = await ask(fields(), { files: [{ name: "a.png", bytes: PNG }, { name: "empty.png", bytes: new Uint8Array(0) }] });
+    expect(res.status).toBe(422);
+    expect(await code(res)).toBe("FILE_TYPE");
+    expect(await prisma.question.count()).toBe(0);
+  });
+
+  it("answers 503 LIMIT_UNAVAILABLE when the hourly counter cannot be reached, and stores no question and no file", async () => {
+    const before = filesOnDisk();
+    vi.spyOn(redis!, "incr").mockRejectedValue(new Error("redis down"));
+    try {
+      const res = await ask(fields(), { files: [{ name: "a.png", bytes: PNG }] });
+      expect(res.status).toBe(503);
+      expect(await code(res)).toBe("LIMIT_UNAVAILABLE");
+      expect(Number(res.headers.get("Retry-After"))).toBeGreaterThan(0);
+    } finally {
+      vi.mocked(redis!.incr).mockRestore();
+    }
+    expect(await prisma.question.count()).toBe(0);
+    expect(await prisma.questionAttachment.count()).toBe(0);
+    expect(filesOnDisk()).toEqual(before);
   });
 
   it("refuses a request that declares more than 17 MB before reading it (413)", async () => {

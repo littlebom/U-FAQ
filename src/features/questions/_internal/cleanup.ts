@@ -22,6 +22,17 @@ export async function deleteQuestions(ids: readonly string[]): Promise<number> {
 }
 
 /**
+ * Delete every question asked under an account, with its files (spec 2 §9, §11): called before the account row is
+ * deleted, since the database cascade alone would leave the files on disk.
+ */
+export async function deleteQuestionsOfUser(userId: string): Promise<number> {
+  const rows = await prisma.question.findMany({ where: { userId }, select: { id: true } });
+  const count = await deleteQuestions(rows.map((row) => row.id));
+  if (count > 0) logger.info("questions of a deleted account removed", { component: "questions", deleted: count });
+  return count;
+}
+
+/**
  * The daily job `sweep-unverified-questions` (spec 2 §10): unconfirmed questions older than seven days, with their files.
  * One transaction locks the candidate rows (`FOR UPDATE SKIP LOCKED`), so a confirmation cannot slip in between the
  * read and the delete: one in flight keeps its row (skipped), one that comes later waits and then finds no row. Only
