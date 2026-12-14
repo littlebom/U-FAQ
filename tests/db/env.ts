@@ -1,3 +1,6 @@
+import os from "node:os";
+import path from "node:path";
+
 /**
  * Setup of the *.db.test.ts run (UFAQ_DB_TESTS=1). Points every client at the THROWAWAY database, Redis and Mailpit
  * before any module reads them. A database whose name does not contain "test" is refused, so a mistyped URL can never
@@ -23,3 +26,6 @@ process.env.BETTER_AUTH_SECRET = "test-only-secret-0123456789abcdef0123";
 process.env.ENTRA_TENANT_ID = "";
 process.env.ENTRA_CLIENT_ID = "";
 process.env.ENTRA_CLIENT_SECRET = "";
+
+// Attachments of the db run go to a throwaway directory, never to the development one.
+process.env.UPLOAD_DIR = path.join(os.tmpdir(), "ufaq-test-uploads");

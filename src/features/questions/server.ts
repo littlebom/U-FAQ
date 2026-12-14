@@ -7,3 +7,5 @@ export { askerStatus, type AskerQuestion, type AskerStatus } from "./_internal/a
 export { MAX_REQUEST_BYTES } from "./_internal/constants";
 export { checkUploads, type CheckedUpload } from "./_internal/file-type";
 export { askInput, type AskInput } from "./_internal/validation";
+export { createQuestion, getAskerQuestion, openAskerAttachment, questionIdOfRef, questionUrl, refOfQuestion, verifyQuestion } from "./_internal/ask.service";
+export { deleteQuestions, sweepUnverifiedQuestions } from "./_internal/cleanup";
