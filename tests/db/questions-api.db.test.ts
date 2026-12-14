@@ -33,14 +33,24 @@ const fields = (extra: Fields = {}): Fields => ({
   ...extra,
 });
 
-function ask(data: Fields, opts: { files?: Array<{ name: string; bytes: Uint8Array<ArrayBuffer>; type?: string }>; cookie?: string; from?: string; origin?: string | null } = {}) {
+/**
+ * A form the way a browser sends it: a `Request` built from FormData carries no Content-Length, so the body is encoded
+ * once here and both headers are set explicitly. `length: null` leaves Content-Length out.
+ */
+async function ask(
+  data: Fields,
+  opts: { files?: Array<{ name: string; bytes: Uint8Array<ArrayBuffer>; type?: string }>; cookie?: string; from?: string; origin?: string | null; length?: string | null } = {},
+) {
   const form = new FormData();
   for (const [key, value] of Object.entries(data)) form.set(key, value);
   for (const file of opts.files ?? []) form.append("files", new File([file.bytes], file.name, { type: file.type ?? "image/png" }));
-  const headers: Record<string, string> = { "x-forwarded-for": opts.from ?? ip() };
+  const encoded = new Response(form);
+  const body = await encoded.arrayBuffer();
+  const headers: Record<string, string> = { "x-forwarded-for": opts.from ?? ip(), "content-type": encoded.headers.get("content-type")! };
+  if (opts.length !== null) headers["content-length"] = opts.length ?? String(body.byteLength);
   if (opts.origin !== null) headers.origin = opts.origin ?? BASE;
   if (opts.cookie) headers.cookie = opts.cookie;
-  return askRoute(new Request(`${BASE}/api/v1/public/questions`, { method: "POST", headers, body: form }));
+  return askRoute(new Request(`${BASE}/api/v1/public/questions`, { method: "POST", headers, body }));
 }
 
 const code = async (res: Response) => ((await res.json()) as { error: { code: string } }).error.code;
@@ -126,7 +136,7 @@ describe("POST /api/v1/public/questions", () => {
     expect((await ask(fields(), { origin: "https://evil.example" })).status).toBe(403);
     expect((await ask(fields(), { origin: null })).status).toBe(403);
     const json = await askRoute(
-      new Request(`${BASE}/api/v1/public/questions`, { method: "POST", headers: { origin: BASE, "content-type": "application/json", "x-forwarded-for": ip() }, body: "{}" }),
+      new Request(`${BASE}/api/v1/public/questions`, { method: "POST", headers: { origin: BASE, "content-type": "application/json", "content-length": "2", "x-forwarded-for": ip() }, body: "{}" }),
     );
     expect(json.status).toBe(400);
     for (const bad of [fields({ title: "สั้น" }), fields({ body: "สั้น" }), fields({ email: "nope" }), fields({ name: "" }), fields({ locale: "fr" }), fields({ categoryId: "abc" })]) {
@@ -157,6 +167,15 @@ describe("POST /api/v1/public/questions", () => {
       }),
     );
     expect(res.status).toBe(413);
+  });
+
+  it("refuses a request without a valid length before reading it (411)", async () => {
+    for (const length of [null, "", "abc", "-1", "1.5"]) {
+      const res = await ask(fields(), { length });
+      expect(res.status, String(length)).toBe(411);
+      expect(await code(res)).toBe("LENGTH_REQUIRED");
+    }
+    expect(await prisma.question.count()).toBe(0);
   });
 
   it("allows five questions an hour from one client and three from one address", async () => {

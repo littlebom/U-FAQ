@@ -42,6 +42,9 @@ export async function createQuestion(
     if (!category) throw new AppError("CATEGORY_INVALID", "ไม่พบหมวดหมู่ที่เลือก", 422);
   }
 
+  // Read before anything is stored: without a secret no link can be made, so nothing may be written.
+  const key = secret();
+  const askerEmail = (asker ? asker.email : input.email!).toLowerCase();
   const store = getFileStore();
   const files = uploads.map((upload) => ({ ...upload, storageKey: newStorageKey() }));
   const written: string[] = [];
@@ -60,7 +63,7 @@ export async function createQuestion(
         body: input.body,
         categoryId: input.categoryId ?? null,
         askerName: asker ? asker.name : input.name!,
-        askerEmail: (asker ? asker.email : input.email!).toLowerCase(),
+        askerEmail,
         userId: asker?.id ?? null,
         verifiedAt: asker ? new Date() : null,
         attachments: { create: files.map(({ fileName, mimeType, size, storageKey }) => ({ fileName, mimeType, size, storageKey })) },
@@ -73,14 +76,15 @@ export async function createQuestion(
     throw error;
   }
 
-  const ref = refOfQuestion(question.id);
-  const notified = { id: question.id, number: question.number, title: input.title, locale: input.locale, askerEmail: (asker ? asker.email : input.email!).toLowerCase() };
+  const ref = questionRef(question.id, key);
+  const notified = { id: question.id, number: question.number, title: input.title, locale: input.locale, askerEmail };
   if (asker) {
     await notifyQuestionOpen(notified, ref);
   } else {
     try {
       await sendVerifyEmail(notified, ref);
-    } catch {
+    } catch (err) {
+      logger.error("question verify email not queued", { component: "questions", questionId: question.id, err: err instanceof Error ? err.name : typeof err });
       // Nobody can confirm a question whose email never left: take it back and say so (spec 2 §11).
       await deleteQuestions([question.id]);
       throw new AppError("MAIL_UNAVAILABLE", "ระบบส่งอีเมลไม่ได้ในขณะนี้ กรุณาลองใหม่ภายหลัง", 503);

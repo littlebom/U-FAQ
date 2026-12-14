@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { hitRateLimit, type RateLimitStore } from "./rate-limit";
 
 function memoryStore() {
@@ -66,5 +66,19 @@ describe("onUnavailable: deny", () => {
 
   it("still allows by default", async () => {
     expect(await hitRateLimit({ key: "k", limit: 5, windowSec: 60, store: null })).toEqual({ allowed: true });
+  });
+});
+
+describe("the warning when the store is unavailable", () => {
+  it("is kept apart per mode: a search warning never hides the refusal one", async () => {
+    vi.resetModules();
+    const { logger } = await import("@/shared/lib/infra/logger");
+    const fresh = await import("./rate-limit");
+    const warned = vi.spyOn(logger, "warn").mockImplementation(() => {});
+    await fresh.hitRateLimit({ key: "k", limit: 5, windowSec: 60, store: null });
+    await fresh.hitRateLimit({ key: "k", limit: 5, windowSec: 60, store: null, onUnavailable: "deny" });
+    await fresh.hitRateLimit({ key: "k", limit: 5, windowSec: 60, store: null, onUnavailable: "deny" });
+    expect(warned.mock.calls.map(([message]) => message)).toEqual(["rate limit not applied", "rate limit unavailable: request refused"]);
+    warned.mockRestore();
   });
 });

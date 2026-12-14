@@ -33,7 +33,10 @@ function precheck(files: File[]): void {
 export async function POST(request: Request) {
   try {
     assertSameOrigin(request, process.env.APP_URL ?? "");
-    if (Number(request.headers.get("content-length") ?? 0) > MAX_REQUEST_BYTES) {
+    const declared = request.headers.get("content-length");
+    // Browsers always send it for a form: without it the body's size is unknown until it has been read.
+    if (declared === null || !/^\d+$/.test(declared.trim())) return fail("LENGTH_REQUIRED", "คำขอต้องระบุขนาดของเนื้อหา", 411);
+    if (Number(declared) > MAX_REQUEST_BYTES) {
       return fail("TOO_LARGE", "คำขอมีขนาดใหญ่เกินไป แนบไฟล์ได้ไม่เกิน 3 ไฟล์ ไฟล์ละไม่เกิน 5 MB", 413);
     }
     const [{ questionMode }, user] = await Promise.all([getQuestionSettings(), getCurrentUser(request.headers)]);

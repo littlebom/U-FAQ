@@ -12,12 +12,13 @@ export type RateLimitResult = { allowed: true } | { allowed: false; retryAfterSe
 const STORE_TIMEOUT_MS = 500;
 /** How long a caller is told to wait when the counter itself cannot be reached. */
 const UNAVAILABLE_RETRY_SEC = 30;
-let lastWarning = 0;
+/** One per mode: a frequent search warning must never hide the "request refused" one. */
+const lastWarning: Record<"allow" | "deny", number> = { allow: 0, deny: 0 };
 
 function unavailable(reason: string, mode: "allow" | "deny"): RateLimitResult {
   const now = Date.now();
-  if (now - lastWarning > 60_000) {
-    lastWarning = now;
+  if (now - lastWarning[mode] > 60_000) {
+    lastWarning[mode] = now;
     logger.warn(mode === "deny" ? "rate limit unavailable: request refused" : "rate limit not applied", { component: "rate-limit", reason });
   }
   return mode === "deny" ? { allowed: false, retryAfterSec: UNAVAILABLE_RETRY_SEC, unavailable: true } : { allowed: true };

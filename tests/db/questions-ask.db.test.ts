@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,6 +20,7 @@ import {
   verifyQuestion,
 } from "@/features/questions/server";
 import { enqueueEmail } from "@/shared/lib/email/email.queue";
+import { logger } from "@/shared/lib/infra/logger";
 import { prisma } from "@/shared/lib/infra/prisma";
 import { resetContent } from "./content-helpers";
 
@@ -29,6 +30,8 @@ const upload = (fileName = "photo.png") => ({ fileName, mimeType: "image/png", s
 const input = { title: "ขอใบรับรองได้ที่ไหน", body: "ต้องใช้เอกสารอะไรบ้างครับ\nขอบคุณครับ", locale: "th" as const };
 const anonymous = { ...input, name: "สมชาย", email: "asker@example.com" };
 const stored = (key: string) => existsSync(path.join(process.env.UPLOAD_DIR!, key));
+/** Every file in the test upload directory: compared before and after, since earlier tests leave theirs behind. */
+const filesOnDisk = () => (existsSync(process.env.UPLOAD_DIR!) ? readdirSync(process.env.UPLOAD_DIR!).sort() : []);
 const person = (email: string, role: "USER" | "STAFF" | "SUPERVISOR" | "ADMIN", extra: { isActive?: boolean; locale?: "th" | "en" } = {}) =>
   prisma.user.create({ data: { email, name: email.split("@")[0], role, emailVerified: true, ...extra } });
 const asUser = (user: { id: string; name: string; email: string }) => ({ id: user.id, name: user.name, email: user.email, role: "USER" as const, locale: "th" as const });
@@ -39,6 +42,7 @@ beforeEach(async () => {
   await prisma.setting.deleteMany();
   sent.mockClear();
   sent.mockImplementation(() => Promise.resolve());
+  vi.restoreAllMocks();
 });
 
 afterAll(async () => {
@@ -105,9 +109,36 @@ describe("createQuestion", () => {
 
   it("deletes the question and its files again when the confirmation email cannot be queued (503)", async () => {
     sent.mockRejectedValueOnce(new Error("redis down"));
+    const logged = vi.spyOn(logger, "error");
+    const before = filesOnDisk();
     await expect(createQuestion(anonymous, [upload()], null)).rejects.toMatchObject({ code: "MAIL_UNAVAILABLE", statusCode: 503 });
     expect(await prisma.question.count()).toBe(0);
     expect(await prisma.questionAttachment.count()).toBe(0);
+    expect(filesOnDisk()).toEqual(before);
+    expect(logged).toHaveBeenCalledWith("question verify email not queued", { component: "questions", questionId: expect.any(String), err: "Error" });
+  });
+
+  it("removes the files already written when the question cannot be stored", async () => {
+    vi.spyOn(prisma.question, "create").mockRejectedValueOnce(new Error("db"));
+    const before = filesOnDisk();
+    await expect(createQuestion(anonymous, [upload(), upload("second.png")], null)).rejects.toThrow("db");
+    expect(filesOnDisk()).toEqual(before);
+    expect(await prisma.question.count()).toBe(0);
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  it("fails before storing anything when the app secret is missing", async () => {
+    const saved = process.env.BETTER_AUTH_SECRET;
+    delete process.env.BETTER_AUTH_SECRET;
+    const before = filesOnDisk();
+    try {
+      await expect(createQuestion(anonymous, [upload()], null)).rejects.toThrow();
+    } finally {
+      process.env.BETTER_AUTH_SECRET = saved;
+    }
+    expect(filesOnDisk()).toEqual(before);
+    expect(await prisma.question.count()).toBe(0);
+    expect(sent).not.toHaveBeenCalled();
   });
 
   it("keeps a signed-in question when its emails cannot be queued", async () => {
@@ -141,9 +172,11 @@ describe("verifyQuestion", () => {
 
   it("verifies once when two requests race", async () => {
     const made = await createQuestion(anonymous, [], null);
+    sent.mockClear();
     const results = await Promise.all([verifyQuestion(made.id), verifyQuestion(made.id)]);
     expect(results.sort()).toEqual(["already", "verified"]);
     expect(await prisma.questionEvent.count({ where: { questionId: made.id, type: "VERIFIED" } })).toBe(1);
+    expect(templatesTo("asker@example.com")).toEqual(["question-received"]);
   });
 
   it("answers not_found for an id with no question", async () => {
@@ -227,5 +260,40 @@ describe("deleting", () => {
 
     expect((await prisma.question.findMany({ select: { id: true } })).map((row) => row.id).sort()).toEqual([fresh.id, verified.id].sort());
     expect(stored(key)).toBe(false);
+  });
+
+  it("never sweeps an old question that was confirmed before the sweep", async () => {
+    const made = await createQuestion(anonymous, [upload()], null);
+    await prisma.question.update({ where: { id: made.id }, data: { createdAt: new Date(Date.now() - 8 * 24 * 60 * 60_000) } });
+    expect(await verifyQuestion(made.id)).toBe("verified");
+    expect(await sweepUnverifiedQuestions()).toBe(0);
+    expect(await prisma.question.findUniqueOrThrow({ where: { id: made.id } })).toMatchObject({ status: "OPEN" });
+  });
+
+  it("never deletes a question confirmed while the sweep runs", async () => {
+    const made = await createQuestion(anonymous, [upload()], null);
+    await prisma.question.update({ where: { id: made.id }, data: { createdAt: new Date(Date.now() - 8 * 24 * 60 * 60_000) } });
+    const key = (await prisma.questionAttachment.findFirstOrThrow({ where: { questionId: made.id } })).storageKey;
+
+    // A confirmation in flight: the row is already OPEN in an uncommitted transaction, which holds its lock while the
+    // sweep starts on another connection. Whatever the sweep read before the commit, its delete must re-check the row.
+    let swept!: Promise<number>;
+    await prisma.$transaction(async (tx) => {
+      await tx.question.updateMany({ where: { id: made.id, status: "PENDING_VERIFY" }, data: { status: "OPEN", verifiedAt: new Date() } });
+      swept = sweepUnverifiedQuestions();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+
+    expect(await swept).toBe(0);
+    expect(await prisma.question.findUniqueOrThrow({ where: { id: made.id } })).toMatchObject({ status: "OPEN" });
+    expect(stored(key)).toBe(true);
+  });
+
+  it("lets a confirmation that meets a swept question answer without throwing", async () => {
+    const made = await createQuestion(anonymous, [], null);
+    await prisma.question.update({ where: { id: made.id }, data: { createdAt: new Date(Date.now() - 8 * 24 * 60 * 60_000) } });
+    const [swept, verified] = await Promise.all([sweepUnverifiedQuestions(), verifyQuestion(made.id)]);
+    expect(["verified", "already", "not_found"]).toContain(verified);
+    expect(swept + (verified === "verified" ? 1 : 0)).toBe(1);
   });
 });

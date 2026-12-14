@@ -21,11 +21,24 @@ export async function deleteQuestions(ids: readonly string[]): Promise<number> {
   return count;
 }
 
-/** The daily job `sweep-unverified-questions` (spec 2 §10): unconfirmed questions older than seven days, with their files. */
+/**
+ * The daily job `sweep-unverified-questions` (spec 2 §10): unconfirmed questions older than seven days, with their files.
+ * One transaction locks the candidate rows (`FOR UPDATE SKIP LOCKED`), so a confirmation cannot slip in between the
+ * read and the delete: one in flight keeps its row (skipped), one that comes later waits and then finds no row. Only
+ * the files of rows really deleted are removed, after the commit.
+ */
 export async function sweepUnverifiedQuestions(now: Date = new Date()): Promise<number> {
   const before = new Date(now.getTime() - UNVERIFIED_DAYS * 24 * 60 * 60_000);
-  const rows = await prisma.question.findMany({ where: { status: "PENDING_VERIFY", createdAt: { lt: before } }, select: { id: true } });
-  const deleted = await deleteQuestions(rows.map((row) => row.id));
-  if (deleted > 0) logger.info("unverified questions swept", { component: "questions", deleted });
-  return deleted;
+  const { count, keys } = await prisma.$transaction(async (tx) => {
+    const rows = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM questions WHERE status = 'PENDING_VERIFY' AND created_at < ${before} FOR UPDATE SKIP LOCKED`;
+    if (rows.length === 0) return { count: 0, keys: [] as string[] };
+    const ids = rows.map((row) => row.id);
+    const files = await tx.questionAttachment.findMany({ where: { questionId: { in: ids } }, select: { storageKey: true } });
+    const { count } = await tx.question.deleteMany({ where: { id: { in: ids }, status: "PENDING_VERIFY" } });
+    return { count, keys: files.map((file) => file.storageKey) };
+  });
+  await removeFiles(keys);
+  if (count > 0) logger.info("unverified questions swept", { component: "questions", deleted: count });
+  return count;
 }
