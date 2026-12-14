@@ -7,7 +7,11 @@ export type EmailSpec =
   | { template: "magic-link"; vars: { siteName: string; url: string; minutes: number } }
   | { template: "question-verify"; vars: { siteName: string; title: string; url: string; days: number } }
   | { template: "question-received"; vars: { siteName: string; number: number; title: string; url: string } }
-  | { template: "question-new"; vars: { siteName: string; number: number; title: string; url: string } };
+  | { template: "question-new"; vars: { siteName: string; number: number; title: string; url: string } }
+  | { template: "question-assigned"; vars: { siteName: string; number: number; title: string; url: string; note: string | null } }
+  | { template: "question-review"; vars: { siteName: string; number: number; title: string; url: string } }
+  | { template: "question-answered"; vars: { siteName: string; number: number; title: string; url: string; answerHtml: string; answerText: string } }
+  | { template: "question-closed"; vars: { siteName: string; number: number; title: string; url: string; note: string | null } };
 
 export interface RenderedEmail {
   subject: string;
@@ -29,9 +33,19 @@ interface EmailAction {
   url: string;
 }
 
-/** `subject`, every paragraph and the action label are plain text, escaped here once. The action URL is escaped as an attribute. */
-function compose(locale: Locale, subject: string, paragraphs: string[], action?: EmailAction): RenderedEmail {
+/** A block of HTML that was sanitized by the caller, with the plain text that stands for it in the text part. */
+interface EmailRichBlock {
+  html: string;
+  text: string;
+}
+
+/**
+ * `subject`, every paragraph and the action label are plain text, escaped here once. The action URL is escaped as an
+ * attribute. `rich.html` is the one input that is not escaped here: the caller passes sanitized HTML only.
+ */
+function compose(locale: Locale, subject: string, paragraphs: string[], action?: EmailAction, rich?: EmailRichBlock): RenderedEmail {
   const blocks = paragraphs.map((p) => `<p style="margin:0 0 16px">${escapeHtml(p)}</p>`);
+  if (rich) blocks.push(`<div style="margin:0 0 16px;padding:12px 16px;border-left:3px solid #BF2C64">${rich.html}</div>`);
   if (action) {
     const button =
       `<p style="margin:0 0 24px"><a href="${escapeHtml(action.url)}" ` +
@@ -43,7 +57,8 @@ function compose(locale: Locale, subject: string, paragraphs: string[], action?:
     `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><title>${escapeHtml(subject)}</title></head>` +
     `<body style="font-family:Sarabun,Arial,sans-serif;font-size:16px;line-height:1.6;color:#1f2937">` +
     `<div style="max-width:560px;margin:0 auto;padding:24px">${blocks.join("")}</div></body></html>`;
-  const textParts = action ? [paragraphs[0], `${action.label}: ${action.url}`, ...paragraphs.slice(1)] : paragraphs;
+  const textParts = action ? [paragraphs[0], `${action.label}: ${action.url}`, ...paragraphs.slice(1)] : [...paragraphs];
+  if (rich) textParts.push(rich.text);
   return { subject, html, text: textParts.join("\n\n") };
 }
 
@@ -86,6 +101,41 @@ export function renderEmail(spec: EmailSpec, locale: Locale): RenderedEmail {
         t("email.questionNew.subject", { number }),
         [t("email.questionNew.intro", { siteName, title, number }), t("email.questionNew.note")],
         { label: t("email.questionNew.action"), url },
+      );
+    }
+    case "question-assigned": {
+      const { siteName, number, title, url, note } = spec.vars;
+      return compose(
+        locale,
+        t("email.questionAssigned.subject", { number }),
+        [t("email.questionAssigned.intro", { siteName, title, number }), ...(note ? [t("email.questionAssigned.note", { note })] : [])],
+        { label: t("email.questionAssigned.action"), url },
+      );
+    }
+    case "question-review": {
+      const { siteName, number, title, url } = spec.vars;
+      return compose(locale, t("email.questionReview.subject", { number }), [t("email.questionReview.intro", { siteName, title, number })], {
+        label: t("email.questionReview.action"),
+        url,
+      });
+    }
+    case "question-answered": {
+      const { siteName, number, title, url, answerHtml, answerText } = spec.vars;
+      return compose(
+        locale,
+        t("email.questionAnswered.subject", { number }),
+        [t("email.questionAnswered.intro", { siteName, title }), t("email.questionAnswered.answer")],
+        { label: t("email.questionAnswered.action"), url },
+        { html: answerHtml, text: answerText },
+      );
+    }
+    case "question-closed": {
+      const { siteName, number, title, url, note } = spec.vars;
+      return compose(
+        locale,
+        t("email.questionClosed.subject", { number }),
+        [t("email.questionClosed.intro", { siteName, title }), ...(note ? [t("email.questionClosed.note", { note })] : []), t("email.questionClosed.again")],
+        { label: t("email.questionClosed.action"), url },
       );
     }
   }

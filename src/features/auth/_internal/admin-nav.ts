@@ -1,7 +1,7 @@
 import type { Role } from "./policies";
 
 /** The icon of an entry; the menu component maps each name to a drawing. */
-export type AdminNavIcon = "overview" | "articles" | "categories" | "users" | "settings";
+export type AdminNavIcon = "overview" | "articles" | "questions" | "categories" | "users" | "settings";
 
 export interface AdminNavItem {
   href: string;
@@ -9,8 +9,11 @@ export interface AdminNavItem {
   icon: AdminNavIcon;
   /** true: only an ADMIN sees the entry (the page itself checks with requireAdminPage) */
   adminOnly?: boolean;
-  /** which count shows at the end of the row; "aiDrafts": AI translation drafts no person has saved yet */
-  badge?: "aiDrafts";
+  /**
+   * which count shows at the end of the row; "aiDrafts": AI translation drafts no person has saved yet; "questions":
+   * the questions waiting for this person (countDeskWork)
+   */
+  badge?: "aiDrafts" | "questions";
 }
 
 export interface AdminNavGroup {
@@ -28,6 +31,7 @@ export const ADMIN_NAV_GROUPS: ReadonlyArray<AdminNavGroup> = [
     labelKey: "admin.nav.group.content",
     items: [
       { href: "/admin/articles", key: "admin.nav.articles", icon: "articles", badge: "aiDrafts" },
+      { href: "/admin/questions", key: "admin.nav.questions", icon: "questions", badge: "questions" },
       { href: "/admin/categories", key: "admin.nav.categories", icon: "categories" },
     ],
   },

@@ -8,7 +8,7 @@ const { sendMail, loggerError } = vi.hoisted(() => ({
 vi.mock("./mailer", () => ({ sendMail }));
 vi.mock("@/shared/lib/infra/logger", () => ({ logger: { error: loggerError, info: vi.fn(), warn: vi.fn(), debug: vi.fn() } }));
 
-import { EMAIL_JOB_OPTIONS, enqueueEmail, processEmailJob } from "./email.queue";
+import { EMAIL_JOB_OPTIONS, enqueueEmail, isFinalFailure, onEmailJobFailed, processEmailJob, reportEmailOutcome, setEmailOutcomeHandler } from "./email.queue";
 
 const job = { to: "reader@example.com", template: "test", vars: { siteName: "U-FAQ" }, locale: "en" } as const;
 
@@ -62,5 +62,70 @@ describe("EMAIL_JOB_OPTIONS", () => {
     expect(EMAIL_JOB_OPTIONS.removeOnComplete).toBe(true);
     expect(EMAIL_JOB_OPTIONS.removeOnFail).toEqual({ age: 3600, count: 100 });
     expect(EMAIL_JOB_OPTIONS.attempts).toBe(3);
+  });
+});
+
+describe("the outcome of a job", () => {
+  it("knows the last failed attempt from the others", () => {
+    expect(isFinalFailure({ attemptsMade: 1, opts: { attempts: 3 } })).toBe(false);
+    expect(isFinalFailure({ attemptsMade: 3, opts: { attempts: 3 } })).toBe(true);
+    expect(isFinalFailure({ attemptsMade: 1, opts: {} })).toBe(true);
+    expect(isFinalFailure(undefined)).toBe(false);
+  });
+
+  it("tells the handler 'sent' or 'failed' for a job that names a question, and nothing for other jobs", async () => {
+    const seen: Array<[string | undefined, string]> = [];
+    setEmailOutcomeHandler((job, outcome) => void seen.push([job.questionId, outcome]));
+    const answered = { to: "a@example.com", locale: "th" as const, template: "test" as const, vars: { siteName: "U" }, questionId: "q1" };
+    await reportEmailOutcome(answered, "sent");
+    await reportEmailOutcome(answered, "failed");
+    await reportEmailOutcome({ ...answered, questionId: undefined }, "sent");
+    expect(seen).toEqual([["q1", "sent"], ["q1", "failed"]]);
+    setEmailOutcomeHandler(null);
+  });
+
+  it("never lets a throwing handler fail the caller", async () => {
+    setEmailOutcomeHandler(() => {
+      throw new Error("db down");
+    });
+    await expect(reportEmailOutcome({ to: "a@example.com", locale: "th", template: "test", vars: { siteName: "U" }, questionId: "q1" }, "sent")).resolves.toBeUndefined();
+    setEmailOutcomeHandler(null);
+  });
+});
+
+describe("the outcome reported for an asker's email", () => {
+  const answered = { to: "asker@example.com", locale: "th" as const, template: "test" as const, vars: { siteName: "U" }, questionId: "q1" };
+
+  it("inline (no worker): 'sent' after the send", async () => {
+    const seen: string[] = [];
+    setEmailOutcomeHandler((_job, outcome) => void seen.push(outcome));
+    await enqueueEmail(answered);
+    await vi.waitFor(() => expect(seen).toEqual(["sent"]));
+    expect(sendMail).toHaveBeenCalledOnce();
+    setEmailOutcomeHandler(null);
+  });
+
+  it("inline (no worker): 'failed' when the send is refused", async () => {
+    const seen: string[] = [];
+    setEmailOutcomeHandler((_job, outcome) => void seen.push(outcome));
+    sendMail.mockRejectedValueOnce(new Error("smtp down"));
+    await enqueueEmail(answered);
+    await vi.waitFor(() => expect(seen).toEqual(["failed"]));
+    setEmailOutcomeHandler(null);
+  });
+
+  it("the worker's failure listener reports only the last attempt, and logs every one", async () => {
+    const seen: string[] = [];
+    setEmailOutcomeHandler((_job, outcome) => void seen.push(outcome));
+    const attempt = (attemptsMade: number) => ({ data: answered, attemptsMade, opts: { attempts: 3 } });
+    await onEmailJobFailed(attempt(1), new Error("smtp down"));
+    await onEmailJobFailed(attempt(2), new Error("smtp down"));
+    expect(seen).toEqual([]);
+    await onEmailJobFailed(attempt(3), new Error("smtp down"));
+    expect(seen).toEqual(["failed"]);
+    await onEmailJobFailed(undefined, new Error("smtp down"));
+    expect(seen).toEqual(["failed"]);
+    expect(loggerError).toHaveBeenCalledTimes(4);
+    setEmailOutcomeHandler(null);
   });
 });

@@ -19,6 +19,16 @@ export const E2E_STAFF = {
   name: "E2E Staff",
 };
 
+/**
+ * The SUPERVISOR account of the E2E run, created like E2E_STAFF (as an ADMIN) and made a SUPERVISOR by makeSupervisor().
+ * Once an active SUPERVISOR exists, desk emails go to supervisors and no longer to admins.
+ */
+export const E2E_SUPERVISOR = {
+  email: "e2e-supervisor@example.com",
+  password: "e2e-only-password-5647382910",
+  name: "E2E Supervisor",
+};
+
 /** Signs in through the password form of the login page and lands on `callback`. */
 export async function signIn(page: Page, account: { email: string; password: string }, callback = "/admin"): Promise<void> {
   await page.goto(`/th/login?callbackURL=${encodeURIComponent(callback)}`);
@@ -44,12 +54,18 @@ export async function adminApi<T>(page: Page, method: "post" | "patch" | "put", 
   return ((await response.json()) as { data: T }).data;
 }
 
-/** Makes E2E_STAFF an active STAFF member. `adminPage` is signed in as E2E_ADMIN. Safe to call again. */
-export async function lowerStaffAccount(adminPage: Page): Promise<void> {
-  const response = await adminPage.request.get(`/api/v1/admin/users?role=all&q=${encodeURIComponent(E2E_STAFF.email)}`);
+/** Sets the role of one E2E account and makes it active. `adminPage` is signed in as E2E_ADMIN. Safe to call again. */
+async function setE2eRole(adminPage: Page, email: string, role: "STAFF" | "SUPERVISOR"): Promise<void> {
+  const response = await adminPage.request.get(`/api/v1/admin/users?role=all&q=${encodeURIComponent(email)}`);
   if (!response.ok()) throw new Error(`the user list answered ${response.status()}`);
   const { data } = (await response.json()) as { data: { users: Array<{ id: string; email: string }> } };
-  const user = data.users.find((candidate) => candidate.email === E2E_STAFF.email);
-  if (!user) throw new Error("the E2E staff account is missing: e2e/global-setup.ts creates it");
-  await adminApi(adminPage, "patch", `/api/v1/admin/users/${user.id}`, { role: "STAFF", isActive: true });
+  const user = data.users.find((candidate) => candidate.email === email);
+  if (!user) throw new Error("an E2E account is missing: e2e/global-setup.ts creates it");
+  await adminApi(adminPage, "patch", `/api/v1/admin/users/${user.id}`, { role, isActive: true });
 }
+
+/** Makes E2E_STAFF an active STAFF member. `adminPage` is signed in as E2E_ADMIN. Safe to call again. */
+export const lowerStaffAccount = (adminPage: Page): Promise<void> => setE2eRole(adminPage, E2E_STAFF.email, "STAFF");
+
+/** Makes E2E_SUPERVISOR an active SUPERVISOR. `adminPage` is signed in as E2E_ADMIN. Safe to call again. */
+export const makeSupervisor = (adminPage: Page): Promise<void> => setE2eRole(adminPage, E2E_SUPERVISOR.email, "SUPERVISOR");

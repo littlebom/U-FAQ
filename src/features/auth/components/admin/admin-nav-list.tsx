@@ -3,7 +3,7 @@
 import { useId } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ExternalLink, FileText, Folder, LayoutDashboard, Settings, Users, type LucideIcon } from "lucide-react";
+import { ExternalLink, FileText, Folder, LayoutDashboard, MessageCircleQuestion, Settings, Users, type LucideIcon } from "lucide-react";
 import { FOCUS_RING } from "@/shared/components/ui";
 import { useLocale, useT } from "@/shared/lib/i18n/client";
 import { badgeText, isCurrentNav, navGroupsFor, type AdminNavIcon } from "../../_internal/admin-nav";
@@ -12,6 +12,7 @@ import type { Role } from "../../_internal/policies";
 const ICONS: Record<AdminNavIcon, LucideIcon> = {
   overview: LayoutDashboard,
   articles: FileText,
+  questions: MessageCircleQuestion,
   categories: Folder,
   users: Users,
   settings: Settings,
@@ -27,12 +28,23 @@ const BADGE = "grid h-5 min-w-[22px] place-items-center rounded-[6px] px-1 text-
  * The admin menu: the groups this role sees, the current page marked, and the link to the Portal. Drawn twice, in the
  * sidebar and in the small-screen menu. `onNavigate` runs when a link is pressed (the small-screen menu closes itself).
  */
-export function AdminNavList({ role, aiDrafts, onNavigate }: { role: Role; aiDrafts: number; onNavigate?: () => void }) {
+export function AdminNavList({
+  role,
+  aiDrafts,
+  questionCount,
+  onNavigate,
+}: {
+  role: Role;
+  aiDrafts: number;
+  questionCount: number;
+  onNavigate?: () => void;
+}) {
   const t = useT();
   const locale = useLocale();
   const pathname = usePathname();
   const id = useId();
   const drafts = badgeText(aiDrafts);
+  const questions = badgeText(questionCount);
 
   return (
     <nav aria-label={t("admin.nav.label")} className="flex flex-col">
@@ -67,6 +79,18 @@ export function AdminNavList({ role, aiDrafts, onNavigate }: { role: Role; aiDra
                           {drafts}
                         </span>
                         <span className="sr-only">{t("admin.nav.aiDrafts", { n: aiDrafts })}</span>
+                      </>
+                    ) : null}
+                    {item.badge === "questions" && questions ? (
+                      <>
+                        <span
+                          aria-hidden
+                          data-testid="nav-questions"
+                          className={`${BADGE} ${current ? "bg-white/20 text-on-brand" : "bg-[var(--tone-amber-bg)] text-[var(--tone-amber-ink)]"}`}
+                        >
+                          {questions}
+                        </span>
+                        <span className="sr-only">{t("admin.nav.questionsWaiting", { n: questionCount })}</span>
                       </>
                     ) : null}
                   </Link>

@@ -20,8 +20,9 @@ async function main() {
   const { startMagicLinkWorker } = await import("@/features/auth/worker");
   const { startIndexSweep, startIndexWorker } = await import("@/features/search/worker");
   const { startTranslateWorker } = await import("@/features/translation/worker");
-  const { startQuestionSweep } = await import("@/features/questions/worker");
+  const { registerAnswerEmailStatus, startQuestionSweep } = await import("@/features/questions/worker");
 
+  registerAnswerEmailStatus();
   startEmailWorker();
   startMagicLinkWorker();
   startIndexWorker();

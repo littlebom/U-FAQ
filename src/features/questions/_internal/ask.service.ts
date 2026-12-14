@@ -144,6 +144,8 @@ export async function getAskerQuestion(id: string): Promise<AskerQuestion | null
       createdAt: true,
       answerHtml: true,
       answeredAt: true,
+      closedNote: true,
+      answerEmailStatus: true,
       category: { select: { translations: { select: { locale: true, name: true } } } },
       attachments: { select: { id: true, fileName: true, size: true }, orderBy: { createdAt: "asc" } },
     },
@@ -163,14 +165,15 @@ export async function getAskerQuestion(id: string): Promise<AskerQuestion | null
     attachments: row.attachments,
     answerHtml: answered && row.answerHtml ? sanitizeHtml(row.answerHtml) : null,
     answeredAt: answered && row.answeredAt ? row.answeredAt.toISOString() : null,
+    // A note the asker was never sent stays the desk's own.
+    closedNote: row.status === "CLOSED" && row.answerEmailStatus !== "NONE" ? row.closedNote : null,
   };
 }
 
+type OpenedAttachment = { fileName: string; mimeType: string; size: number; stream: ReadableStream<Uint8Array> };
+
 /** One attachment of one question, for a download. Null when the file is not of that question, or is gone. */
-export async function openAskerAttachment(
-  questionId: string,
-  attachmentId: string,
-): Promise<{ fileName: string; mimeType: string; size: number; stream: ReadableStream<Uint8Array> } | null> {
+export async function openAttachment(questionId: string, attachmentId: string): Promise<OpenedAttachment | null> {
   // An id that is not a uuid finds nothing, and must not reach Postgres (a uuid column answers it with an error).
   if (!UUID.test(questionId) || !UUID.test(attachmentId)) return null;
   const file = await prisma.questionAttachment.findFirst({
@@ -181,4 +184,9 @@ export async function openAskerAttachment(
   const opened = await getFileStore().open(file.storageKey);
   if (!opened) return null;
   return { fileName: file.fileName, mimeType: file.mimeType, size: opened.size, stream: opened.stream };
+}
+
+/** One attachment of the asker's own question (the holder of its link). */
+export async function openAskerAttachment(questionId: string, attachmentId: string): Promise<OpenedAttachment | null> {
+  return openAttachment(questionId, attachmentId);
 }

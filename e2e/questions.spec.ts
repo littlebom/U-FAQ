@@ -1,18 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { waitForQuestionLink } from "./mailpit";
+import { PNG, setMode } from "./questions-helpers";
 import { adminApi, signInAsAdmin } from "./staff";
-
-const QUESTION_SETTINGS_API = "/api/v1/admin/settings/questions";
-const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
-
-/** Sets the question mode through the admin API, in a browser context of its own. */
-async function setMode(browser: Browser, questionMode: "OPEN" | "LOGIN" | "CLOSED"): Promise<void> {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  await signInAsAdmin(page, "/admin/settings");
-  await adminApi(page, "put", QUESTION_SETTINGS_API, { questionMode, answerReview: false });
-  await context.close();
-}
 
 /** A published Thai article, made through the admin API in a context of its own: its Portal path. */
 async function publishArticle(browser: Browser): Promise<string> {

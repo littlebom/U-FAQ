@@ -12,6 +12,6 @@ export {
   type DraftText,
   type DraftWrite,
 } from "./_internal/draft.service";
-export { sanitizeHtml } from "./_internal/html";
+export { sanitizeHtml, toPlainText } from "./_internal/html";
 export { draftBlock, type DraftBlock } from "./_internal/rules";
 export type { DraftFailure, DraftStatus } from "./_internal/types";

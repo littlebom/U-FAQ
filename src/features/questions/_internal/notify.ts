@@ -1,9 +1,11 @@
 import "server-only";
+import { sanitizeHtml, toPlainText } from "@/features/articles/draft";
 import { getSettings, siteNameOf } from "@/features/settings/server";
 import { enqueueEmail } from "@/shared/lib/email/email.queue";
 import { asLocale, type Locale } from "@/shared/lib/i18n/config";
 import { logger } from "@/shared/lib/infra/logger";
 import { prisma } from "@/shared/lib/infra/prisma";
+import { absoluteLinks } from "./absolute-links";
 import { UNVERIFIED_DAYS } from "./constants";
 
 const appUrl = () => (process.env.APP_URL ?? "").replace(/\/$/, "");
@@ -43,32 +45,98 @@ export async function sendVerifyEmail(question: Notified, ref: string): Promise<
   });
 }
 
+const errName = (err: unknown) => (err instanceof Error ? err.name : typeof err);
+
+/** Tell the desk (supervisors, else admins) about a question with one of the two desk templates. Never throws. */
+export async function notifyDesk(template: "question-new" | "question-review", question: { id: string; number: number; title: string }): Promise<void> {
+  try {
+    const settings = await getSettings();
+    const jobs = (await deskRecipients()).map((person) =>
+      enqueueEmail({
+        to: person.email,
+        locale: person.locale,
+        template,
+        vars: { siteName: siteNameOf(settings, person.locale), number: question.number, title: question.title, url: deskUrl(question.id) },
+      }),
+    );
+    const failed = (await Promise.allSettled(jobs)).filter((result) => result.status === "rejected").length;
+    if (failed > 0) logger.error("question emails not queued", { component: "questions", questionId: question.id, failed });
+  } catch (err) {
+    logger.error("question emails not queued", { component: "questions", questionId: question.id, err: errName(err) });
+  }
+}
+
 /**
  * A question became OPEN: the asker gets `question-received`, the desk gets `question-new` (no asker data in it).
  * Never throws: the question is stored, and an email that could not be queued is logged with the question id only.
  */
 export async function notifyQuestionOpen(question: Notified, ref: string): Promise<void> {
+  const desk = notifyDesk("question-new", question);
   try {
     const settings = await getSettings();
-    const jobs = [
-      enqueueEmail({
-        to: question.askerEmail,
-        locale: question.locale,
-        template: "question-received",
-        vars: { siteName: siteNameOf(settings, question.locale), number: question.number, title: question.title, url: askerUrl(question.locale, ref) },
-      }),
-      ...(await deskRecipients()).map((person) =>
-        enqueueEmail({
-          to: person.email,
-          locale: person.locale,
-          template: "question-new",
-          vars: { siteName: siteNameOf(settings, person.locale), number: question.number, title: question.title, url: deskUrl(question.id) },
-        }),
-      ),
-    ];
-    const failed = (await Promise.allSettled(jobs)).filter((result) => result.status === "rejected").length;
-    if (failed > 0) logger.error("question emails not queued", { component: "questions", questionId: question.id, failed });
+    await enqueueEmail({
+      to: question.askerEmail,
+      locale: question.locale,
+      template: "question-received",
+      vars: { siteName: siteNameOf(settings, question.locale), number: question.number, title: question.title, url: askerUrl(question.locale, ref) },
+    });
   } catch (err) {
-    logger.error("question emails not queued", { component: "questions", questionId: question.id, err: err instanceof Error ? err.name : typeof err });
+    logger.error("question emails not queued", { component: "questions", questionId: question.id, err: errName(err) });
   }
+  await desk;
+}
+
+/**
+ * `question-assigned` to the new assignee (also after a return, with the note). Never throws. Not sent to
+ * `skipUserId` (who assigned to themself).
+ */
+export async function notifyAssignee(
+  question: { id: string; number: number; title: string },
+  assigneeId: string,
+  note: string | null,
+  skipUserId: string | null,
+): Promise<void> {
+  if (assigneeId === skipUserId) return;
+  try {
+    const assignee = await prisma.user.findUnique({ where: { id: assigneeId }, select: { email: true, locale: true } });
+    if (!assignee) return;
+    const locale = asLocale(assignee.locale);
+    await enqueueEmail({
+      to: assignee.email,
+      locale,
+      template: "question-assigned",
+      vars: { siteName: siteNameOf(await getSettings(), locale), number: question.number, title: question.title, url: deskUrl(question.id), note },
+    });
+  } catch (err) {
+    logger.error("question emails not queued", { component: "questions", questionId: question.id, err: errName(err) });
+  }
+}
+
+/**
+ * The email owed to the asker: the answer, or the closing notice. Throws when it cannot be queued (the caller marks
+ * the question FAILED). Carries `questionId`, so the queue reports its outcome.
+ */
+export async function sendAskerResult(
+  question: {
+    id: string;
+    number: number;
+    title: string;
+    locale: Locale;
+    askerEmail: string;
+    status: "ANSWERED" | "CLOSED";
+    answerHtml: string | null;
+    closedNote: string | null;
+  },
+  ref: string,
+): Promise<void> {
+  const siteName = siteNameOf(await getSettings(), question.locale);
+  const common = { siteName, number: question.number, title: question.title, url: askerUrl(question.locale, ref) };
+  const base = { to: question.askerEmail, locale: question.locale, questionId: question.id };
+  if (question.status === "ANSWERED") {
+    // Sanitized first; then the answer's links into the site are made absolute, since an email has no site to be relative to.
+    const answerHtml = absoluteLinks(sanitizeHtml(question.answerHtml ?? ""), appUrl());
+    await enqueueEmail({ ...base, template: "question-answered", vars: { ...common, answerHtml, answerText: toPlainText(answerHtml) } });
+    return;
+  }
+  await enqueueEmail({ ...base, template: "question-closed", vars: { ...common, note: question.closedNote } });
 }

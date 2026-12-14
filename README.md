@@ -111,19 +111,20 @@ Only an admin sees these two pages; staff get "for administrators only" (HTTP 40
 - `/admin/settings`: the site name in Thai and English (empty: the built-in name), the contact email, and the privacy
   policy shown at `/th/privacy` and `/en/privacy`. English may be empty; the Thai text is then shown with a notice.
   The values are three rows of the `settings` table and take effect at once, with no restart.
-- Roles: `USER` < `STAFF` < `SUPERVISOR` < `ADMIN`. Only an admin manages users and settings. The question pages
-  arrive with plans 2B to 2D; until then a supervisor has exactly the rights of staff. Once they ship, a supervisor will
-  also see every question, hand questions to staff, review answers and close questions (spec 2).
+- Roles: `USER` < `STAFF` < `SUPERVISOR` < `ADMIN`. Only an admin manages users and settings. A supervisor (and an
+  admin) also sees every question at the desk, hands questions to staff, reviews answers and closes questions (spec 2,
+  see "Questions").
 - `/admin/settings`, card "ระบบคำถาม" in Thai, "Questions" in English: who will be allowed to ask (`OPEN` everyone,
   `LOGIN` signed-in people, `CLOSED` no one; the default is `CLOSED`) and whether a supervisor will review answers
   written by staff before they are sent. Two more rows of the `settings` table (`questionMode`, `answerReview`), saved
-  on their own. `questionMode` is read by the Portal; `answerReview` is read from plan 2C.
+  on their own. `questionMode` is read by the Portal; `answerReview` by the desk (see "Questions").
 
 ## Questions
 
-The question system (spec 2) is built in four steps. After step 2B a person can send a question from the Portal;
-the pages where staff answer come with step 2C. **Keep the mode `CLOSED` in `/admin/settings` until 2C is deployed**:
-a question sent before that reaches nobody's screen.
+The question system (spec 2) is built in four steps. After step 2C a person sends a question from the Portal and
+staff answer it at the desk. **Open it (`/admin/settings`) only once at least one active SUPERVISOR (or ADMIN) exists
+and outgoing email works**: the desk hears of new questions by email, and the asker receives the answer by email. The
+account pages ("my questions") and "convert to FAQ" come with step 2D.
 
 - `/th/ask`, `/en/ask`: the form. Mode `OPEN` lets anyone ask; a person who is not signed in confirms the address
   through an emailed link before staff see the question. Mode `LOGIN` asks for a sign-in first. Mode `CLOSED` shows a
@@ -134,16 +135,52 @@ a question sent before that reaches nobody's screen.
   every such link.
 - Attachments: JPEG, PNG, WebP or PDF, 5 MB each, three per question. The type is read from the file's first bytes.
   Files are stored under `UPLOAD_DIR` with names the server makes, and are served only as downloads.
-- Limits per hour: 5 questions per client address, 3 per email address. Without Redis, sending is refused (503).
+- Limits, all in `QUESTION_LIMITS` in `src/features/questions/_internal/constants.ts`. Per client address:
+  `askAttempt` 20 sends of the form (valid or not) per 10 minutes; `askPerIp` 5 questions per hour; `suggest` 30
+  suggestion lookups per minute (the "similar articles" list under the form); `link` 10 requests per minute to the
+  question-link page (`/th/questions/…`, `/en/questions/…`) and its APIs (confirming the question, downloading its
+  files). Per email address: `askPerEmail` 3 questions per hour. Without Redis, sending a question is refused (503).
+  Every per-client limit counts everyone behind one shared outgoing address (a campus NAT or proxy) as one client: an
+  institution that sends all its users through one address should raise them before opening the question system.
 - Reverse proxy: it must allow request bodies of at least 17 MB (nginx `client_max_body_size 20m;`) and must forward
   `Content-Length` as sent (no chunked re-encoding of the upload), otherwise sending with attachments fails.
 - The worker deletes a question that was not confirmed within 7 days, with its files (`sweep-unverified-questions`,
   once a day and at start).
+- `/admin/questions`: the desk, with the menu entry "คำถาม" ("Questions") and a count of the work waiting. A
+  supervisor or an admin sees every question, in the tabs "รอมอบหมาย", "กำลังตอบ", "รอตรวจ", "ตอบแล้ว" and "ปิดแล้ว",
+  assigns questions to staff and closes them without an answer (optionally telling the asker by email). A staff member
+  sees only the questions assigned to them ("งานของฉัน", "ที่ฉันตอบแล้ว"), writes the answer, saves drafts and sends it.
+- `answerReview` (`/admin/settings`): when on, an answer written by staff goes to "รอตรวจ" first; a supervisor or an
+  admin approves and sends it ("อนุมัติและส่ง") or returns it with a note ("ส่งกลับ"). When off, staff send answers
+  straight to the asker. An answer a supervisor or admin writes is always sent at once.
+- Turning `answerReview` off does not release the answers already in "รอตรวจ": a supervisor or an admin still
+  approves or returns each of them.
+- New-question and review emails go to every active SUPERVISOR; only while there is none do they go to the active
+  ADMINs. Once one SUPERVISOR exists, admins no longer receive them.
+- The question page shows the status of the answer email ("กำลังส่ง", "ส่งแล้ว", "ส่งไม่สำเร็จ"), reported by the
+  worker. When it failed, or has stayed "กำลังส่ง" for more than 10 minutes, "ส่งอีเมลอีกครั้ง" queues it again. A
+  worker that was running before 2C must be restarted.
+- Closing a staff account, or lowering it to `USER`, returns the questions that person was answering (not those in
+  review) to "รอมอบหมาย" with their drafts, and the desk is emailed about them again. A staff member who deletes their
+  own account returns their open work the same way. Answers of theirs still in "รอตรวจ" stay there: a supervisor
+  approves them or assigns them to someone else. Returning an answer to its writer is refused only when that writer is
+  no longer on staff (account closed, deleted or lowered to `USER`).
+
+Before switching the mode from `CLOSED` to `OPEN` (or `LOGIN`):
+
+- The worker must be running. Without it the answers are stored but the asker is never told: the email status stays
+  "กำลังส่ง", and after 10 minutes the desk offers "ส่งอีเมลอีกครั้ง". After a long worker outage, an email sent again
+  this way can reach the asker twice: the old job may still run once the worker is back.
+- `APP_URL` must be the public URL of the site: every link in the emails (the asker's link, the desk's links, links
+  inside an answer) is built from it.
+- At least one active SUPERVISOR or ADMIN must exist: the desk hears of new questions only by email.
 
 What the question system stores about a person, for the privacy policy an admin writes in `/admin/settings`: the name
 and the email address typed into the form (or those of the account), the question's subject and text, the files
-attached, and the time. It does not store the client's address in the database, but the rate-limit counters in Redis
-are keyed by it for up to an hour. When a person deletes their account, their questions, the files attached to them
+attached, and the time. For the answer it stores the answer's text, who answered it, and the history of what was done
+to the question (assigned, returned, answered, closed, emails), with the staff account id of whoever did it. It does
+not store the client's address in the database, but the rate-limit counters in Redis are keyed by it for up to an
+hour. When a person deletes their account, their questions, the files attached to them
 and the questions' history are deleted with it; an article already made from one of their questions stays.
 
 ## Content
