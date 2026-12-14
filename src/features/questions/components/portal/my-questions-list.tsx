@@ -30,12 +30,12 @@ export function MyQuestionsList({ rows, locale }: { rows: MyQuestionRow[]; local
             {rows.map((row) => (
               <tr key={row.id}>
                 <td className="nowrap">#{row.number}</td>
-                <td>
+                <td className="min-w-[14rem]">
                   <Link
                     href={`/${locale}/account/questions/${row.id}`}
                     lang={row.locale}
                     data-testid={`myq-row-${row.number}`}
-                    className={`font-semibold text-brand-ink [overflow-wrap:anywhere] hover:underline ${FOCUS_RING}`}
+                    className={`font-semibold text-brand-ink [overflow-wrap:break-word] hover:underline ${FOCUS_RING}`}
                   >
                     {row.title}
                   </Link>
