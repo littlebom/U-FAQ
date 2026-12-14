@@ -10,6 +10,7 @@ export {
   requestReindex,
   requestReindexFailed,
   updateArticle,
+  type CreateArticleOptions,
   type SavedArticle,
 } from "./_internal/article.service";
 export type { IndexStatus } from "./_internal/types";

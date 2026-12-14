@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canSeeQuestion, defaultDeskTab, deskTabsFor, deskTabWhere } from "./visibility";
+import { canConvert, canSeeQuestion, defaultDeskTab, deskTabsFor, deskTabWhere } from "./visibility";
 
 const me = (role: "USER" | "STAFF" | "SUPERVISOR" | "ADMIN") => ({ id: "me", role });
 const question = (assignedToId: string | null, answeredById: string | null) => ({ assignedToId, answeredById });
@@ -51,5 +51,34 @@ describe("desk tabs (spec 2 §8)", () => {
     expect(deskTabWhere("closed", me("STAFF"), false)).toBeNull();
     expect(deskTabWhere("mineAnswered", me("SUPERVISOR"), false)).toBeNull();
     expect(deskTabWhere("mine", me("USER"), false)).toBeNull();
+  });
+});
+
+describe("canConvert (plan 2D decision 5)", () => {
+  const answered = (answeredById: string | null) => ({ status: "ANSWERED" as const, answeredById });
+
+  it("lets a supervisor and an admin convert any ANSWERED question, also one without a writer", () => {
+    for (const role of ["SUPERVISOR", "ADMIN"] as const) {
+      expect(canConvert(me(role), answered("other"))).toBe(true);
+      expect(canConvert(me(role), answered(null))).toBe(true);
+    }
+  });
+
+  it("lets a member of staff convert only what they answered", () => {
+    expect(canConvert(me("STAFF"), answered("me"))).toBe(true);
+    expect(canConvert(me("STAFF"), answered("other"))).toBe(false);
+    expect(canConvert(me("STAFF"), answered(null))).toBe(false);
+  });
+
+  it("lets nobody convert a question that is not ANSWERED", () => {
+    for (const status of ["PENDING_VERIFY", "OPEN", "ASSIGNED", "IN_REVIEW", "CLOSED"] as const) {
+      for (const role of ["STAFF", "SUPERVISOR", "ADMIN"] as const) {
+        expect(canConvert(me(role), { status, answeredById: "me" })).toBe(false);
+      }
+    }
+  });
+
+  it("never lets a USER convert", () => {
+    expect(canConvert(me("USER"), answered("me"))).toBe(false);
   });
 });

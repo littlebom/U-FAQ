@@ -34,14 +34,34 @@ const RichTextEditor = dynamic(() => import("./rich-text-editor").then((m) => m.
 const API = "/api/v1/admin/articles";
 
 /**
+ * A new article filled from elsewhere (an answered question): what the form starts with, where its first save goes
+ * instead of POST /api/v1/admin/articles, and the message key of the notice shown above the fields until it is saved.
+ */
+export interface ArticleFormSeed {
+  title: string;
+  content: string;
+  categoryId: string | null;
+  createPath: string;
+  noticeKey: string;
+}
+
+/**
  * The form of /admin/articles/new (article: null) and /admin/articles/[id]. Both languages are always mounted, so
  * switching the tab never loses what was typed; the hidden one is taken out with `hidden`.
  */
-export function ArticleForm({ article, categories }: { article: AdminArticle | null; categories: Array<{ id: string; name: string }> }) {
+export function ArticleForm({
+  article,
+  categories,
+  seed,
+}: {
+  article: AdminArticle | null;
+  categories: Array<{ id: string; name: string }>;
+  seed?: ArticleFormSeed;
+}) {
   const t = useT();
   const router = useRouter();
   const [saved, setSaved] = useState(article);
-  const [state, setState] = useState<ArticleFormState>(() => toFormState(article));
+  const [state, setState] = useState<ArticleFormState>(() => toFormState(article, seed));
   const [tab, setTab] = useState<Locale>("th");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -81,7 +101,7 @@ export function ArticleForm({ article, categories }: { article: AdminArticle | n
     try {
       const body = toPayload(state, saved?.en != null);
       if (!saved) {
-        const created = await adminFetch<AdminArticle>("POST", API, body);
+        const created = await adminFetch<AdminArticle>("POST", seed?.createPath ?? API, body);
         router.replace(`/admin/articles/${created.id}`);
         return;
       }
@@ -128,6 +148,12 @@ export function ArticleForm({ article, categories }: { article: AdminArticle | n
         </Link>
         <h1 className="text-title font-bold">{saved ? t("art.editTitle") : t("art.newTitle")}</h1>
       </div>
+
+      {seed && !saved ? (
+        <p role="note" className="rounded-[12px] border border-line bg-soft px-4 py-3 text-body text-ink" data-testid="article-seed-notice">
+          {t(seed.noticeKey)}
+        </p>
+      ) : null}
 
       <div className="form-grid rounded-[16px] border border-line bg-surface px-6 py-6 shadow-[var(--shadow-float)]">
         <SelectField

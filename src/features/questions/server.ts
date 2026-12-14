@@ -19,7 +19,7 @@ export {
 } from "./_internal/account.service";
 export { accountQuestionUrl } from "./_internal/notify";
 export { approveInput, assignInput, closeInput, deskListQuery, draftInput, returnInput, submitInput, DESK_PAGE_SIZE, type CloseInput, type DeskListQuery } from "./_internal/desk.validation";
-export { canSeeQuestion, defaultDeskTab, deskTabsFor, deskTabWhere, isQuestionManager, type DeskTab } from "./_internal/visibility";
+export { canConvert, canSeeQuestion, defaultDeskTab, deskTabsFor, deskTabWhere, isQuestionManager, type DeskTab } from "./_internal/visibility";
 export {
   approveAnswer,
   assignQuestion,
@@ -35,6 +35,7 @@ export {
   submitAnswer,
 } from "./_internal/desk.service";
 export type { DeskListItem, DeskQuestion } from "./_internal/desk.types";
+export { convertQuestion, getConvertSource, type ConvertSource } from "./_internal/convert.service";
 export { recordAnswerEmail, registerAnswerEmailStatus } from "./_internal/email-status";
 export { AskEntry } from "./components/portal/ask-entry";
 export { AskerQuestionView } from "./components/portal/asker-question-view";

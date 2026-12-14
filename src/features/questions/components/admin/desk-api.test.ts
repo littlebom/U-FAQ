@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ApiCallError } from "@/shared/lib/http/admin-fetch";
 import { UI_MESSAGES } from "@/shared/lib/i18n/messages";
-import { approveBody, DESK_ERROR_KEYS, deskErrorKey, initialAnswer, loadLatest, saved, seenFor, seeServer, typed } from "./desk-api";
+import { approveBody, convertHref, DESK_ERROR_KEYS, deskErrorKey, initialAnswer, loadLatest, saved, seenFor, seeServer, typed } from "./desk-api";
 
 const ROOT = join(import.meta.dirname, "../../../../..");
 
@@ -136,5 +136,11 @@ describe("the live regions of the question page", () => {
     const regions = [...text.matchAll(/<p role="(?:alert|status)"[^>]*>/g)].map((match) => match[0]);
     expect(regions).toHaveLength(2);
     for (const region of regions) expect(region).not.toMatch(/\bhidden\b|empty:hidden/);
+  });
+});
+
+describe("convertHref", () => {
+  it("opens the new-article form filled from the question", () => {
+    expect(convertHref("0b0f6f0e-0000-4000-8000-00000000dead")).toBe("/admin/articles/new?fromQuestion=0b0f6f0e-0000-4000-8000-00000000dead");
   });
 });

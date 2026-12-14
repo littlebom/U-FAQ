@@ -10,17 +10,17 @@ import { AppError, errors } from "@/shared/lib/utils/errors";
 import { openAttachment, refOfQuestion } from "./ask.service";
 import { EMAIL_PENDING_STALE_MS } from "./constants";
 import type { DeskListItem, DeskQuestion } from "./desk.types";
+import { conflict } from "./errors";
 import { DESK_PAGE_SIZE, type CloseInput, type DeskListQuery } from "./desk.validation";
 import { recordAnswerEmail, registerAnswerEmailStatus } from "./email-status";
 import { notifyAssignee, notifyDesk, sendAskerResult } from "./notify";
 import { assignable, transition, type QuestionAction, type QuestionStatus } from "./transitions";
-import { canSeeQuestion, defaultDeskTab, deskTabsFor, deskTabWhere, isQuestionManager, type DeskTab } from "./visibility";
+import { canConvert, canSeeQuestion, defaultDeskTab, deskTabsFor, deskTabWhere, isQuestionManager, type DeskTab } from "./visibility";
 
 // The web process hears the outcome of the asker emails it queues inline (no worker) too.
 registerAnswerEmailStatus();
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const conflict = () => new AppError("QUESTION_CONFLICT", "มีผู้ดำเนินการกับคำถามนี้ไปแล้ว กรุณาโหลดหน้าใหม่", 409);
 const answerRequired = () => new AppError("ANSWER_REQUIRED", "กรุณาเขียนคำตอบก่อนส่ง", 422);
 const writerGone = () => new AppError("ASSIGNEE_INVALID", "ผู้เขียนคำตอบไม่อยู่แล้ว กรุณามอบหมายใหม่หรืออนุมัติ", 422);
 /** Before this moment, an email still PENDING is taken as lost and may be sent again. */
@@ -325,6 +325,7 @@ export async function getDeskQuestion(user: CurrentUser, id: string): Promise<De
       closedNote: true,
       answeredBy: { select: { id: true, name: true } },
       attachments: { select: { id: true, fileName: true, size: true }, orderBy: { createdAt: "asc" } },
+      articles: { select: { id: true }, take: 1 },
       events: {
         select: { id: true, type: true, note: true, createdAt: true, actor: { select: { name: true } } },
         orderBy: { createdAt: "asc" },
@@ -339,6 +340,7 @@ export async function getDeskQuestion(user: CurrentUser, id: string): Promise<De
   const goesToReview = submit.ok ? submit.next === "IN_REVIEW" : settings.answerReview && user.role === "STAFF";
   const writerAway = !row.assignedTo || !assignable(row.assignedTo);
   const gone = row.status === "IN_REVIEW" && may("approve") && writerAway;
+  const article = row.articles[0] ? { id: row.articles[0].id } : null;
   return {
     ...listItem(row),
     locale: row.locale,
@@ -357,6 +359,7 @@ export async function getDeskQuestion(user: CurrentUser, id: string): Promise<De
     answerEmailStatus: row.answerEmailStatus,
     updatedAt: row.updatedAt.toISOString(),
     writerGone: gone,
+    article,
     events: row.events.map((event) => ({
       id: event.id,
       type: event.type,
@@ -372,6 +375,7 @@ export async function getDeskQuestion(user: CurrentUser, id: string): Promise<De
       return: may("return") && !writerAway,
       close: may("close"),
       resend: isQuestionManager(user.role) && (row.status === "ANSWERED" || row.status === "CLOSED") && emailLost(row),
+      convert: canConvert(user, row) && !article,
     },
     submitGoesTo: goesToReview ? "review" : "asker",
   };

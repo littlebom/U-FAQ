@@ -41,6 +41,7 @@ export const MESSAGES: Record<string, Message> = {
     th: "ฉบับภาษาอังกฤษเป็นร่างจาก AI กรุณาตรวจแก้และบันทึกเป็นร่างก่อน แล้วจึงเผยแพร่",
     en: "English is an AI draft. Review it and save it as a draft first, then publish.",
   },
+  "content.error.alreadyConverted": { th: "คำถามนี้ถูกแปลงเป็นบทความแล้ว", en: "This question was already converted to an article." },
   "content.error.generic": { th: "บันทึกไม่สำเร็จ กรุณาลองใหม่", en: "Could not save. Try again." },
 
   "cat.title": { th: "หมวดหมู่", en: "Categories" },
@@ -90,6 +91,10 @@ export const MESSAGES: Record<string, Message> = {
   "art.title": { th: "บทความ", en: "Articles" },
   "art.new": { th: "เขียนบทความ", en: "Write an article" },
   "art.newTitle": { th: "บทความใหม่", en: "New article" },
+  "art.seed.notice": {
+    th: "ฟอร์มนี้เติมจากคำถามที่ตอบแล้ว: ก่อนบันทึก โปรดตรวจว่าชื่อเรื่องและเนื้อหาไม่มีข้อมูลส่วนบุคคลของผู้ถาม บทความจะถูกบันทึกเป็นฉบับร่าง",
+    en: "This form was filled from an answered question. Before saving, check that the title and the content hold no personal data of the asker. The article is saved as a draft.",
+  },
   "art.editTitle": { th: "แก้ไขบทความ", en: "Edit article" },
   "art.back": { th: "กลับไปรายการบทความ", en: "Back to the article list" },
   "art.filter.label": { th: "กรองบทความ", en: "Filter articles" },

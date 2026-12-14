@@ -6,6 +6,9 @@ export { adminFetch, ApiCallError } from "@/shared/lib/http/admin-fetch";
 
 export const API = "/api/v1/admin/questions";
 
+/** The new-article form, filled from this answered question (plan 2D Task 3). */
+export const convertHref = (id: string): string => `/admin/articles/new?fromQuestion=${encodeURIComponent(id)}`;
+
 export const DESK_ERROR_KEYS: Record<string, string> = {
   QUESTION_CONFLICT: "desk.error.conflict",
   ASSIGNEE_INVALID: "desk.error.assignee",

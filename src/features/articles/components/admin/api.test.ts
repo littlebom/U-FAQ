@@ -67,4 +67,9 @@ describe("errorKey", () => {
     expect(errorKey(new ApiCallError("EN_EXISTS", 409))).toBe("content.error.enExists");
     expect(errorKey(new ApiCallError("AI_DRAFT_NEEDS_REVIEW", 422))).toBe("content.error.aiDraftNeedsReview");
   });
+
+  it("has a message for the convert route's refusals (a form seeded from a question)", () => {
+    expect(errorKey(new ApiCallError("ALREADY_CONVERTED", 409))).toBe("content.error.alreadyConverted");
+    expect(errorKey(new ApiCallError("QUESTION_CONFLICT", 409))).toBe("content.error.saveConflict");
+  });
 });

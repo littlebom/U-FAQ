@@ -2,12 +2,13 @@
 
 import { useId, useRef, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BTN_PRIMARY, BTN_SECONDARY, FOCUS_RING } from "@/shared/components/ui";
 import { useT } from "@/shared/lib/i18n/client";
 import { CLOSE_REASONS, NOTE_MAX, type CloseReason } from "../../_internal/desk.validation";
 import type { DeskQuestion } from "../../_internal/desk.types";
-import { adminFetch, API, ApiCallError, approveBody, deskErrorKey, initialAnswer, loadLatest, saved, seenFor, seeServer, typed } from "./desk-api";
+import { adminFetch, API, ApiCallError, approveBody, convertHref, deskErrorKey, initialAnswer, loadLatest, saved, seenFor, seeServer, typed } from "./desk-api";
 
 /** TipTap is large: the editor is its own chunk, loaded in the browser only when an answer can be written. */
 const RichTextEditor = dynamic(() => import("@/features/articles/editor").then((m) => m.RichTextEditor), {
@@ -363,6 +364,35 @@ export function QuestionDesk({
               {t("desk.email.resend")}
             </button>
           ) : null}
+        </section>
+      ) : null}
+
+      {question.status === "ANSWERED" && (question.article || can.convert) ? (
+        <section className={CARD} aria-labelledby={`${ids}-convert`} data-testid="desk-convert-panel">
+          <h2 id={`${ids}-convert`} className="text-card font-bold">
+            {t("desk.convert.title")}
+          </h2>
+          {question.article ? (
+            <>
+              <p className="text-body text-ink-2" data-testid="desk-converted">
+                {t("desk.convert.done")}
+              </p>
+              <Link
+                href={`/admin/articles/${question.article.id}`}
+                className={`self-start text-body font-semibold text-brand-ink underline ${FOCUS_RING}`}
+                data-testid="desk-convert-view"
+              >
+                {t("desk.convert.view")}
+              </Link>
+            </>
+          ) : (
+            <>
+              <p className="text-body text-ink-2">{t("desk.convert.body")}</p>
+              <Link href={convertHref(question.id)} className={`${BTN_SECONDARY} self-start`} data-testid="desk-convert">
+                {t("desk.convert.open")}
+              </Link>
+            </>
+          )}
         </section>
       ) : null}
 

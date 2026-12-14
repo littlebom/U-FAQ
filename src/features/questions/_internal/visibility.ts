@@ -1,4 +1,5 @@
 import { QUESTION_MANAGER_ROLES, STAFF_ROLES, type Role } from "@/features/auth/roles";
+import type { QuestionStatus } from "./transitions";
 
 interface Viewer {
   id: string;
@@ -16,6 +17,15 @@ export function canSeeQuestion(user: Viewer, question: { assignedToId: string | 
 }
 
 export const isQuestionManager = (role: Role): boolean => QUESTION_MANAGER_ROLES.includes(role);
+
+/**
+ * The one rule of who may turn a question into an FAQ article (plan 2D decision 5): an ANSWERED question, by a
+ * supervisor or an admin, or by the member of staff who answered it.
+ */
+export function canConvert(user: Viewer, question: { status: QuestionStatus; answeredById: string | null }): boolean {
+  if (question.status !== "ANSWERED") return false;
+  return isQuestionManager(user.role) || (STAFF_ROLES.includes(user.role) && question.answeredById === user.id);
+}
 
 export type DeskTab = "open" | "answering" | "review" | "answered" | "closed" | "mine" | "mineAnswered";
 export const DESK_TABS: readonly DeskTab[] = ["open", "answering", "review", "answered", "closed", "mine", "mineAnswered"];

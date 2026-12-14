@@ -680,7 +680,7 @@ describe("reading", () => {
       ["CREATED", null, null],
       ["CLOSED", "head", "SPAM"],
     ]);
-    expect(seen.can).toEqual({ assign: true, saveDraft: false, submit: false, approve: false, return: false, close: true, resend: false });
+    expect(seen.can).toEqual({ assign: true, saveDraft: false, submit: false, approve: false, return: false, close: true, resend: false, convert: false });
     expect(seen.writerGone).toBe(false);
     expect(seen.updatedAt).toBe((await rowOf(q.id)).updatedAt.toISOString());
 
@@ -692,7 +692,7 @@ describe("reading", () => {
     const mine = await question({ status: "ASSIGNED", assignedToId: staff.id, assignedAt: new Date() });
     const view = await getDeskQuestion(staff, mine.id);
     expect(view.submitGoesTo).toBe("review");
-    expect(view.can).toEqual({ assign: false, saveDraft: true, submit: true, approve: false, return: false, close: false, resend: false });
+    expect(view.can).toEqual({ assign: false, saveDraft: true, submit: true, approve: false, return: false, close: false, resend: false, convert: false });
     expect((await getDeskQuestion(head, mine.id)).submitGoesTo).toBe("asker");
   });
 
