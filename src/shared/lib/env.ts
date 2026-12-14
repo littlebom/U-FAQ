@@ -23,6 +23,8 @@ export function validateEnv(env: NodeJS.ProcessEnv = process.env): AppEnv {
   } catch (err) {
     problems.push(err instanceof Error ? err.message : String(err));
   }
+  // Attachments must survive a deploy: production never falls back to a folder inside the app (spec 2 §9).
+  if (env.NODE_ENV === "production" && !env.UPLOAD_DIR) problems.push("UPLOAD_DIR: required in production");
   if (!parsed.success || problems.length > 0) throw new Error(`Invalid environment: ${problems.join("; ")}`);
   return parsed.data;
 }

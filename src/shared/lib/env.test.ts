@@ -40,4 +40,11 @@ describe("validateEnv", () => {
     expect(() => validateEnv(good)).not.toThrow();
     expect(() => validateEnv({ ...good, UPLOAD_DIR: "" } as unknown as NodeJS.ProcessEnv)).toThrow(/UPLOAD_DIR/);
   });
+
+  it("requires UPLOAD_DIR in production", () => {
+    // AI_PROVIDER=fake is refused in production (ai/env.ts): Gemini with a key, so that UPLOAD_DIR is the only thing missing.
+    const production = { ...good, NODE_ENV: "production", AI_PROVIDER: "gemini", GEMINI_API_KEY: "k" } as unknown as NodeJS.ProcessEnv;
+    expect(() => validateEnv(production)).toThrow(/UPLOAD_DIR/);
+    expect(() => validateEnv({ ...production, UPLOAD_DIR: "/data/uploads" } as unknown as NodeJS.ProcessEnv)).not.toThrow();
+  });
 });

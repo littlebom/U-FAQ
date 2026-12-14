@@ -71,7 +71,11 @@ services:
       AI_PROVIDER: ${AI_PROVIDER:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_TEXT_MODEL: ${GEMINI_TEXT_MODEL:-}
+      # Question attachments. One volume, mounted in web and worker at the same path.
+      UPLOAD_DIR: /data/uploads
     command: sh -c "node_modules/.bin/prisma migrate deploy && node_modules/.bin/next start"
+    volumes:
+      - uploads:/data/uploads
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-3000}:3000"
     depends_on:
@@ -90,9 +94,12 @@ services:
     stop_grace_period: 30s
     environment: *app-env
     command: node_modules/.bin/tsx --conditions=react-server worker.ts
+    volumes:
+      - uploads:/data/uploads
     depends_on:
       web: { condition: service_healthy }
 
 volumes:
   db_data:
   redis_data:
+  uploads:

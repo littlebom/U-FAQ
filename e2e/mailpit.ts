@@ -14,18 +14,24 @@ async function mailpitJson<T>(apiPath: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-/** Wait for the newest email to `to` and return the sign-in link in it. */
-export async function waitForMagicLink(to: string, timeoutMs = 30_000): Promise<string> {
+/** Wait for the newest email to `to` whose text matches `pattern`, and return the match. */
+export async function waitForMail(to: string, pattern: RegExp, timeoutMs = 30_000): Promise<string> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const search = await mailpitJson<Search>(`/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`);
-    const id = search.messages[0]?.ID;
-    if (id) {
-      const message = await mailpitJson<{ Text: string }>(`/api/v1/message/${id}`);
-      const link = /https?:\/\/\S+\/api\/auth\/magic-link\/verify\S+/.exec(message.Text)?.[0];
-      if (link) return link;
+    for (const { ID } of search.messages) {
+      const message = await mailpitJson<{ Text: string }>(`/api/v1/message/${ID}`);
+      const found = pattern.exec(message.Text)?.[0];
+      if (found) return found;
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
-  throw new Error("no sign-in email arrived");
+  throw new Error("no matching email arrived");
 }
+
+/** Wait for the newest email to `to` and return the sign-in link in it. */
+export const waitForMagicLink = (to: string, timeoutMs = 30_000) =>
+  waitForMail(to, /https?:\/\/\S+\/api\/auth\/magic-link\/verify\S+/, timeoutMs);
+
+/** The asker's own link from a question email. */
+export const waitForQuestionLink = (to: string) => waitForMail(to, /https?:\/\/\S+\/(?:th|en)\/questions\/[0-9a-f-]{36}\.[A-Za-z0-9_-]{43}/);
