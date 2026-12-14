@@ -62,6 +62,10 @@ export const auth = betterAuth({
       beforeDelete: async (user) => {
         try {
           await closeAdminBeforeDelete(user.id);
+          // What this person was answering goes back to the desk before the row is gone (spec 2 §5); a dynamic import,
+          // because the questions feature's notifier reaches features that import auth.
+          const { releaseQuestionsOf } = await import("@/features/questions/staff-exit");
+          await releaseQuestionsOf(user.id);
           await deleteQuestionsOfUser(user.id);
         } catch (error) {
           if (error instanceof AppError && error.code === "LAST_ADMIN") {
