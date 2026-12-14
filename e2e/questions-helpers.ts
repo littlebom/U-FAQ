@@ -21,10 +21,12 @@ export async function setMode(browser: Browser, questionMode: "OPEN" | "LOGIN" |
 /**
  * The question limits (5 an hour per client, 3 per address, 20 attempts per 10 minutes) outlive a run in Redis, and the
  * E2E server may see every request as one client: a rerun within the hour would be refused. Their counters are removed
- * in the E2E database (db 14) only. "rl:" is RATE_LIMIT_KEY_PREFIX (src/shared/lib/infra/rate-limit.ts), spelled here
- * because that module reads the environment on import; every question key starts with "ask-".
+ * in the E2E database (db 14) only, and refused for any other: this deletes keys. "rl:" is RATE_LIMIT_KEY_PREFIX
+ * (src/shared/lib/infra/rate-limit.ts), spelled here because that module reads the environment on import; every
+ * question key starts with "ask-".
  */
 export async function clearQuestionLimits(redisUrl = E2E_ENV.REDIS_URL): Promise<void> {
+  if (!/\/14$/.test(redisUrl)) throw new Error("clearQuestionLimits runs only against the E2E Redis database (db 14)");
   const client = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 1 });
   try {
     await client.connect();

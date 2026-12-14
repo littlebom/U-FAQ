@@ -71,6 +71,13 @@ async function typeAnswer(page: Page, text: string): Promise<void> {
   await page.keyboard.type(text);
 }
 
+/** Presses "บันทึกร่าง" and waits for the server to answer the save. */
+async function saveAndWait(page: Page): Promise<void> {
+  const saved = page.waitForResponse((res) => res.request().method() === "PUT" && res.url().endsWith("/draft"));
+  await page.getByRole("button", { name: "บันทึกร่าง" }).click();
+  expect((await saved).status()).toBe(200);
+}
+
 /** Presses a button that asks for confirmation, and accepts. */
 async function pressConfirmed(page: Page, name: string): Promise<void> {
   page.once("dialog", (dialog) => void dialog.accept());
@@ -122,10 +129,21 @@ test("open mode, sent at once: assign, answer, the asker reads it", async ({ pag
   await expect(staff.page.getByRole("button", { name: "มอบหมาย", exact: true })).toHaveCount(0);
   await expect(staff.page.getByText("ปิดคำถามโดยไม่ตอบ")).toHaveCount(0);
 
-  const answer = `ใช้บัตรนักศึกษาและสำเนาบัตรประชาชน ${stamp}`;
-  await typeAnswer(staff.page, answer);
-  await staff.page.getByRole("button", { name: "บันทึกร่าง" }).click();
+  // A saved draft stays in the editor without a reload, through the page's refresh, and more can be typed and saved.
+  const editor = staff.page.getByRole("textbox", { name: "เนื้อหาคำตอบ" });
+  const saveDraft = staff.page.getByRole("button", { name: "บันทึกร่าง" });
+  const firstPart = `ใช้บัตรนักศึกษาและสำเนาบัตรประชาชน ${stamp}`;
+  await typeAnswer(staff.page, firstPart);
+  await saveAndWait(staff.page);
   await expect(staff.page.getByTestId("desk-done")).toHaveText("บันทึกร่างแล้ว");
+  await expect(saveDraft).toBeEnabled();
+  await expect(editor).toContainText(firstPart);
+  const secondPart = ` ยื่นที่ชั้น 2 ${stamp}`;
+  await typeAnswer(staff.page, secondPart);
+  await saveAndWait(staff.page);
+  await expect(saveDraft).toBeEnabled();
+  const answer = `${firstPart}${secondPart}`;
+  await expect(editor).toContainText(answer);
   await pressConfirmed(staff.page, "ส่งคำตอบ");
   await expect(deskStatus(staff.page)).toHaveText("ตอบแล้ว");
   await expect(staff.page.getByTestId("desk-done")).toHaveText("ส่งคำตอบแล้ว");
@@ -133,7 +151,7 @@ test("open mode, sent at once: assign, answer, the asker reads it", async ({ pag
   await staff.context.close();
 
   // The asker: the answer email, and the answer on the question's page.
-  await waitForMail(email, /คำตอบ:/);
+  await waitForMail(email, /ได้รับคำตอบแล้ว/);
   const { context: asker, page: askerPage } = await askerOpens(browser, link);
   await expect(askerPage.getByTestId("qtrack-status-chip")).toHaveText("ตอบแล้ว");
   await expect(askerPage.getByTestId("qtrack-answer-body")).toContainText(answer);
@@ -170,6 +188,13 @@ test("review before sending: return with a note, correct, approve", async ({ pag
   await expect(deskStatus(staff.page)).toHaveText("รอตรวจ");
   await expect(staff.page.getByTestId("desk-answer-waiting")).toHaveText("คำตอบนี้รอหัวหน้างานตรวจ");
 
+  // While the answer waits for review, the asker sees no answer.
+  const waiting = await askerOpens(browser, link);
+  await expect(waiting.page.getByTestId("qtrack-status-chip")).toBeVisible();
+  await expect(waiting.page.getByTestId("qtrack-answer-body")).toHaveCount(0);
+  await expect(waiting.page.getByText(first)).toHaveCount(0);
+  await waiting.context.close();
+
   // The supervisor returns it with a note.
   await page.goto("/admin/questions?tab=review");
   await page.getByRole("row").filter({ hasText: title }).getByRole("link").click();
@@ -200,6 +225,7 @@ test("review before sending: return with a note, correct, approve", async ({ pag
 
   const { context: asker, page: askerPage } = await askerOpens(browser, link);
   await expect(askerPage.getByTestId("qtrack-status-chip")).toHaveText("ตอบแล้ว");
+  await expect(askerPage.getByTestId("qtrack-answer-body")).toBeVisible();
   await expect(askerPage.getByTestId("qtrack-answer-body")).toContainText(first);
   await expect(askerPage.getByTestId("qtrack-answer-body")).toContainText(correction.trim());
   await asker.close();

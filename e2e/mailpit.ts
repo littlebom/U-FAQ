@@ -14,14 +14,14 @@ async function mailpitJson<T>(apiPath: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-/** Wait for the newest email to `to` whose text matches `pattern`, and return the match. */
+/** Wait for the newest email to `to` whose subject or text matches `pattern`, and return the match. */
 export async function waitForMail(to: string, pattern: RegExp, timeoutMs = 30_000): Promise<string> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const search = await mailpitJson<Search>(`/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`);
     for (const { ID } of search.messages) {
-      const message = await mailpitJson<{ Text: string }>(`/api/v1/message/${ID}`);
-      const found = pattern.exec(message.Text)?.[0];
+      const message = await mailpitJson<{ Subject: string; Text: string }>(`/api/v1/message/${ID}`);
+      const found = pattern.exec(`${message.Subject}\n${message.Text}`)?.[0];
       if (found) return found;
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
