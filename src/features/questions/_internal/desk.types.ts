@@ -43,3 +43,13 @@ export interface DeskQuestion extends DeskListItem {
   /** "review": this viewer's submit goes to a supervisor first */
   submitGoesTo: "asker" | "review";
 }
+
+/** The numbers of the "คำถาม" card on the admin home: each the total of the desk tab of the same name. */
+export interface DeskCounts {
+  /** a supervisor or admin: all four numbers are shown; otherwise only `mine` */
+  manager: boolean;
+  open: number;
+  answering: number;
+  review: number;
+  mine: number;
+}

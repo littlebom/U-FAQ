@@ -16,6 +16,7 @@ import {
   closeQuestion,
   countDeskWork,
   createQuestion,
+  getDeskCounts,
   getAskerQuestion,
   getDeskQuestion,
   listAssignees,
@@ -214,7 +215,8 @@ describe("draft and submit", () => {
     const staff = await person("writer", "STAFF");
     const q = await question({ status: "ASSIGNED", assignedToId: staff.id });
 
-    await saveDraft(staff, q.id, '<p onclick="x()">a</p><script>1</script>');
+    // The stored (sanitized) answer comes back: the editor knows it as its own when the refresh brings it (plan 2D decision 11).
+    expect(await saveDraft(staff, q.id, '<p onclick="x()">a</p><script>1</script>')).toEqual({ answerHtml: "<p>a</p>" });
 
     expect(await rowOf(q.id)).toMatchObject({ status: "ASSIGNED", answerHtml: "<p>a</p>" });
     expect(await eventsOf(q.id)).toEqual([]);
@@ -777,6 +779,51 @@ describe("reading", () => {
     expect(await countDeskWork(head)).toBe(4);
     expect(await countDeskWork(staff)).toBe(2);
     expect(await countDeskWork(user)).toBe(0);
+  });
+
+  it("getDeskCounts: the numbers of the desk's tabs, the same as each tab's list total", async () => {
+    const head = await person("head", "SUPERVISOR");
+    const staff = await person("writer", "STAFF");
+    const user = await person("user", "USER");
+    await question();
+    await question();
+    await question({ status: "PENDING_VERIFY", verifiedAt: null });
+    await question({ status: "ASSIGNED", assignedToId: head.id });
+    await question({ status: "ASSIGNED", assignedToId: staff.id });
+    await question({ status: "ASSIGNED", assignedToId: staff.id });
+    await question({ status: "IN_REVIEW", assignedToId: staff.id, answeredById: staff.id });
+    await question({ status: "IN_REVIEW", assignedToId: head.id, answeredById: head.id });
+    await question({ status: "IN_REVIEW", assignedToId: head.id, answeredById: head.id });
+    await question({ status: "ANSWERED", answeredById: staff.id });
+    await question({ status: "CLOSED" });
+
+    const totalOf = async (who: typeof head, tab: DeskTab) => (await listDeskQuestions(who, { tab, page: 1, unverified: false })).meta.total;
+
+    const forHead = await getDeskCounts(head);
+    expect(forHead).toEqual({ manager: true, open: 2, answering: 3, review: 3, mine: 3 });
+    expect(forHead).toEqual({
+      manager: true,
+      open: await totalOf(head, "open"),
+      answering: await totalOf(head, "answering"),
+      review: await totalOf(head, "review"),
+      mine: await totalOf(head, "mine"),
+    });
+
+    const forStaff = await getDeskCounts(staff);
+    expect(forStaff).toEqual({ manager: false, open: 0, answering: 0, review: 0, mine: 3 });
+    expect(forStaff?.mine).toBe(await totalOf(staff, "mine"));
+
+    expect(await getDeskCounts(user)).toEqual({ manager: false, open: 0, answering: 0, review: 0, mine: 0 });
+  });
+
+  it("getDeskCounts answers null, without throwing, when the numbers cannot be read", async () => {
+    const head = await person("head", "SUPERVISOR");
+    const failing = vi.spyOn(prisma.question, "count").mockRejectedValueOnce(new Error("down"));
+    try {
+      expect(await getDeskCounts(head)).toBeNull();
+    } finally {
+      failing.mockRestore();
+    }
   });
 
   it("listAssignees: active staff, supervisors and admins with their ASSIGNED count, sorted; STAFF gets 403", async () => {

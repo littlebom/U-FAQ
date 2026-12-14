@@ -9,7 +9,7 @@ import { prisma } from "@/shared/lib/infra/prisma";
 import { AppError, errors } from "@/shared/lib/utils/errors";
 import { openAttachment, refOfQuestion } from "./ask.service";
 import { EMAIL_PENDING_STALE_MS } from "./constants";
-import type { DeskListItem, DeskQuestion } from "./desk.types";
+import type { DeskCounts, DeskListItem, DeskQuestion } from "./desk.types";
 import { conflict } from "./errors";
 import { DESK_PAGE_SIZE, type CloseInput, type DeskListQuery } from "./desk.validation";
 import { recordAnswerEmail, registerAnswerEmailStatus } from "./email-status";
@@ -132,13 +132,18 @@ export async function assignQuestion(user: CurrentUser, id: string, assigneeId: 
   done("assigned", id, user.id);
 }
 
-/** The assignee keeps a draft of the answer. No event, no email. */
-export async function saveDraft(user: CurrentUser, id: string, answerHtml: string): Promise<void> {
+/**
+ * The assignee keeps a draft of the answer. No event, no email. Answers the answer as stored (sanitized), so the editor
+ * knows it as its own when the refreshed question brings it (plan 2D decision 11).
+ */
+export async function saveDraft(user: CurrentUser, id: string, answerHtml: string): Promise<{ answerHtml: string }> {
   const row = await load(user, id);
   const settings = await getQuestionSettings();
   next(row, "saveDraft", user, settings.answerReview);
-  await write(id, { status: row.status, assignedToId: row.assignedToId }, { answerHtml: sanitizeHtml(answerHtml) }, null);
+  const stored = sanitizeHtml(answerHtml);
+  await write(id, { status: row.status, assignedToId: row.assignedToId }, { answerHtml: stored }, null);
   done("draft saved", id, user.id);
+  return { answerHtml: stored };
 }
 
 /** The assignee sends the answer: to the asker at once, or to a supervisor first when review is on for STAFF. */
@@ -435,6 +440,27 @@ export async function countDeskWork(user: { id: string; role: Role }): Promise<n
   } catch (err) {
     logger.warn("desk work count not read", { component: "questions", err: errName(err) });
     return 0;
+  }
+}
+
+/**
+ * The numbers of the "คำถาม" card on the admin home (plan 2D decision 9), with the same filters as the desk's tabs. A
+ * member of staff sees only "mine" (the other three stay 0); anyone else gets zeros. Never throws: null when the
+ * numbers cannot be read.
+ */
+export async function getDeskCounts(user: { id: string; role: Role }): Promise<DeskCounts | null> {
+  try {
+    const manager = isQuestionManager(user.role);
+    const count = (tab: DeskTab) => {
+      // null for a tab this role does not have (a member of staff has only "mine", anyone else none): counted as 0
+      const where = deskTabWhere(tab, user, false);
+      return where ? prisma.question.count({ where: where as Prisma.QuestionWhereInput }) : Promise.resolve(0);
+    };
+    const [open, answering, review, mine] = await Promise.all([count("open"), count("answering"), count("review"), count("mine")]);
+    return { manager, open, answering, review, mine };
+  } catch (err) {
+    logger.warn("desk counts not read", { component: "questions", err: errName(err) });
+    return null;
   }
 }
 

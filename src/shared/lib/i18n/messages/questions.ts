@@ -112,6 +112,7 @@ export const MESSAGES: Record<string, Message> = {
   "desk.tab.closed": { th: "ปิดแล้ว", en: "Closed" },
   "desk.tab.mine": { th: "งานของฉัน", en: "My work" },
   "desk.tab.mineAnswered": { th: "ที่ฉันตอบแล้ว", en: "Answered by me" },
+  "desk.card.title": { th: "คำถาม", en: "Questions" },
   "desk.search.label": { th: "ค้นหาคำถาม", en: "Search questions" },
   "desk.search.placeholder": { th: "หัวข้อ หรือเลขอ้างอิง เช่น #12", en: "Subject, or a reference such as #12" },
   "desk.search.submit": { th: "ค้นหา", en: "Search" },

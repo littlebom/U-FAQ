@@ -25,6 +25,7 @@ export {
   assignQuestion,
   closeQuestion,
   countDeskWork,
+  getDeskCounts,
   getDeskQuestion,
   listAssignees,
   listDeskQuestions,
@@ -34,7 +35,8 @@ export {
   saveDraft,
   submitAnswer,
 } from "./_internal/desk.service";
-export type { DeskListItem, DeskQuestion } from "./_internal/desk.types";
+export type { DeskCounts, DeskListItem, DeskQuestion } from "./_internal/desk.types";
+export { DeskOverviewCard } from "./components/admin/desk-overview-card";
 export { convertQuestion, getConvertSource, type ConvertSource } from "./_internal/convert.service";
 export { recordAnswerEmail, registerAnswerEmailStatus } from "./_internal/email-status";
 export { AskEntry } from "./components/portal/ask-entry";

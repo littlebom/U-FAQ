@@ -31,6 +31,8 @@ export function deskErrorKey(error: unknown): string {
  * content is built on (set at mount, on adopting and on a replace; it does not move when the server's answer changes
  * under typing). `behind`: the server's answer changed while the person was typing: sending is refused until they look
  * at the latest. `revision`: the editor reads its value only when it mounts, so a new number mounts it again.
+ * `sent`: the answer this person's own last save stored, until the refreshed question brings it (plan 2D decision 11):
+ * that answer arriving under typing is theirs, not someone else's, so it does not make the editor `behind`.
  */
 export interface AnswerState {
   answer: string;
@@ -39,6 +41,7 @@ export interface AnswerState {
   dirty: boolean;
   behind: boolean;
   revision: number;
+  sent: string | null;
 }
 
 export const initialAnswer = (server: string, version: string): AnswerState => ({
@@ -48,16 +51,29 @@ export const initialAnswer = (server: string, version: string): AnswerState => (
   dirty: false,
   behind: false,
   revision: 0,
+  sent: null,
 });
 
 /** The person typed. */
 export const typed = (state: AnswerState, html: string): AnswerState => ({ ...state, answer: html, dirty: true });
 
 /**
- * A save of what the editor shows went through: only `dirty` clears. The server's answer is not assumed to be what was
- * sent (the server sanitizes it): it is noted when the refreshed question brings it, and the editor is not remounted now.
+ * A save of `sentHtml` went through; `stored` is the answer the server kept (sanitized: it may differ from what was
+ * sent). `dirty` clears only when the editor still shows what was sent (nothing typed during the save). The stored
+ * answer is remembered as this person's own: when the refreshed question brings it, it is noted, never `behind`.
+ * The editor is not remounted now.
  */
-export const saved = (state: AnswerState): AnswerState => (state.dirty ? { ...state, dirty: false } : state);
+export const saved = (state: AnswerState, sentHtml: string, stored: string = sentHtml): AnswerState => ({
+  ...state,
+  dirty: state.dirty && state.answer !== sentHtml,
+  sent: stored,
+});
+
+/** The answer a save call says the server stored (`{ answerHtml }` of PUT …/draft), or null when it says none. */
+export function storedAnswer(result: unknown): string | null {
+  const html = typeof result === "object" && result !== null ? (result as { answerHtml?: unknown }).answerHtml : undefined;
+  return typeof html === "string" ? html : null;
+}
 
 /** Throw what was typed away for the server's latest answer (also after this person's own action went through). */
 export const loadLatest = (state: AnswerState, server: string, version: string): AnswerState => ({
@@ -67,20 +83,26 @@ export const loadLatest = (state: AnswerState, server: string, version: string):
   dirty: false,
   behind: false,
   revision: state.revision + 1,
+  sent: null,
 });
 
 /**
  * The page looked at the server's answer (`server`, of the question version `version`). A new server answer is taken
  * only when nothing was typed; an answer equal to what the editor shows is only noted (no remount, the caret stays).
- * Under typing a new server answer is never taken: the state becomes `behind`. A newer row with the same answer only
+ * Under typing a new server answer is never taken: the state becomes `behind`, unless it is the answer this person's
+ * own save stored (`sent`), which is only noted and moves `basedOn` (plan 2D decision 11). A newer row with the same answer only
  * moves `basedOn`. `force`: after this person's own submit, approve, return or assign, once the refreshed question has
  * arrived, the server's answer replaces what was typed. Returns `state` itself when nothing changes.
  */
 export function seeServer(state: AnswerState, server: string, version: string, force: boolean): AnswerState {
   if (force) return loadLatest(state, server, version);
   if (server === state.lastSeenServer) return state.behind || version === state.basedOn ? state : { ...state, basedOn: version };
-  if (state.dirty) return { ...state, lastSeenServer: server, behind: true };
-  if (server === state.answer) return { ...state, lastSeenServer: server, basedOn: version, behind: false };
+  if (state.dirty) {
+    // The answer of this person's own save, back under more typing: the typing is now built on it.
+    if (server === state.sent) return { ...state, lastSeenServer: server, basedOn: version, sent: null };
+    return { ...state, lastSeenServer: server, behind: true };
+  }
+  if (server === state.answer) return { ...state, lastSeenServer: server, basedOn: version, behind: false, sent: null };
   return loadLatest(state, server, version);
 }
 
