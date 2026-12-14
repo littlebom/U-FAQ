@@ -22,7 +22,7 @@ interface Props {
   locale: Locale;
   /** the download URL of one attachment: the link page and the account page have different routes */
   attachmentHref: (attachmentId: string) => string;
-  /** shown under a PENDING_VERIFY question: the link page passes its confirm button; the account page passes nothing */
+  /** shown under a PENDING_VERIFY question: the confirm button, on the link page and on the account page of a claimed question */
   verify?: ReactNode;
   /** shown under a RECEIVED question: the link page passes its keep-the-link line; the account page passes nothing */
   received?: ReactNode;

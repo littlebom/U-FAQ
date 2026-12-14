@@ -17,12 +17,17 @@ import { POST as askRoute } from "@/app/api/v1/public/questions/route";
 import { auth } from "@/features/auth/server";
 import { deleteQuestionsOfUser } from "@/features/questions/cleanup";
 import {
+  approveAnswer,
   claimQuestions,
   createQuestion,
   getMyQuestion,
+  getMyQuestionRef,
   listMyQuestions,
   MY_QUESTIONS_PAGE_SIZE,
   openMyAttachment,
+  questionIdOfRef,
+  refOfQuestion,
+  verifyQuestion,
 } from "@/features/questions/server";
 import { saveQuestionSettings } from "@/features/settings/server";
 import { enqueueEmail } from "@/shared/lib/email/email.queue";
@@ -73,7 +78,7 @@ describe("claimQuestions", () => {
     const strange = await question({ askerEmail: "stranger@example.com" });
     const theirs = await question({ userId: other.id });
 
-    expect(await claimQuestions({ id: user.id })).toEqual({ bound: 2, verified: 0 });
+    expect(await claimQuestions({ id: user.id })).toEqual({ bound: 2 });
 
     expect((await rowOf(a.id)).userId).toBe(user.id);
     expect((await rowOf(b.id)).userId).toBe(user.id);
@@ -81,12 +86,46 @@ describe("claimQuestions", () => {
     expect((await rowOf(theirs.id)).userId).toBe(other.id);
   });
 
-  it("confirms a claimed PENDING_VERIFY question: OPEN, a VERIFIED event, the desk and the asker are told with the account page", async () => {
+  it("leaves updatedAt as it was, so a supervisor's approve with the token read before the claim still succeeds", async () => {
+    await saveQuestionSettings({ questionMode: "OPEN", answerReview: true });
+    const user = await person("user@example.com");
+    const head = await person("head@example.com", "SUPERVISOR");
+    const writer = await person("writer@example.com", "STAFF");
+    const review = await question({ status: "IN_REVIEW", assignedToId: writer.id, answeredById: writer.id, answerHtml: "<p>ร่าง</p>" });
+    const answered = await question({ status: "ANSWERED", answerHtml: "<p>ตอบ</p>", answeredAt: new Date() });
+    const seen = (await rowOf(review.id)).updatedAt.toISOString();
+    const answeredAt = (await rowOf(answered.id)).updatedAt.toISOString();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+
+    expect(await claimQuestions({ id: user.id })).toEqual({ bound: 2 });
+
+    expect((await rowOf(review.id)).updatedAt.toISOString()).toBe(seen);
+    expect((await rowOf(answered.id)).updatedAt.toISOString()).toBe(answeredAt);
+    expect((await rowOf(review.id)).userId).toBe(user.id);
+    await approveAnswer({ id: head.id, name: head.name, email: head.email, role: "SUPERVISOR", locale: "th" }, review.id, seen);
+    expect((await rowOf(review.id)).status).toBe("ANSWERED");
+  });
+
+  it("binds a PENDING_VERIFY question without confirming it: no event, no email; the list shows it waiting", async () => {
     const user = await person("user@example.com");
     await person("head@example.com", "SUPERVISOR");
     const q = await question({ status: "PENDING_VERIFY", verifiedAt: null, locale: "en" });
 
-    expect(await claimQuestions({ id: user.id })).toEqual({ bound: 1, verified: 1 });
+    expect(await claimQuestions({ id: user.id })).toEqual({ bound: 1 });
+
+    expect(await rowOf(q.id)).toMatchObject({ status: "PENDING_VERIFY", userId: user.id, verifiedAt: null });
+    expect(await eventsOf(q.id)).toHaveLength(0);
+    expect(sent).not.toHaveBeenCalled();
+    expect((await listMyQuestions(user.id, 1)).data).toEqual([expect.objectContaining({ id: q.id, status: "PENDING_VERIFY" })]);
+  });
+
+  it("the owner then confirms it: OPEN, a VERIFIED event, the desk is told, and the asker with the account page", async () => {
+    const user = await person("user@example.com");
+    await person("head@example.com", "SUPERVISOR");
+    const q = await question({ status: "PENDING_VERIFY", verifiedAt: null, locale: "en" });
+    await claimQuestions({ id: user.id });
+
+    expect(await verifyQuestion(q.id)).toBe("verified");
 
     const row = await rowOf(q.id);
     expect(row).toMatchObject({ status: "OPEN", userId: user.id });
@@ -100,13 +139,23 @@ describe("claimQuestions", () => {
     expect(received).toMatchObject({ locale: "en", vars: { number: q.number, url: accountPage("en", q.id) } });
   });
 
-  it("keeps the status of a claimed question that is not PENDING_VERIFY: no event, no email", async () => {
+  it("an unbound question confirmed by its link still gets the signed link in its email", async () => {
+    await person("head@example.com", "SUPERVISOR");
+    const q = await question({ status: "PENDING_VERIFY", verifiedAt: null, askerEmail: "loose@example.com" });
+
+    expect(await verifyQuestion(q.id)).toBe("verified");
+
+    const received = sent.mock.calls.find(([job]) => job.to === "loose@example.com")![0];
+    expect(received).toMatchObject({ template: "question-received", vars: { url: `${APP}/th/questions/${refOfQuestion(q.id)}` } });
+  });
+
+  it("keeps the status of every claimed question: no event, no email", async () => {
     const user = await person("user@example.com");
     await person("head@example.com", "SUPERVISOR");
     const open = await question({ status: "OPEN" });
     const review = await question({ status: "IN_REVIEW" });
 
-    expect(await claimQuestions({ id: user.id })).toEqual({ bound: 2, verified: 0 });
+    expect(await claimQuestions({ id: user.id })).toEqual({ bound: 2 });
 
     expect((await rowOf(open.id)).status).toBe("OPEN");
     expect((await rowOf(review.id)).status).toBe("IN_REVIEW");
@@ -114,15 +163,13 @@ describe("claimQuestions", () => {
     expect(sent).not.toHaveBeenCalled();
   });
 
-  it("changes nothing and sends nothing the second time", async () => {
+  it("changes nothing the second time", async () => {
     const user = await person("user@example.com");
-    await person("head@example.com", "SUPERVISOR");
     await question({ status: "PENDING_VERIFY", verifiedAt: null });
-    await claimQuestions({ id: user.id });
-    sent.mockClear();
+    expect(await claimQuestions({ id: user.id })).toEqual({ bound: 1 });
 
-    expect(await claimQuestions({ id: user.id })).toEqual({ bound: 0, verified: 0 });
-    expect(await prisma.questionEvent.count()).toBe(1);
+    expect(await claimQuestions({ id: user.id })).toEqual({ bound: 0 });
+    expect(await prisma.questionEvent.count()).toBe(0);
     expect(sent).not.toHaveBeenCalled();
   });
 
@@ -130,7 +177,7 @@ describe("claimQuestions", () => {
     const user = await person("user@example.com", "USER", { emailVerified: false });
     const q = await question({ status: "PENDING_VERIFY", verifiedAt: null });
 
-    expect(await claimQuestions({ id: user.id })).toEqual({ bound: 0, verified: 0 });
+    expect(await claimQuestions({ id: user.id })).toEqual({ bound: 0 });
     expect(await rowOf(q.id)).toMatchObject({ userId: null, status: "PENDING_VERIFY" });
     expect(sent).not.toHaveBeenCalled();
   });
@@ -139,29 +186,38 @@ describe("claimQuestions", () => {
     const user = await person("user@example.com");
     const q = await question({ status: "CLOSED", verifiedAt: null, closedAt: new Date() });
 
-    expect(await claimQuestions({ id: user.id })).toEqual({ bound: 1, verified: 0 });
+    expect(await claimQuestions({ id: user.id })).toEqual({ bound: 1 });
     expect(await rowOf(q.id)).toMatchObject({ userId: user.id, status: "CLOSED", verifiedAt: null });
     expect(await prisma.questionEvent.count()).toBe(0);
     expect(sent).not.toHaveBeenCalled();
   });
 
-  it("two claims at the same moment confirm each question once", async () => {
+  it("two claims at the same moment bind each question once", async () => {
     const user = await person("user@example.com");
-    await person("head@example.com", "SUPERVISOR");
     const first = await question({ status: "PENDING_VERIFY", verifiedAt: null });
-    const second = await question({ status: "PENDING_VERIFY", verifiedAt: null });
+    const second = await question({ status: "OPEN" });
 
     const results = await Promise.all([claimQuestions({ id: user.id }), claimQuestions({ id: user.id })]);
 
-    expect(results.reduce((sum, r) => sum + r.verified, 0)).toBe(2);
     expect(results.reduce((sum, r) => sum + r.bound, 0)).toBe(2);
-    for (const q of [first, second]) {
-      expect((await eventsOf(q.id)).filter((event) => event.type === "VERIFIED")).toHaveLength(1);
-      expect(sent.mock.calls.filter(([job]) => (job.vars as { number?: number }).number === q.number).map(([job]) => job.template).sort()).toEqual([
-        "question-new",
-        "question-received",
-      ]);
-    }
+    for (const q of [first, second]) expect((await rowOf(q.id)).userId).toBe(user.id);
+    expect(await prisma.questionEvent.count()).toBe(0);
+    expect(sent).not.toHaveBeenCalled();
+  });
+});
+
+describe("getMyQuestionRef", () => {
+  it("gives the owner a ref that resolves to the question; null to another account, an unknown id or a malformed one", async () => {
+    const user = await person("user@example.com");
+    const other = await person("other@example.com");
+    const q = await question({ userId: user.id, status: "PENDING_VERIFY", verifiedAt: null });
+
+    const ref = await getMyQuestionRef(user.id, q.id);
+    expect(ref).not.toBeNull();
+    expect(questionIdOfRef(ref!)).toBe(q.id);
+    expect(await getMyQuestionRef(other.id, q.id)).toBeNull();
+    expect(await getMyQuestionRef(user.id, MISSING)).toBeNull();
+    expect(await getMyQuestionRef(user.id, "not-a-uuid")).toBeNull();
   });
 });
 

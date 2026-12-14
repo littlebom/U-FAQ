@@ -5,7 +5,10 @@ import { useState } from "react";
 import { BTN_PRIMARY } from "@/shared/components/ui";
 import { useT } from "@/shared/lib/i18n/client";
 
-/** "ยืนยันคำถาม" of the question-link page: a click, never the page load, confirms the address (spec 2 §6). */
+/**
+ * "ยืนยันคำถาม" of the question-link page and of the account page of a claimed question: a click, never the page load,
+ * confirms (spec 2 §6). Then the page is read again and shows the question as received.
+ */
 export function VerifyButton({ questionRef }: { /** the decoded `<id>.<signature>`: encoded here for the URL */ questionRef: string }) {
   const t = useT();
   const router = useRouter();

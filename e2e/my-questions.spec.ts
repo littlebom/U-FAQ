@@ -111,7 +111,7 @@ test("LOGIN mode, review before sending: the person follows the question in thei
   await person.close();
 });
 
-test("an older question is claimed: asked signed out, listed and confirmed once the address signs in", async ({ page, browser }) => {
+test("an older question is claimed: asked signed out, listed once the address signs in, confirmed by its owner", async ({ page, browser }) => {
   await setMode(browser, "OPEN", false);
   const stamp = Date.now();
   const email = `e2e-user-claim-${stamp}@example.com`;
@@ -123,15 +123,23 @@ test("an older question is claimed: asked signed out, listed and confirmed once 
   await askWithoutConfirming(await visitor.newPage(), { title, email });
   await visitor.close();
 
-  // The same address signs in: opening the list claims the question and confirms it.
+  // The same address signs in: opening the list binds the question to the account, still waiting for confirmation.
   await clearQuestionLimits();
   await signInByEmailLink(page, email);
   await page.goto("/th/account/questions");
   const row = page.getByTestId("myq-list").getByRole("row").filter({ hasText: title });
-  await expect(row).toContainText("เจ้าหน้าที่ได้รับแล้ว");
+  await expect(row).toContainText("รอยืนยันอีเมล");
   const href = await row.getByRole("link", { name: title }).getAttribute("href");
   const id = ACCOUNT_QUESTION.exec(href!)![1];
-  // Confirmed by the claim: the desk hears of it.
+
+  // A claim does not confirm: the question page still waits for the owner's press.
+  await row.getByRole("link", { name: title }).click();
+  await expect(page).toHaveURL(new RegExp(`/th/account/questions/${id}$`));
+  await expect(page.getByTestId("qtrack-status-chip")).toHaveText("รอยืนยันอีเมล");
+  await page.getByTestId("verify-question").click();
+  await expect(page.getByTestId("qtrack-status-chip")).toHaveText("เจ้าหน้าที่ได้รับแล้ว");
+  await expect(page.getByTestId("verify-question")).toHaveCount(0);
+  // Confirmed by its owner: now the desk hears of it.
   const deskLink = await waitForDeskLink(E2E_SUPERVISOR.email, id);
   expect(new URL(deskLink).pathname).toBe(`/admin/questions/${id}`);
 

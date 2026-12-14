@@ -110,11 +110,14 @@ export async function createQuestion(
   return { id: question.id, ref, status };
 }
 
-/** The holder of the link confirms the address: PENDING_VERIFY becomes OPEN, once, whoever asks twice. */
+/**
+ * The holder of the link confirms the address: PENDING_VERIFY becomes OPEN, once, whoever asks twice. The asker's
+ * `question-received` email links to the account page when the question is bound to an account, else to the signed link.
+ */
 export async function verifyQuestion(id: string): Promise<"verified" | "already" | "not_found"> {
   const question = await prisma.question.findUnique({
     where: { id },
-    select: { id: true, number: true, status: true, assignedToId: true, title: true, locale: true, askerEmail: true },
+    select: { id: true, number: true, status: true, assignedToId: true, title: true, locale: true, askerEmail: true, userId: true },
   });
   if (!question) return "not_found";
   if (!transition(question, "verify", null, { answerReview: false }).ok) return "already";
@@ -125,7 +128,8 @@ export async function verifyQuestion(id: string): Promise<"verified" | "already"
     return count === 1;
   });
   if (!changed) return "already";
-  await notifyQuestionOpen(question, askerUrl(question.locale, refOfQuestion(id)));
+  const url = question.userId ? accountQuestionUrl(question.locale, id) : askerUrl(question.locale, refOfQuestion(id));
+  await notifyQuestionOpen(question, url);
   logger.info("question verified", { component: "questions", questionId: id });
   return "verified";
 }

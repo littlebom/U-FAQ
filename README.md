@@ -138,10 +138,11 @@ works**: the desk hears of new questions by email, and the asker receives the an
   `GET /api/v1/account/questions/<id>/attachments/<attachmentId>`. Only the account the question belongs to sees it:
   another account, a missing question and a malformed id all get the same 404. An answer still in "รอตรวจ" is not
   shown, as on the link page. Opening the list first claims the older questions: every question sent without signing
-  in from the account's address is bound to the account, and one never confirmed is confirmed then (the desk is
-  emailed about it as for any new question, and the asker is emailed a link to the account page). Only a proven
-  address claims anything: one the account has verified (an email-link sign-in proves it); a failed claim still shows
-  the list.
+  in from the account's proven address is bound to the account and appears in the list. A claim does not confirm: a
+  question never confirmed stays "รอยืนยันอีเมล", and staff see it only once its owner presses "ยืนยันคำถาม", on its
+  page in the account or by the emailed link (the desk is then emailed about it as for any new question, and the
+  asker is emailed a link to the account page). Only a proven address claims anything: one the account has verified
+  (an email-link sign-in proves it); a failed claim still shows the list.
 - `/th/questions/<id>.<signature>`: the asker's own page of one question. The link is the only key to it, so it is
   never indexed, never sent in a `Referer`, and never logged by the app. A reverse proxy's access log does record
   request paths: exclude or mask `/th/questions/` and `/en/questions/` there. Changing `BETTER_AUTH_SECRET` voids

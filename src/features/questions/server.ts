@@ -12,6 +12,7 @@ export { deleteQuestions, sweepUnverifiedQuestions } from "./_internal/cleanup";
 export {
   claimQuestions,
   getMyQuestion,
+  getMyQuestionRef,
   listMyQuestions,
   openMyAttachment,
   MY_QUESTIONS_PAGE_SIZE,

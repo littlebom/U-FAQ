@@ -2,10 +2,8 @@ import "server-only";
 import { asLocale } from "@/shared/lib/i18n/config";
 import { logger } from "@/shared/lib/infra/logger";
 import { prisma } from "@/shared/lib/infra/prisma";
-import { getAskerQuestion, openAttachment } from "./ask.service";
+import { getAskerQuestion, openAttachment, refOfQuestion } from "./ask.service";
 import { askerStatus, type AskerQuestion, type AskerStatus } from "./asker-view";
-import { accountQuestionUrl, notifyQuestionOpen } from "./notify";
-import { transition } from "./transitions";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MY_QUESTIONS_PAGE_SIZE = 20;
@@ -22,39 +20,22 @@ export interface MyQuestionRow {
 }
 
 /**
- * Bind to the account every question asked from its address without signing in, and confirm the unconfirmed ones
- * (plan 2D, Decisions 1 and 2). Only a proven address claims anything. A confirmed question goes through
- * `transition("verify")` with a guarded update and its VERIFIED event in one transaction, then the desk and the asker
- * are told, the asker with the account page. Never throws for "nothing to do"; safe to call at every sign-in.
+ * Bind to the account every question asked from its address without signing in (plan 2D, Decision 1). Only a proven
+ * address claims anything. A claim binds and nothing else: signing in proves the address, not that this person wrote the
+ * question, so an unconfirmed question stays PENDING_VERIFY until its owner presses the confirm button (final review, F2).
+ * Never throws for "nothing to do"; safe to call at every sign-in.
  */
-export async function claimQuestions(user: { id: string }): Promise<{ bound: number; verified: number }> {
+export async function claimQuestions(user: { id: string }): Promise<{ bound: number }> {
   const account = await prisma.user.findUnique({ where: { id: user.id }, select: { email: true, emailVerified: true } });
-  if (!account || !account.emailVerified) return { bound: 0, verified: 0 };
+  if (!account || !account.emailVerified) return { bound: 0 };
   const address = account.email.toLowerCase();
 
-  const bound = (await prisma.question.updateMany({ where: { userId: null, askerEmail: address }, data: { userId: user.id } })).count;
+  // Raw SQL, not updateMany: Prisma's @updatedAt would move `updated_at`, the desk's version token for approve and return
+  // and the clock of the stale-PENDING rule. A bind is not a change anyone on the desk made (final review, F1).
+  const bound = await prisma.$executeRaw`UPDATE questions SET user_id = ${user.id}::uuid WHERE user_id IS NULL AND asker_email = ${address}`;
 
-  const pending = await prisma.question.findMany({
-    where: { userId: user.id, status: "PENDING_VERIFY" },
-    select: { id: true, number: true, title: true, locale: true, askerEmail: true, status: true, assignedToId: true },
-  });
-  let verified = 0;
-  for (const row of pending) {
-    if (!transition(row, "verify", null, { answerReview: false }).ok) continue;
-    const changed = await prisma.$transaction(async (tx) => {
-      // The status is checked again in the UPDATE itself: of two claims (or a claim and a click on the link), one wins.
-      const { count } = await tx.question.updateMany({ where: { id: row.id, status: "PENDING_VERIFY" }, data: { status: "OPEN", verifiedAt: new Date() } });
-      if (count === 1) await tx.questionEvent.create({ data: { questionId: row.id, type: "VERIFIED" } });
-      return count === 1;
-    });
-    if (!changed) continue;
-    verified += 1;
-    const locale = asLocale(row.locale);
-    await notifyQuestionOpen({ ...row, locale }, accountQuestionUrl(locale, row.id));
-  }
-
-  if (bound > 0 || verified > 0) logger.info("questions claimed", { component: "questions", userId: user.id, bound, verified });
-  return { bound, verified };
+  if (bound > 0) logger.info("questions claimed", { component: "questions", userId: user.id, bound });
+  return { bound };
 }
 
 /** The account's questions, newest first, one page of MY_QUESTIONS_PAGE_SIZE. */
@@ -98,6 +79,16 @@ async function owns(userId: string, id: string): Promise<boolean> {
 export async function getMyQuestion(userId: string, id: string): Promise<AskerQuestion | null> {
   if (!(await owns(userId, id))) return null;
   return getAskerQuestion(id);
+}
+
+/**
+ * The signed ref of one of the account's questions, for its owner's confirm button on the account page (the same POST
+ * as the link page); null when it is not theirs, does not exist, or the id is malformed. Never sent to the browser for
+ * anyone but the owner.
+ */
+export async function getMyQuestionRef(userId: string, id: string): Promise<string | null> {
+  if (!(await owns(userId, id))) return null;
+  return refOfQuestion(id);
 }
 
 /** One attachment of one of the account's questions, for a download; null otherwise. */
