@@ -8,7 +8,7 @@ const { sendMail, loggerError } = vi.hoisted(() => ({
 vi.mock("./mailer", () => ({ sendMail }));
 vi.mock("@/shared/lib/infra/logger", () => ({ logger: { error: loggerError, info: vi.fn(), warn: vi.fn(), debug: vi.fn() } }));
 
-import { EMAIL_JOB_OPTIONS, enqueueEmail, processEmailJob } from "./email.queue";
+import { EMAIL_JOB_OPTIONS, enqueueEmail, isFinalFailure, processEmailJob, reportEmailOutcome, setEmailOutcomeHandler } from "./email.queue";
 
 const job = { to: "reader@example.com", template: "test", vars: { siteName: "U-FAQ" }, locale: "en" } as const;
 
@@ -62,5 +62,33 @@ describe("EMAIL_JOB_OPTIONS", () => {
     expect(EMAIL_JOB_OPTIONS.removeOnComplete).toBe(true);
     expect(EMAIL_JOB_OPTIONS.removeOnFail).toEqual({ age: 3600, count: 100 });
     expect(EMAIL_JOB_OPTIONS.attempts).toBe(3);
+  });
+});
+
+describe("the outcome of a job", () => {
+  it("knows the last failed attempt from the others", () => {
+    expect(isFinalFailure({ attemptsMade: 1, opts: { attempts: 3 } })).toBe(false);
+    expect(isFinalFailure({ attemptsMade: 3, opts: { attempts: 3 } })).toBe(true);
+    expect(isFinalFailure({ attemptsMade: 1, opts: {} })).toBe(true);
+    expect(isFinalFailure(undefined)).toBe(false);
+  });
+
+  it("tells the handler 'sent' or 'failed' for a job that names a question, and nothing for other jobs", async () => {
+    const seen: Array<[string | undefined, string]> = [];
+    setEmailOutcomeHandler((job, outcome) => void seen.push([job.questionId, outcome]));
+    const answered = { to: "a@example.com", locale: "th" as const, template: "test" as const, vars: { siteName: "U" }, questionId: "q1" };
+    await reportEmailOutcome(answered, "sent");
+    await reportEmailOutcome(answered, "failed");
+    await reportEmailOutcome({ ...answered, questionId: undefined }, "sent");
+    expect(seen).toEqual([["q1", "sent"], ["q1", "failed"]]);
+    setEmailOutcomeHandler(null);
+  });
+
+  it("never lets a throwing handler fail the caller", async () => {
+    setEmailOutcomeHandler(() => {
+      throw new Error("db down");
+    });
+    await expect(reportEmailOutcome({ to: "a@example.com", locale: "th", template: "test", vars: { siteName: "U" }, questionId: "q1" }, "sent")).resolves.toBeUndefined();
+    setEmailOutcomeHandler(null);
   });
 });

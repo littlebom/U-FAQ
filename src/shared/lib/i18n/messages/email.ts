@@ -58,4 +58,35 @@ export const MESSAGES: Record<string, Message> = {
     th: "อีเมลนี้ส่งถึงหัวหน้างานทุกคน",
     en: "This email goes to every supervisor.",
   },
+  "email.questionAssigned.subject": { th: "คำถาม #{number} ถูกมอบหมายให้คุณ", en: "Question #{number} was assigned to you" },
+  "email.questionAssigned.intro": {
+    th: "คุณได้รับมอบหมายให้ตอบคำถามใน {siteName}: \"{title}\" (#{number})",
+    en: "You were assigned a question in {siteName}: \"{title}\" (#{number}).",
+  },
+  "email.questionAssigned.note": { th: "หมายเหตุจากหัวหน้างาน: {note}", en: "Note from the supervisor: {note}" },
+  "email.questionAssigned.action": { th: "เปิดคำถาม", en: "Open the question" },
+  "email.questionReview.subject": { th: "คำตอบของคำถาม #{number} รอตรวจ", en: "The answer to question #{number} is waiting for review" },
+  "email.questionReview.intro": {
+    th: "คำตอบของคำถาม \"{title}\" (#{number}) ใน {siteName} รอหัวหน้างานตรวจก่อนส่งถึงผู้ถาม",
+    en: "The answer to \"{title}\" (#{number}) in {siteName} is waiting for a supervisor's review before it goes to the asker.",
+  },
+  "email.questionReview.action": { th: "เปิดเพื่อตรวจ", en: "Open to review" },
+  "email.questionAnswered.subject": { th: "คำถาม #{number} ของคุณได้รับคำตอบแล้ว", en: "Your question #{number} has been answered" },
+  "email.questionAnswered.intro": {
+    th: "เจ้าหน้าที่ของ {siteName} ตอบคำถาม \"{title}\" แล้ว",
+    en: "The staff of {siteName} answered your question \"{title}\".",
+  },
+  "email.questionAnswered.answer": { th: "คำตอบ:", en: "Answer:" },
+  "email.questionAnswered.action": { th: "เปิดดูคำถามและคำตอบ", en: "Open the question and the answer" },
+  "email.questionClosed.subject": { th: "คำถาม #{number} ของคุณถูกปิดแล้ว", en: "Your question #{number} was closed" },
+  "email.questionClosed.intro": {
+    th: "เจ้าหน้าที่ของ {siteName} ปิดคำถาม \"{title}\" โดยไม่มีคำตอบ",
+    en: "The staff of {siteName} closed your question \"{title}\" without an answer.",
+  },
+  "email.questionClosed.note": { th: "ข้อความจากเจ้าหน้าที่: {note}", en: "Message from our staff: {note}" },
+  "email.questionClosed.again": {
+    th: "หากยังต้องการความช่วยเหลือ คุณส่งคำถามใหม่ได้",
+    en: "If you still need help, you can send a new question.",
+  },
+  "email.questionClosed.action": { th: "เปิดดูคำถาม", en: "Open the question" },
 };

@@ -63,4 +63,52 @@ describe("renderEmail", () => {
     expect(en.text).toContain(vars.url);
     expect(renderEmail({ template: "question-new", vars }, "th").subject).toBe("มีคำถามใหม่ #1234 รอมอบหมาย");
   });
+
+  it("renders question-assigned with the note when there is one", () => {
+    const vars = { siteName: "U-FAQ", number: 12, title: "ขอใบรับรอง", url: "http://localhost:3000/admin/questions/abc", note: "แก้ <ย่อหน้า> แรก" };
+    const th = renderEmail({ template: "question-assigned", vars }, "th");
+    expect(th.subject).toBe("คำถาม #12 ถูกมอบหมายให้คุณ");
+    expect(th.text).toContain("ขอใบรับรอง");
+    expect(th.text).toContain("แก้ <ย่อหน้า> แรก");
+    expect(th.html).toContain("แก้ &lt;ย่อหน้า&gt; แรก");
+    expect(th.text).toContain(vars.url);
+    const plain = renderEmail({ template: "question-assigned", vars: { ...vars, note: null } }, "en");
+    expect(plain.subject).toBe("Question #12 was assigned to you");
+    expect(plain.text).not.toContain("Note");
+  });
+
+  it("renders question-review for supervisors", () => {
+    const vars = { siteName: "U-FAQ", number: 12, title: "ขอใบรับรอง", url: "http://localhost:3000/admin/questions/abc" };
+    expect(renderEmail({ template: "question-review", vars }, "th").subject).toBe("คำตอบของคำถาม #12 รอตรวจ");
+    expect(renderEmail({ template: "question-review", vars }, "en").subject).toBe("The answer to question #12 is waiting for review");
+  });
+
+  it("renders question-answered with the answer as HTML in the html part and as text in the text part", () => {
+    const vars = {
+      siteName: "U-FAQ",
+      number: 12,
+      title: "ขอ <ใบรับรอง>",
+      url: "http://localhost:3000/th/questions/abc.def",
+      answerHtml: "<p>ติดต่อ <strong>ทะเบียน</strong></p>",
+      answerText: "ติดต่อ ทะเบียน",
+    };
+    const th = renderEmail({ template: "question-answered", vars }, "th");
+    expect(th.subject).toBe("คำถาม #12 ของคุณได้รับคำตอบแล้ว");
+    expect(th.html).toContain("<p>ติดต่อ <strong>ทะเบียน</strong></p>");
+    expect(th.html).toContain("ขอ &lt;ใบรับรอง&gt;");
+    expect(th.text).toContain("ติดต่อ ทะเบียน");
+    expect(th.text).not.toContain("<strong>");
+    expect(th.text).toContain(vars.url);
+    expect(renderEmail({ template: "question-answered", vars }, "en").subject).toBe("Your question #12 has been answered");
+  });
+
+  it("renders question-closed with or without a message from staff", () => {
+    const vars = { siteName: "U-FAQ", number: 12, title: "ขอใบรับรอง", url: "http://localhost:3000/th/questions/abc.def", note: "กรุณาติดต่อคณะโดยตรง" };
+    const th = renderEmail({ template: "question-closed", vars }, "th");
+    expect(th.subject).toBe("คำถาม #12 ของคุณถูกปิดแล้ว");
+    expect(th.text).toContain("กรุณาติดต่อคณะโดยตรง");
+    const bare = renderEmail({ template: "question-closed", vars: { ...vars, note: null } }, "en");
+    expect(bare.subject).toBe("Your question #12 was closed");
+    expect(bare.text).not.toContain("Message from our staff");
+  });
 });
