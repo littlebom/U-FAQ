@@ -92,6 +92,15 @@ export default async function QuestionLinkPage({ params }: Props) {
               ) : null}
               {question.status === "RECEIVED" ? <p className="mt-5 text-body text-ink-2">{t("qtrack.received.body")}</p> : null}
               {question.status === "CLOSED" ? <p className="mt-5 text-body text-ink-2">{t("qtrack.closed.body")}</p> : null}
+              {question.status === "CLOSED" && question.closedNote ? (
+                <>
+                  <h3 className="mt-4 text-body font-semibold text-ink">{t("qtrack.closed.note")}</h3>
+                  {/* The staff's message, as typed: text, never HTML. */}
+                  <p className="mt-1 whitespace-pre-wrap text-body text-ink-2 [overflow-wrap:anywhere]" data-testid="qtrack-closed-note">
+                    {question.closedNote}
+                  </p>
+                </>
+              ) : null}
             </section>
 
             {question.status !== "PENDING_VERIFY" ? (

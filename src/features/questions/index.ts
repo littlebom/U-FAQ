@@ -15,3 +15,5 @@ export { BODY_MAX, BODY_MIN, MAX_FILE_BYTES, MAX_FILES, NAME_MAX, SUGGEST_DEBOUN
 export { QuestionStatusChip } from "./components/admin/question-status-chip";
 export { AskForm } from "./components/portal/ask-form";
 export { VerifyButton } from "./components/portal/verify-button";
+export { QuestionDesk } from "./components/admin/question-desk";
+export { QuestionTimeline } from "./components/admin/question-timeline";
