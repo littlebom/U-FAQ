@@ -34,4 +34,10 @@ describe("validateEnv", () => {
     expect(() => validateEnv({ ...good, AI_PROVIDER: "openai" } as unknown as NodeJS.ProcessEnv)).toThrow(/AI_PROVIDER/);
     expect(() => validateEnv({ ...good, AI_PROVIDER: "gemini" } as unknown as NodeJS.ProcessEnv)).toThrow(/GEMINI_API_KEY/);
   });
+
+  it("accepts UPLOAD_DIR and its absence, and rejects an empty one", () => {
+    expect(() => validateEnv({ ...good, UPLOAD_DIR: "/var/lib/ufaq/uploads" } as unknown as NodeJS.ProcessEnv)).not.toThrow();
+    expect(() => validateEnv(good)).not.toThrow();
+    expect(() => validateEnv({ ...good, UPLOAD_DIR: "" } as unknown as NodeJS.ProcessEnv)).toThrow(/UPLOAD_DIR/);
+  });
 });
