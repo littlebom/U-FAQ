@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { z } from "zod";
 import { getCurrentUser } from "@/features/auth/server";
+import { myQuestionsView } from "@/features/questions";
 import { claimQuestions, listMyQuestions, MyQuestionsList } from "@/features/questions/server";
 import { getQuestionSettings, getSettings, siteNameOf } from "@/features/settings/server";
 import { PortalFooter } from "@/shared/components/portal-footer";
@@ -56,6 +57,8 @@ export default async function MyQuestionsPage({ params, searchParams }: Props) {
   const page = pageParam.parse(Array.isArray(raw) ? raw[0] : raw);
   const [{ data, meta }, settings, { questionMode }] = await Promise.all([listMyQuestions(user.id, page), getSettings(), getQuestionSettings()]);
   const pageHref = (to: number) => (to > 1 ? `/${locale}/account/questions?page=${to}` : `/${locale}/account/questions`);
+  const view = myQuestionsView(meta);
+  if (view.redirectTo !== null) redirect(pageHref(view.redirectTo));
 
   return (
     <>
@@ -72,7 +75,7 @@ export default async function MyQuestionsPage({ params, searchParams }: Props) {
           <p className="sec-sub text-body">{t("myq.sub")}</p>
         </div>
         <div className="mt-6 flex flex-col gap-6">
-          {data.length > 0 ? (
+          {!view.empty ? (
             <MyQuestionsList rows={data} locale={locale} />
           ) : (
             <div className="flex flex-col gap-2 text-body text-ink-2" data-testid="myq-empty">

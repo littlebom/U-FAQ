@@ -6,6 +6,7 @@ import type { Locale } from "@/shared/lib/i18n/config";
 import { makeT } from "@/shared/lib/i18n/translate";
 import { longDate, wholeNumber } from "../_internal/format";
 import { needRows } from "../_internal/need-rows";
+import { summaryKey } from "../_internal/view";
 import type { DashboardData } from "../_internal/types";
 import { CARD } from "./card";
 import { IndexCard } from "./index-card";
@@ -21,28 +22,31 @@ const BTN_OUTLINE = `inline-flex h-10 items-center justify-center gap-2 rounded-
 /**
  * The /admin home (plan 1G): greeting, quick actions, figures, then the cards in the order of the approved design.
  * `questions`: the question desk's card (plan 2D decision 9), drawn by the questions feature and passed in by the page.
+ * `waitingQuestions`: how many questions wait for this person on the desk, also from the page, so the greeting does not
+ * say "nothing needs action" above a card of waiting questions.
  */
 export function DashboardView({
   data,
   locale,
   userName,
   questions,
+  waitingQuestions = 0,
 }: {
   data: DashboardData;
   locale: Locale;
   userName: string;
   questions?: ReactNode;
+  waitingQuestions?: number;
 }) {
   const t = makeT(locale);
   const now = new Date(data.generatedAt);
   const needs = data.needs.total;
   const drafts = data.translations.aiDrafts;
-  const summary =
-    needs === 0
-      ? t("dash.summary.none")
-      : drafts > 0
-        ? t("dash.summary.both", { needs: wholeNumber(locale, needs), drafts: wholeNumber(locale, drafts) })
-        : t("dash.summary.needs", { needs: wholeNumber(locale, needs) });
+  const summary = t(summaryKey(needs, drafts, waitingQuestions), {
+    needs: wholeNumber(locale, needs),
+    drafts: wholeNumber(locale, drafts),
+    count: wholeNumber(locale, waitingQuestions),
+  });
 
   return (
     <div className="flex flex-col gap-6" data-testid="dashboard">

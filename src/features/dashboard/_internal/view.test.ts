@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { articlesIn, latestPerArticle, NEED_KINDS, needsHref, retryErrorKey, visibleNeeds } from "./view";
+import { articlesIn, latestPerArticle, NEED_KINDS, needsHref, retryErrorKey, summaryKey, visibleNeeds } from "./view";
 
 const items = [
   { kind: "aiDraft" as const, id: 1 },
@@ -61,5 +61,23 @@ describe("retryErrorKey", () => {
     expect(retryErrorKey("FORBIDDEN")).toBe("dash.error.forbidden");
     expect(retryErrorKey("NETWORK")).toBe("dash.error.network");
     expect(retryErrorKey("INTERNAL_ERROR")).toBe("dash.error.generic");
+  });
+});
+
+describe("summaryKey", () => {
+  it("says nothing needs action only when no question waits either", () => {
+    expect(summaryKey(0, 0)).toBe("dash.summary.none");
+    expect(summaryKey(0, 0, undefined)).toBe("dash.summary.none");
+  });
+
+  it("names the questions waiting when they are the only work, in the singular for one", () => {
+    expect(summaryKey(0, 0, 1)).toBe("dash.summary.questionsOne");
+    expect(summaryKey(0, 0, 4)).toBe("dash.summary.questions");
+  });
+
+  it("keeps the content summary when there is content work", () => {
+    expect(summaryKey(3, 0, 4)).toBe("dash.summary.needs");
+    expect(summaryKey(3, 2, 4)).toBe("dash.summary.both");
+    expect(summaryKey(3, 2)).toBe("dash.summary.both");
   });
 });

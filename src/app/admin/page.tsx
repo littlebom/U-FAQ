@@ -23,7 +23,9 @@ export default async function AdminHomePage() {
   const locale = await getCookieLocale();
   const [data, counts] = await Promise.all([loadDashboard(user.role === "ADMIN"), getDeskCounts(user)]);
   const questions = counts ? <DeskOverviewCard counts={counts} locale={locale} /> : null;
-  if (data) return <DashboardView data={data} locale={locale} userName={user.name} questions={questions} />;
+  // What waits for this person: a manager's unassigned and in-review questions, a staff member's own work.
+  const waitingQuestions = counts ? (counts.manager ? counts.open + counts.review : counts.mine) : 0;
+  if (data) return <DashboardView data={data} locale={locale} userName={user.name} questions={questions} waitingQuestions={waitingQuestions} />;
   return (
     <div className="flex flex-col gap-6">
       {questions}

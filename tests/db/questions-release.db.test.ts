@@ -135,4 +135,19 @@ describe("a member of staff who deletes their own account", () => {
     const events = await prisma.questionEvent.findMany({ where: { questionId: q.id } });
     expect(events.map((event) => event.type)).toEqual(["UNASSIGNED"]);
   });
+
+  it("deletes their own question before releasing: the desk is not told of a question that is about to go", async () => {
+    await person("head", "SUPERVISOR");
+    const { cookie, userId } = await signedIn("STAFF");
+    const theirs = await assignedTo(userId);
+    const own = await assignedTo(userId, { userId, askerEmail: "staff@example.com" });
+
+    const res = await auth.handler(authRequest("/delete-user", { body: {}, cookie }));
+
+    expect(res.status).toBe(200);
+    expect(await prisma.question.count({ where: { id: own.id } })).toBe(0);
+    expect(await rowOf(theirs.id)).toMatchObject({ status: "OPEN", assignedToId: null });
+    const desk = sent.mock.calls.filter(([job]) => job.template === "question-new").map(([job]) => (job.vars as { number?: number }).number);
+    expect(desk).toEqual([theirs.number]);
+  });
 });

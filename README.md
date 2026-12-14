@@ -141,8 +141,8 @@ works**: the desk hears of new questions by email, and the asker receives the an
   in from the account's proven address is bound to the account and appears in the list. A claim does not confirm: a
   question never confirmed stays "รอยืนยันอีเมล", and staff see it only once its owner presses "ยืนยันคำถาม", on its
   page in the account or by the emailed link (the desk is then emailed about it as for any new question, and the
-  asker is emailed a link to the account page). Only a proven address claims anything: one the account has verified
-  (an email-link sign-in proves it); a failed claim still shows the list.
+  asker is emailed a link to the account page). Only a proven address claims anything: that of an account that signed
+  in by an email link or with Microsoft, or that an ADMIN created; a failed claim still shows the list.
 - `/th/questions/<id>.<signature>`: the asker's own page of one question. The link is the only key to it, so it is
   never indexed, never sent in a `Referer`, and never logged by the app. A reverse proxy's access log does record
   request paths: exclude or mask `/th/questions/` and `/en/questions/` there. Changing `BETTER_AUTH_SECRET` voids
@@ -179,8 +179,8 @@ works**: the desk hears of new questions by email, and the asker receives the an
   subject as the Thai title, the answer as the Thai text and the question's category when it is still active; nothing
   else is copied (not the question's text, the asker's name or address, nor the files). Check the text for personal
   data before saving: the save (`POST /api/v1/admin/questions/<id>/convert`) always makes a draft, whatever status the
-  form says, and a question becomes one article only, once (a second attempt is refused with 409
-  `ALREADY_CONVERTED`). Afterwards the panel shows "แปลงเป็นบทความแล้ว" and "เปิดบทความ". Publishing is a separate,
+  form says. A question that has an article cannot be converted again (409 `ALREADY_CONVERTED`); if that article is
+  deleted, the question can be converted again. Afterwards the panel shows "แปลงเป็นบทความแล้ว" and "เปิดบทความ". Publishing is a separate,
   ordinary article save.
 - The admin home (`/admin`) shows the card "คำถาม": for a supervisor or an admin the numbers in "รอมอบหมาย",
   "กำลังตอบ", "รอตรวจ" and "งานของฉัน", for a staff member "งานของฉัน" alone; each number opens its tab of the desk.
@@ -199,11 +199,17 @@ Before switching the mode from `CLOSED` to `OPEN` (or `LOGIN`):
   inside an answer) is built from it.
 - At least one active SUPERVISOR or ADMIN must exist: the desk hears of new questions only by email.
 
+Operations:
+
+- Files of a question whose saving was cut short by a crash stay in `UPLOAD_DIR`: nothing sweeps them yet.
+- Rotating `BETTER_AUTH_SECRET` voids every question link already emailed; askers then sign in with the same address
+  and find their questions in "คำถามของฉัน" instead.
+
 What the question system stores about a person, for the privacy policy an admin writes in `/admin/settings`:
 
 - The question: the name and the email address typed into the form (or those of the account), the subject and the
-  text, the files attached, and the time it was sent.
-- The answer: its text, who answered it, and the history of what was done to the question (assigned, returned,
+  text, the category chosen, the language of the site it was asked in, the files attached, and the time it was sent.
+- The answer: its text, who answered it, whether the answer email was delivered, and the history of what was done to the question (assigned, returned,
   answered, converted, closed, emails), with the staff account id of whoever did it.
 - The link between a question and an account: a question asked while signed in, or claimed later from the account's
   proven address, is bound to that account.
