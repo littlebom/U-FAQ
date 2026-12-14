@@ -115,3 +115,30 @@ test("the site name an admin sets shows across the Portal, and the closing strip
     await clearSettings(page);
   }
 });
+
+const QUESTION_SETTINGS_API = "/api/v1/admin/settings/questions";
+const QUESTIONS_CLOSED = { questionMode: "CLOSED", answerReview: false };
+
+test("an admin opens the question system and turns answer review on, and the choice is kept", async ({ page }) => {
+  await signInAsAdmin(page, "/admin/settings");
+  await adminApi(page, "put", QUESTION_SETTINGS_API, QUESTIONS_CLOSED);
+  try {
+    await page.reload();
+    const card = page.getByTestId("question-settings");
+    await expect(card.getByRole("heading", { level: 2, name: "ระบบคำถาม" })).toBeVisible();
+    await expect(card.getByRole("radio", { name: /^ปิดรับ/ })).toBeChecked();
+    await expect(card.getByRole("radio", { name: /^ส่งทันที/ })).toBeChecked();
+
+    await card.getByRole("radio", { name: /^เปิดรับทั่วไป/ }).check();
+    await card.getByRole("radio", { name: /^หัวหน้างานตรวจก่อนส่ง/ }).check();
+    await card.getByRole("button", { name: "บันทึกการตั้งค่าคำถาม" }).click();
+    await expect(page.getByTestId("question-settings-saved")).toHaveText("บันทึกแล้ว");
+
+    await page.reload();
+    await expect(card.getByRole("radio", { name: /^เปิดรับทั่วไป/ })).toBeChecked();
+    await expect(card.getByRole("radio", { name: /^หัวหน้างานตรวจก่อนส่ง/ })).toBeChecked();
+  } finally {
+    // Other specs, and later plans, expect a closed question system unless they open it themselves.
+    await adminApi(page, "put", QUESTION_SETTINGS_API, QUESTIONS_CLOSED);
+  }
+});
