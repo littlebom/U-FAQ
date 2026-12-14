@@ -58,15 +58,18 @@ export const auth = betterAuth({
       enabled: true,
       // The check and the step that takes the ADMIN away are one transaction under the admin lock (users.service.ts):
       // two ADMINs who delete their accounts at the same moment cannot both pass.
-      // Once the account may go, its questions go first with their files: the cascade would leave the files (spec 2 §9).
+      // Once the account may go, its questions go first with their files (the cascade would leave the files, spec 2 §9),
+      // then the questions assigned to it are released.
       beforeDelete: async (user) => {
         try {
           await closeAdminBeforeDelete(user.id);
+          // The account's own questions go first: a staff member assigned their own question must not have the desk
+          // emailed "new question" about one deleted a moment later (final review, F5).
+          await deleteQuestionsOfUser(user.id);
           // What this person was answering goes back to the desk before the row is gone (spec 2 §5); a dynamic import,
           // because the questions feature's notifier reaches features that import auth.
           const { releaseQuestionsOf } = await import("@/features/questions/staff-exit");
           await releaseQuestionsOf(user.id);
-          await deleteQuestionsOfUser(user.id);
         } catch (error) {
           if (error instanceof AppError && error.code === "LAST_ADMIN") {
             throw new APIError("CONFLICT", { code: "LAST_ADMIN", message: "The last active admin cannot delete their account" });

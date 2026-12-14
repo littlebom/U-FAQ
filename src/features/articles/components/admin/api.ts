@@ -23,6 +23,9 @@ const ERROR_KEYS: Record<string, string> = {
   EN_PUBLISHED: "content.error.enPublished",
   EN_EXISTS: "content.error.enExists",
   AI_DRAFT_NEEDS_REVIEW: "content.error.aiDraftNeedsReview",
+  // From the convert route of the questions feature (an article form seeded from a question).
+  ALREADY_CONVERTED: "content.error.alreadyConverted",
+  QUESTION_CONFLICT: "content.error.saveConflict",
 };
 
 /** The message key to show for a failed call. */

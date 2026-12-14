@@ -22,11 +22,14 @@ export async function deleteQuestions(ids: readonly string[]): Promise<number> {
 }
 
 /**
- * Delete every question asked under an account, with its files (spec 2 §9, §11): called before the account row is
- * deleted, since the database cascade alone would leave the files on disk.
+ * Delete every question of an account, with its files (spec 2 §9, §11): called before the account row is deleted, since
+ * the database cascade alone would leave the files on disk. When the account's address is proven, the questions asked
+ * from that address without signing in go too, bound or not (plan 2D, Decision 4).
  */
 export async function deleteQuestionsOfUser(userId: string): Promise<number> {
-  const rows = await prisma.question.findMany({ where: { userId }, select: { id: true } });
+  const account = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, emailVerified: true } });
+  const sameAddress = account?.emailVerified ? [{ userId: null, askerEmail: account.email.toLowerCase() }] : [];
+  const rows = await prisma.question.findMany({ where: { OR: [{ userId }, ...sameAddress] }, select: { id: true } });
   const count = await deleteQuestions(rows.map((row) => row.id));
   if (count > 0) logger.info("questions of a deleted account removed", { component: "questions", deleted: count });
   return count;

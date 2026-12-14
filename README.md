@@ -121,14 +121,28 @@ Only an admin sees these two pages; staff get "for administrators only" (HTTP 40
 
 ## Questions
 
-The question system (spec 2) is built in four steps. After step 2C a person sends a question from the Portal and
-staff answer it at the desk. **Open it (`/admin/settings`) only once at least one active SUPERVISOR (or ADMIN) exists
-and outgoing email works**: the desk hears of new questions by email, and the asker receives the answer by email. The
-account pages ("my questions") and "convert to FAQ" come with step 2D.
+The question system (spec 2): a person sends a question from the Portal, staff answer it at the desk, the asker reads
+the answer by email, on the question's link page or in their account, and an answer worth keeping becomes a draft FAQ
+article. **Open it (`/admin/settings`) only once at least one active SUPERVISOR (or ADMIN) exists and outgoing email
+works**: the desk hears of new questions by email, and the asker receives the answer by email.
 
 - `/th/ask`, `/en/ask`: the form. Mode `OPEN` lets anyone ask; a person who is not signed in confirms the address
   through an emailed link before staff see the question. Mode `LOGIN` asks for a sign-in first. Mode `CLOSED` shows a
   notice, and the "ถามเจ้าหน้าที่" entries disappear from the home, search and article pages.
+- A signed-in person who asks lands on `/th/account/questions/<id>`, and the email that confirms receipt links there
+  (not to a signed link).
+- `/th/account/questions`, `/en/account/questions` ("คำถามของฉัน", "My questions"; the card "คำถามของฉัน" on
+  `/th/account` opens it): the questions of the signed-in account, newest first, 20 a page, with reference, subject,
+  status and date. `/th/account/questions/<id>` shows one of them the way the link page does (status, the question,
+  its files, the answer once it is sent, the closing note); its files download through
+  `GET /api/v1/account/questions/<id>/attachments/<attachmentId>`. Only the account the question belongs to sees it:
+  another account, a missing question and a malformed id all get the same 404. An answer still in "รอตรวจ" is not
+  shown, as on the link page. Opening the list first claims the older questions: every question sent without signing
+  in from the account's proven address is bound to the account and appears in the list. A claim does not confirm: a
+  question never confirmed stays "รอยืนยันอีเมล", and staff see it only once its owner presses "ยืนยันคำถาม", on its
+  page in the account or by the emailed link (the desk is then emailed about it as for any new question, and the
+  asker is emailed a link to the account page). Only a proven address claims anything: that of an account that signed
+  in by an email link or with Microsoft, or that an ADMIN created; a failed claim still shows the list.
 - `/th/questions/<id>.<signature>`: the asker's own page of one question. The link is the only key to it, so it is
   never indexed, never sent in a `Referer`, and never logged by the app. A reverse proxy's access log does record
   request paths: exclude or mask `/th/questions/` and `/en/questions/` there. Changing `BETTER_AUTH_SECRET` voids
@@ -160,6 +174,16 @@ account pages ("my questions") and "convert to FAQ" come with step 2D.
 - The question page shows the status of the answer email ("กำลังส่ง", "ส่งแล้ว", "ส่งไม่สำเร็จ"), reported by the
   worker. When it failed, or has stayed "กำลังส่ง" for more than 10 minutes, "ส่งอีเมลอีกครั้ง" queues it again. A
   worker that was running before 2C must be restarted.
+- Convert to FAQ: on an answered question the panel "บทความ FAQ" offers "แปลงเป็น FAQ" to a supervisor, an admin, and
+  the staff member who answered it. It opens `/admin/articles/new?fromQuestion=<id>` with a notice, the question's
+  subject as the Thai title, the answer as the Thai text and the question's category when it is still active; nothing
+  else is copied (not the question's text, the asker's name or address, nor the files). Check the text for personal
+  data before saving: the save (`POST /api/v1/admin/questions/<id>/convert`) always makes a draft, whatever status the
+  form says. A question that has an article cannot be converted again (409 `ALREADY_CONVERTED`); if that article is
+  deleted, the question can be converted again. Afterwards the panel shows "แปลงเป็นบทความแล้ว" and "เปิดบทความ". Publishing is a separate,
+  ordinary article save.
+- The admin home (`/admin`) shows the card "คำถาม": for a supervisor or an admin the numbers in "รอมอบหมาย",
+  "กำลังตอบ", "รอตรวจ" and "งานของฉัน", for a staff member "งานของฉัน" alone; each number opens its tab of the desk.
 - Closing a staff account, or lowering it to `USER`, returns the questions that person was answering (not those in
   review) to "รอมอบหมาย" with their drafts, and the desk is emailed about them again. A staff member who deletes their
   own account returns their open work the same way. Answers of theirs still in "รอตรวจ" stay there: a supervisor
@@ -175,13 +199,25 @@ Before switching the mode from `CLOSED` to `OPEN` (or `LOGIN`):
   inside an answer) is built from it.
 - At least one active SUPERVISOR or ADMIN must exist: the desk hears of new questions only by email.
 
-What the question system stores about a person, for the privacy policy an admin writes in `/admin/settings`: the name
-and the email address typed into the form (or those of the account), the question's subject and text, the files
-attached, and the time. For the answer it stores the answer's text, who answered it, and the history of what was done
-to the question (assigned, returned, answered, closed, emails), with the staff account id of whoever did it. It does
-not store the client's address in the database, but the rate-limit counters in Redis are keyed by it for up to an
-hour. When a person deletes their account, their questions, the files attached to them
-and the questions' history are deleted with it; an article already made from one of their questions stays.
+Operations:
+
+- Files of a question whose saving was cut short by a crash stay in `UPLOAD_DIR`: nothing sweeps them yet.
+- Rotating `BETTER_AUTH_SECRET` voids every question link already emailed; askers then sign in with the same address
+  and find their questions in "คำถามของฉัน" instead.
+
+What the question system stores about a person, for the privacy policy an admin writes in `/admin/settings`:
+
+- The question: the name and the email address typed into the form (or those of the account), the subject and the
+  text, the category chosen, the language of the site it was asked in, the files attached, and the time it was sent.
+- The answer: its text, who answered it, whether the answer email was delivered, and the history of what was done to the question (assigned, returned,
+  answered, converted, closed, emails), with the staff account id of whoever did it.
+- The link between a question and an account: a question asked while signed in, or claimed later from the account's
+  proven address, is bound to that account.
+- It does not store the client's address in the database, but the rate-limit counters in Redis are keyed by it for up
+  to an hour.
+- Deleting an account deletes, at once, every question sent with it or from its proven address, with their files and
+  their history. An article already made from one of those questions stays: it holds only the subject and the answer,
+  as staff saved them.
 
 ## Content
 

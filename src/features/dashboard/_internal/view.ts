@@ -43,3 +43,13 @@ export function retryErrorKey(code: string): string {
   if (code === "NETWORK") return "dash.error.network";
   return "dash.error.generic";
 }
+
+/**
+ * The line under the greeting. `waitingQuestions`: the questions waiting on the desk for this person (passed in by the
+ * page; the dashboard does not read questions). With no content work they are named instead of "nothing needs action".
+ */
+export function summaryKey(needs: number, drafts: number, waitingQuestions = 0): string {
+  if (needs > 0) return drafts > 0 ? "dash.summary.both" : "dash.summary.needs";
+  if (waitingQuestions > 0) return waitingQuestions === 1 ? "dash.summary.questionsOne" : "dash.summary.questions";
+  return "dash.summary.none";
+}

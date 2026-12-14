@@ -1,6 +1,21 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { waitForDeskLink, waitForMail } from "./mailpit";
-import { askAnonymously, clearQuestionLimits, PNG, questionIdOf, setMode } from "./questions-helpers";
+import {
+  askAnonymously,
+  askerOpens,
+  assignToStaff,
+  clearQuestionLimits,
+  deskStatus,
+  PNG,
+  pressConfirmed,
+  questionIdOf,
+  setMode,
+  staffContext,
+  approve,
+  returnWithNote,
+  sendForReview,
+  typeAnswer,
+} from "./questions-helpers";
 import { E2E_STAFF, E2E_SUPERVISOR, lowerStaffAccount, makeSupervisor, signIn, signInAsAdmin } from "./staff";
 
 test.describe.configure({ mode: "serial" });
@@ -20,18 +35,6 @@ test.afterAll(async ({ browser }) => {
   await setMode(browser, "CLOSED", false);
 });
 
-/**
- * The asker's page allows 10 views a minute per client (QUESTION_LIMITS.link), and every page of this run comes from
- * one client: the counters are cleared before each visit of an asker, so three tests in a row stay under it.
- */
-async function askerOpens(browser: Browser, link: string): Promise<{ context: BrowserContext; page: Page }> {
-  await clearQuestionLimits();
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  await page.goto(link);
-  return { context, page };
-}
-
 /** A visitor in a context of their own asks and confirms; returns the asker's link and the question id. */
 async function visitorAsks(browser: Browser, title: string, email: string, withFile = false) {
   await clearQuestionLimits();
@@ -42,46 +45,11 @@ async function visitorAsks(browser: Browser, title: string, email: string, withF
   return { link, id: questionIdOf(link) };
 }
 
-/** A new context signed in as `account` on `/admin/questions`. */
-async function staffContext(browser: Browser, account: { email: string; password: string }): Promise<{ context: BrowserContext; page: Page }> {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  await signIn(page, account, "/admin/questions");
-  return { context, page };
-}
-
-/** The status chip beside the question page's heading. */
-const deskStatus = (page: Page) => page.locator("h1 + .st");
-
-/** On the question page: picks E2E Staff in "ผู้ตอบ" and presses "มอบหมาย". */
-async function assignToStaff(page: Page): Promise<void> {
-  const select = page.getByTestId("desk-assignee");
-  const value = await select.locator("option", { hasText: E2E_STAFF.name }).getAttribute("value");
-  await select.selectOption(value!);
-  await page.getByRole("button", { name: "มอบหมาย", exact: true }).click();
-  await expect(deskStatus(page)).toHaveText("กำลังตอบ");
-  await expect(page.getByTestId("desk-done")).toHaveText("มอบหมายแล้ว");
-}
-
-/** Types at the end of the answer editor. */
-async function typeAnswer(page: Page, text: string): Promise<void> {
-  const editor = page.getByRole("textbox", { name: "เนื้อหาคำตอบ" });
-  await editor.click();
-  await page.keyboard.press("End");
-  await page.keyboard.type(text);
-}
-
 /** Presses "บันทึกร่าง" and waits for the server to answer the save. */
 async function saveAndWait(page: Page): Promise<void> {
   const saved = page.waitForResponse((res) => res.request().method() === "PUT" && res.url().endsWith("/draft"));
   await page.getByRole("button", { name: "บันทึกร่าง" }).click();
   expect((await saved).status()).toBe(200);
-}
-
-/** Presses a button that asks for confirmation, and accepts. */
-async function pressConfirmed(page: Page, name: string): Promise<void> {
-  page.once("dialog", (dialog) => void dialog.accept());
-  await page.getByRole("button", { name, exact: true }).click();
 }
 
 test("open mode, sent at once: assign, answer, the asker reads it", async ({ page, browser }) => {
@@ -98,6 +66,15 @@ test("open mode, sent at once: assign, answer, the asker reads it", async ({ pag
   const tabs = page.getByRole("navigation", { name: "กลุ่มคำถาม" });
   await expect(tabs.getByRole("link", { name: "รอมอบหมาย" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByTestId("admin-sidebar").getByTestId("nav-questions")).toHaveText(/^\d+\+?$/);
+
+  // The admin home's "คำถาม" card counts the question in "รอมอบหมาย", and the number leads to that tab.
+  await page.goto("/admin");
+  const card = page.getByTestId("dash-questions");
+  await expect(card.getByRole("heading", { name: "คำถาม", exact: true })).toBeVisible();
+  await expect(card.getByTestId("dash-questions-open")).toHaveText(/^[1-9][\d,]*$/);
+  await card.getByRole("link", { name: /^รอมอบหมาย: / }).click();
+  await expect(page).toHaveURL(/\/admin\/questions\?tab=open$/);
+  await expect(tabs.getByRole("link", { name: "รอมอบหมาย" })).toHaveAttribute("aria-current", "page");
   await page.getByRole("row").filter({ hasText: title }).getByRole("link").click();
   await expect(page).toHaveURL(new RegExp(`/admin/questions/${id}$`));
   await expect(page.getByTestId("desk-question")).toContainText("สมชาย ทดสอบ");
@@ -148,7 +125,6 @@ test("open mode, sent at once: assign, answer, the asker reads it", async ({ pag
   await expect(deskStatus(staff.page)).toHaveText("ตอบแล้ว");
   await expect(staff.page.getByTestId("desk-done")).toHaveText("ส่งคำตอบแล้ว");
   await expect(staff.page.getByTestId("desk-answer-body")).toContainText(answer);
-  await staff.context.close();
 
   // The asker: the answer email, and the answer on the question's page.
   await waitForMail(email, /ได้รับคำตอบแล้ว/);
@@ -156,6 +132,31 @@ test("open mode, sent at once: assign, answer, the asker reads it", async ({ pag
   await expect(askerPage.getByTestId("qtrack-status-chip")).toHaveText("ตอบแล้ว");
   await expect(askerPage.getByTestId("qtrack-answer-body")).toContainText(answer);
   await asker.close();
+
+  // The staff member who answered turns the question into a draft FAQ article (spec 2 §13, E2E 1).
+  await staff.page.reload();
+  const convert = staff.page.getByTestId("desk-convert-panel");
+  await expect(convert.getByRole("heading", { name: "บทความ FAQ" })).toBeVisible();
+  await convert.getByRole("link", { name: "แปลงเป็น FAQ" }).click();
+  await expect(staff.page).toHaveURL(new RegExp(`/admin/articles/new\\?fromQuestion=${id}$`));
+  await expect(staff.page.getByTestId("article-seed-notice")).toBeVisible();
+  const th = staff.page.getByTestId("panel-th");
+  await expect(th.getByLabel("ชื่อเรื่อง")).toHaveValue(title);
+  await expect(th.getByRole("textbox", { name: "เนื้อหา (ภาษาไทย)" })).toContainText(answer);
+  await staff.page.getByRole("button", { name: "บันทึก", exact: true }).click();
+  await staff.page.waitForURL(/\/admin\/articles\/[0-9a-f-]{36}$/);
+  // The form's own status control: always a draft ("ร่าง").
+  const status = th.getByLabel("สถานะ");
+  await expect(status).toHaveValue("DRAFT");
+  await expect(status.locator("option:checked")).toHaveText("ร่าง");
+  await expect(th.getByLabel("ชื่อเรื่อง")).toHaveValue(title);
+
+  // Back on the question: converted, with a link to the article, and no second conversion.
+  await staff.page.goto(`/admin/questions/${id}`);
+  await expect(convert.getByTestId("desk-converted")).toHaveText("แปลงเป็นบทความแล้ว");
+  await expect(convert.getByRole("link", { name: "เปิดบทความ" })).toHaveAttribute("href", /^\/admin\/articles\/[0-9a-f-]{36}$/);
+  await expect(staff.page.getByRole("link", { name: "แปลงเป็น FAQ" })).toHaveCount(0);
+  await staff.context.close();
 
   // The supervisor: the question is answered, and the worker reports the email as sent.
   await page.goto("/admin/questions?tab=answered");
@@ -182,10 +183,7 @@ test("review before sending: return with a note, correct, approve", async ({ pag
   const staff = await staffContext(browser, E2E_STAFF);
   await staff.page.goto(`/admin/questions/${id}`);
   const first = `ยื่นคำร้องที่กองคลัง ${stamp}`;
-  await typeAnswer(staff.page, first);
-  await expect(staff.page.getByRole("button", { name: "ส่งคำตอบ", exact: true })).toHaveCount(0);
-  await pressConfirmed(staff.page, "ส่งให้หัวหน้างานตรวจ");
-  await expect(deskStatus(staff.page)).toHaveText("รอตรวจ");
+  await sendForReview(staff.page, first);
   await expect(staff.page.getByTestId("desk-answer-waiting")).toHaveText("คำตอบนี้รอหัวหน้างานตรวจ");
 
   // While the answer waits for review, the asker sees no answer.
@@ -202,25 +200,19 @@ test("review before sending: return with a note, correct, approve", async ({ pag
   await expect(page.getByRole("textbox", { name: "เนื้อหาคำตอบ" })).toContainText(first);
   await expect(page.getByRole("button", { name: "อนุมัติและส่ง" })).toBeVisible();
   const note = `กรุณาระบุเวลาทำการด้วย ${stamp}`;
-  await page.getByLabel("หมายเหตุถึงผู้ตอบ").fill(note);
-  await page.getByRole("button", { name: "ส่งกลับ", exact: true }).click();
-  await expect(deskStatus(page)).toHaveText("กำลังตอบ");
-  await expect(page.getByRole("button", { name: "อนุมัติและส่ง" })).toHaveCount(0);
+  await returnWithNote(page, note);
 
   // The staff member sees the note above the editor, corrects the answer and sends it for review again.
   await staff.page.reload();
   await expect(staff.page.getByTestId("desk-review-note")).toContainText(note);
   const correction = ` เวลาทำการ 8.30–16.30 น. ${stamp}`;
-  await typeAnswer(staff.page, correction);
-  await pressConfirmed(staff.page, "ส่งให้หัวหน้างานตรวจ");
-  await expect(deskStatus(staff.page)).toHaveText("รอตรวจ");
+  await sendForReview(staff.page, correction);
   await staff.context.close();
 
   // The supervisor approves without touching the editor: the server sends the stored, corrected answer.
   await page.reload();
   await expect(page.getByRole("textbox", { name: "เนื้อหาคำตอบ" })).toContainText(correction.trim());
-  await pressConfirmed(page, "อนุมัติและส่ง");
-  await expect(deskStatus(page)).toHaveText("ตอบแล้ว");
+  await approve(page);
   await expect(page.getByTestId("desk-answer-body")).toContainText(correction.trim());
 
   const { context: asker, page: askerPage } = await askerOpens(browser, link);

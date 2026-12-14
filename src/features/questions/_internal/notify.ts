@@ -12,6 +12,8 @@ const appUrl = () => (process.env.APP_URL ?? "").replace(/\/$/, "");
 
 /** The asker's own link to a question (`ref` from question-link.ts). */
 export const askerUrl = (locale: Locale, ref: string) => `${appUrl()}/${locale}/questions/${ref}`;
+/** The account page of a question, for an asker whose question is bound to their account (plan 2D). */
+export const accountQuestionUrl = (locale: Locale, id: string) => `${appUrl()}/${locale}/account/questions/${id}`;
 /** The desk page of a question (plan 2C). */
 export const deskUrl = (id: string) => `${appUrl()}/admin/questions/${id}`;
 
@@ -67,10 +69,10 @@ export async function notifyDesk(template: "question-new" | "question-review", q
 }
 
 /**
- * A question became OPEN: the asker gets `question-received`, the desk gets `question-new` (no asker data in it).
- * Never throws: the question is stored, and an email that could not be queued is logged with the question id only.
+ * A question became OPEN: the asker gets `question-received` linking to `url` (the signed link, or the account page of a
+ * question bound to an account), the desk gets `question-new` (no asker data in it). Never throws: the question is stored, and an email that could not be queued is logged with the question id only.
  */
-export async function notifyQuestionOpen(question: Notified, ref: string): Promise<void> {
+export async function notifyQuestionOpen(question: Notified, url: string): Promise<void> {
   const desk = notifyDesk("question-new", question);
   try {
     const settings = await getSettings();
@@ -78,7 +80,7 @@ export async function notifyQuestionOpen(question: Notified, ref: string): Promi
       to: question.askerEmail,
       locale: question.locale,
       template: "question-received",
-      vars: { siteName: siteNameOf(settings, question.locale), number: question.number, title: question.title, url: askerUrl(question.locale, ref) },
+      vars: { siteName: siteNameOf(settings, question.locale), number: question.number, title: question.title, url },
     });
   } catch (err) {
     logger.error("question emails not queued", { component: "questions", questionId: question.id, err: errName(err) });

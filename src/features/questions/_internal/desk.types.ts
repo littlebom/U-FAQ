@@ -35,9 +35,21 @@ export interface DeskQuestion extends DeskListItem {
   updatedAt: string;
   /** in review, for a viewer who may approve: the assignee left the desk (gone, closed, or no longer staff), so it cannot be returned */
   writerGone: boolean;
+  /** the FAQ article made from this question (plan 2D), or null */
+  article: { id: string } | null;
   events: Array<{ id: string; type: string; note: string | null; actorName: string | null; createdAt: string }>;
   /** what this viewer may do now, from transition(): the page draws only these */
-  can: { assign: boolean; saveDraft: boolean; submit: boolean; approve: boolean; return: boolean; close: boolean; resend: boolean };
+  can: { assign: boolean; saveDraft: boolean; submit: boolean; approve: boolean; return: boolean; close: boolean; resend: boolean; convert: boolean };
   /** "review": this viewer's submit goes to a supervisor first */
   submitGoesTo: "asker" | "review";
+}
+
+/** The numbers of the "คำถาม" card on the admin home: each the total of the desk tab of the same name. */
+export interface DeskCounts {
+  /** a supervisor or admin: all four numbers are shown; otherwise only `mine` */
+  manager: boolean;
+  open: number;
+  answering: number;
+  review: number;
+  mine: number;
 }

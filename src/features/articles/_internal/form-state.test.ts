@@ -36,6 +36,24 @@ describe("toFormState", () => {
   });
 });
 
+describe("toFormState with a seed", () => {
+  it("starts a new FAQ draft from the seed's title, content and category, with English empty", () => {
+    const seed = { title: "ขอใบรับรองได้ที่ไหน", content: "<p>ที่ฝ่ายทะเบียน</p>", categoryId: "c9" };
+    expect(toFormState(null, seed)).toEqual({
+      type: "FAQ",
+      categoryId: "c9",
+      sortOrder: 0,
+      th: { title: "ขอใบรับรองได้ที่ไหน", excerpt: "", content: "<p>ที่ฝ่ายทะเบียน</p>", status: "DRAFT" },
+      en: { title: "", excerpt: "", content: "", status: "DRAFT" },
+    });
+    expect(toFormState(null, { ...seed, categoryId: null }).categoryId).toBe("");
+  });
+
+  it("ignores the seed for a saved article", () => {
+    expect(toFormState(article, { title: "x", content: "<p>x</p>", categoryId: null })).toEqual(toFormState(article));
+  });
+});
+
 describe("isBlankHtml and hasEnglish", () => {
   it("treats the editor's empty document as blank", () => {
     expect(isBlankHtml("")).toBe(true);

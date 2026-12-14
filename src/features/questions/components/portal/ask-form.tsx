@@ -182,7 +182,7 @@ export function AskForm({
     for (const file of files) form.append("files", file);
     try {
       const response = await fetch(ASK_API, { method: "POST", body: form });
-      const json = (await response.json().catch(() => null)) as { success?: boolean; data?: { status?: string; ref?: string }; error?: { code?: string } } | null;
+      const json = (await response.json().catch(() => null)) as { success?: boolean; data?: { status?: string; id?: string }; error?: { code?: string } } | null;
       if (!response.ok || !json?.success) {
         // A reverse proxy that refuses a large body answers 413 with a page of its own, not with our JSON.
         const code = json?.error?.code ?? (response.status === 413 ? "TOO_LARGE" : "");
@@ -190,8 +190,8 @@ export function AskForm({
         setProblem(ERROR_KEYS[code] ?? "ask.error.generic", ERROR_FIELDS[code] ?? null);
         return;
       }
-      if (json.data?.ref) {
-        window.location.assign(`/${locale}/questions/${json.data.ref}`);
+      if (json.data?.status === "OPEN" && json.data.id) {
+        window.location.assign(`/${locale}/account/questions/${json.data.id}`);
         return;
       }
       setState("sent");

@@ -25,7 +25,23 @@ function toLocaleForm(translation: AdminTranslation | null): LocaleForm {
   return { title: translation.title, excerpt: translation.excerpt ?? "", content: translation.content, status: translation.status };
 }
 
-export function toFormState(article: AdminArticle | null): ArticleFormState {
+/** What a new article may start from (an answered question, through the questions feature): Thai only, a draft. */
+export interface FormSeed {
+  title: string;
+  content: string;
+  categoryId: string | null;
+}
+
+export function toFormState(article: AdminArticle | null, seed?: FormSeed): ArticleFormState {
+  if (article === null && seed) {
+    return {
+      type: "FAQ",
+      categoryId: seed.categoryId ?? "",
+      sortOrder: 0,
+      th: { title: seed.title, excerpt: "", content: seed.content, status: "DRAFT" },
+      en: { ...EMPTY_LOCALE },
+    };
+  }
   return {
     type: article?.type ?? "FAQ",
     categoryId: article?.categoryId ?? "",

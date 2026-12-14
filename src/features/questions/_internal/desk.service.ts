@@ -9,18 +9,18 @@ import { prisma } from "@/shared/lib/infra/prisma";
 import { AppError, errors } from "@/shared/lib/utils/errors";
 import { openAttachment, refOfQuestion } from "./ask.service";
 import { EMAIL_PENDING_STALE_MS } from "./constants";
-import type { DeskListItem, DeskQuestion } from "./desk.types";
+import type { DeskCounts, DeskListItem, DeskQuestion } from "./desk.types";
+import { conflict } from "./errors";
 import { DESK_PAGE_SIZE, type CloseInput, type DeskListQuery } from "./desk.validation";
 import { recordAnswerEmail, registerAnswerEmailStatus } from "./email-status";
 import { notifyAssignee, notifyDesk, sendAskerResult } from "./notify";
 import { assignable, transition, type QuestionAction, type QuestionStatus } from "./transitions";
-import { canSeeQuestion, defaultDeskTab, deskTabsFor, deskTabWhere, isQuestionManager, type DeskTab } from "./visibility";
+import { canConvert, canSeeQuestion, defaultDeskTab, deskTabsFor, deskTabWhere, isQuestionManager, type DeskTab } from "./visibility";
 
 // The web process hears the outcome of the asker emails it queues inline (no worker) too.
 registerAnswerEmailStatus();
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const conflict = () => new AppError("QUESTION_CONFLICT", "มีผู้ดำเนินการกับคำถามนี้ไปแล้ว กรุณาโหลดหน้าใหม่", 409);
 const answerRequired = () => new AppError("ANSWER_REQUIRED", "กรุณาเขียนคำตอบก่อนส่ง", 422);
 const writerGone = () => new AppError("ASSIGNEE_INVALID", "ผู้เขียนคำตอบไม่อยู่แล้ว กรุณามอบหมายใหม่หรืออนุมัติ", 422);
 /** Before this moment, an email still PENDING is taken as lost and may be sent again. */
@@ -132,13 +132,18 @@ export async function assignQuestion(user: CurrentUser, id: string, assigneeId: 
   done("assigned", id, user.id);
 }
 
-/** The assignee keeps a draft of the answer. No event, no email. */
-export async function saveDraft(user: CurrentUser, id: string, answerHtml: string): Promise<void> {
+/**
+ * The assignee keeps a draft of the answer. No event, no email. Answers the answer as stored (sanitized), so the editor
+ * knows it as its own when the refreshed question brings it (plan 2D decision 11).
+ */
+export async function saveDraft(user: CurrentUser, id: string, answerHtml: string): Promise<{ answerHtml: string }> {
   const row = await load(user, id);
   const settings = await getQuestionSettings();
   next(row, "saveDraft", user, settings.answerReview);
-  await write(id, { status: row.status, assignedToId: row.assignedToId }, { answerHtml: sanitizeHtml(answerHtml) }, null);
+  const stored = sanitizeHtml(answerHtml);
+  await write(id, { status: row.status, assignedToId: row.assignedToId }, { answerHtml: stored }, null);
   done("draft saved", id, user.id);
+  return { answerHtml: stored };
 }
 
 /** The assignee sends the answer: to the asker at once, or to a supervisor first when review is on for STAFF. */
@@ -325,6 +330,7 @@ export async function getDeskQuestion(user: CurrentUser, id: string): Promise<De
       closedNote: true,
       answeredBy: { select: { id: true, name: true } },
       attachments: { select: { id: true, fileName: true, size: true }, orderBy: { createdAt: "asc" } },
+      articles: { select: { id: true }, take: 1 },
       events: {
         select: { id: true, type: true, note: true, createdAt: true, actor: { select: { name: true } } },
         orderBy: { createdAt: "asc" },
@@ -339,6 +345,7 @@ export async function getDeskQuestion(user: CurrentUser, id: string): Promise<De
   const goesToReview = submit.ok ? submit.next === "IN_REVIEW" : settings.answerReview && user.role === "STAFF";
   const writerAway = !row.assignedTo || !assignable(row.assignedTo);
   const gone = row.status === "IN_REVIEW" && may("approve") && writerAway;
+  const article = row.articles[0] ? { id: row.articles[0].id } : null;
   return {
     ...listItem(row),
     locale: row.locale,
@@ -357,6 +364,7 @@ export async function getDeskQuestion(user: CurrentUser, id: string): Promise<De
     answerEmailStatus: row.answerEmailStatus,
     updatedAt: row.updatedAt.toISOString(),
     writerGone: gone,
+    article,
     events: row.events.map((event) => ({
       id: event.id,
       type: event.type,
@@ -372,6 +380,7 @@ export async function getDeskQuestion(user: CurrentUser, id: string): Promise<De
       return: may("return") && !writerAway,
       close: may("close"),
       resend: isQuestionManager(user.role) && (row.status === "ANSWERED" || row.status === "CLOSED") && emailLost(row),
+      convert: canConvert(user, row) && !article,
     },
     submitGoesTo: goesToReview ? "review" : "asker",
   };
@@ -431,6 +440,27 @@ export async function countDeskWork(user: { id: string; role: Role }): Promise<n
   } catch (err) {
     logger.warn("desk work count not read", { component: "questions", err: errName(err) });
     return 0;
+  }
+}
+
+/**
+ * The numbers of the "คำถาม" card on the admin home (plan 2D decision 9), with the same filters as the desk's tabs. A
+ * member of staff sees only "mine" (the other three stay 0); anyone else gets zeros. Never throws: null when the
+ * numbers cannot be read.
+ */
+export async function getDeskCounts(user: { id: string; role: Role }): Promise<DeskCounts | null> {
+  try {
+    const manager = isQuestionManager(user.role);
+    const count = (tab: DeskTab) => {
+      // null for a tab this role does not have (a member of staff has only "mine", anyone else none): counted as 0
+      const where = deskTabWhere(tab, user, false);
+      return where ? prisma.question.count({ where: where as Prisma.QuestionWhereInput }) : Promise.resolve(0);
+    };
+    const [open, answering, review, mine] = await Promise.all([count("open"), count("answering"), count("review"), count("mine")]);
+    return { manager, open, answering, review, mine };
+  } catch (err) {
+    logger.warn("desk counts not read", { component: "questions", err: errName(err) });
+    return null;
   }
 }
 

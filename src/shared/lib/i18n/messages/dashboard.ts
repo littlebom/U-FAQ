@@ -9,6 +9,8 @@ export const MESSAGES: Record<string, Message> = {
   },
   "dash.summary.needs": { th: "วันนี้มี {needs} รายการที่ต้องดำเนินการ", en: "{needs} items need action today." },
   "dash.summary.none": { th: "วันนี้ไม่มีรายการที่ต้องดำเนินการ", en: "Nothing needs action today." },
+  "dash.summary.questions": { th: "มีคำถามรอดำเนินการ {count} รายการ", en: "{count} questions waiting" },
+  "dash.summary.questionsOne": { th: "มีคำถามรอดำเนินการ {count} รายการ", en: "{count} question waiting" },
   "dash.action.newCategory": { th: "เพิ่มหมวดหมู่", en: "Add a category" },
   "dash.action.newArticle": { th: "เขียนบทความใหม่", en: "Write a new article" },
 

@@ -174,7 +174,17 @@ export async function getArticle(id: string): Promise<AdminArticle> {
   return article;
 }
 
-export async function createArticle(userId: string, input: CreateArticleInput): Promise<SavedArticle> {
+/**
+ * Server-only options of `createArticle`, never reachable from the article API's body (plan 2D decision 8).
+ * `sourceQuestionId`: the question the article was made from. `within`: more work in the same transaction, after the
+ * translations are written; an error thrown there rolls the article back and reaches the caller unchanged.
+ */
+export interface CreateArticleOptions {
+  sourceQuestionId?: string;
+  within?: (tx: Prisma.TransactionClient, articleId: string) => Promise<void>;
+}
+
+export async function createArticle(userId: string, input: CreateArticleInput, options: CreateArticleOptions = {}): Promise<SavedArticle> {
   const thStatus: ArticleStatus = input.th.status ?? "DRAFT";
   const english = resolveEnglishStatus({
     currentEn: null,
@@ -191,7 +201,13 @@ export async function createArticle(userId: string, input: CreateArticleInput): 
 
   const row = await writing(() => prisma.$transaction(async (tx) => {
     const article = await tx.article.create({
-      data: { type: input.type, categoryId: input.categoryId, sortOrder: input.sortOrder, createdById: userId },
+      data: {
+        type: input.type,
+        categoryId: input.categoryId,
+        sortOrder: input.sortOrder,
+        createdById: userId,
+        sourceQuestionId: options.sourceQuestionId ?? null,
+      },
     });
     await tx.articleTranslation.create({
       data: {
@@ -219,6 +235,7 @@ export async function createArticle(userId: string, input: CreateArticleInput): 
         },
       });
     }
+    if (options.within) await options.within(tx, article.id);
     return tx.article.findUniqueOrThrow({ where: { id: article.id }, include: INCLUDE });
   }));
   return saved(row, enFields ? ["th", "en"] : ["th"]);

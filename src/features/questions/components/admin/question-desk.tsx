@@ -2,12 +2,13 @@
 
 import { useId, useRef, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BTN_PRIMARY, BTN_SECONDARY, FOCUS_RING } from "@/shared/components/ui";
 import { useT } from "@/shared/lib/i18n/client";
 import { CLOSE_REASONS, NOTE_MAX, type CloseReason } from "../../_internal/desk.validation";
 import type { DeskQuestion } from "../../_internal/desk.types";
-import { adminFetch, API, ApiCallError, approveBody, deskErrorKey, initialAnswer, loadLatest, saved, seenFor, seeServer, typed } from "./desk-api";
+import { adminFetch, API, ApiCallError, approveBody, convertHref, deskErrorKey, initialAnswer, loadLatest, saved, seenFor, seeServer, storedAnswer, typed } from "./desk-api";
 
 /** TipTap is large: the editor is its own chunk, loaded in the browser only when an answer can be written. */
 const RichTextEditor = dynamic(() => import("@/features/articles/editor").then((m) => m.RichTextEditor), {
@@ -53,8 +54,6 @@ export function QuestionDesk({
   // What the editor shows, the server answer last seen, whether the person typed since, and the editor's mount number.
   const [editor, setEditor] = useState(() => initialAnswer(question.answerHtml ?? "", question.updatedAt));
   const { answer, dirty } = editor;
-  // Counts the edits typed, so that an action finishing after more typing does not mark that typing as saved.
-  const edits = useRef(0);
   // After an action whose result should replace the typed answer: the `updatedAt` of the question it acted on. The
   // server's answer is taken once a newer question has arrived (never from the old one, should the refresh fail).
   const [resyncFrom, setResyncFrom] = useState<string | null>(null);
@@ -88,7 +87,6 @@ export function QuestionDesk({
   if (seen !== editor) setEditor(seen);
 
   const type = (html: string) => {
-    edits.current += 1;
     setEditor((state) => typed(state, html));
   };
 
@@ -96,24 +94,24 @@ export function QuestionDesk({
 
   /**
    * One desk call. `replaceAnswer`: on success the server's answer replaces the typed one (never on an error).
-   * `savesAnswer`: on success the typed answer counts as saved (not dirty), unless more was typed meanwhile.
+   * `saves`: the answer the call sends. On success it counts as saved (not dirty unless more was typed meanwhile), and the
+   * answer the server stored (the call's `answerHtml` when it answers one, else what was sent) is this person's own.
    */
   const act = async (
     run: () => Promise<unknown>,
     doneKey: string,
-    { replaceAnswer = false, savesAnswer = false, after }: { replaceAnswer?: boolean; savesAnswer?: boolean; after?: () => void } = {},
+    { replaceAnswer = false, saves, after }: { replaceAnswer?: boolean; saves?: string; after?: () => void } = {},
   ) => {
-    const editsBefore = edits.current;
     const version = question.updatedAt;
     setSending(true);
     setProblem(null);
     setDone(null);
     try {
-      await run();
+      const result = await run();
       setDone(doneKey);
       after?.();
       // The server holds what the editor shows: no longer dirty, and no remount (the refresh brings it back sanitized).
-      if (savesAnswer && edits.current === editsBefore) setEditor(saved);
+      if (saves !== undefined) setEditor((state) => saved(state, saves, storedAnswer(result) ?? saves));
       if (replaceAnswer) setResyncFrom(version);
       refresh();
     } catch (error) {
@@ -130,14 +128,14 @@ export function QuestionDesk({
     if (!window.confirm(t(review ? "desk.answer.submitReviewConfirm" : "desk.answer.submitConfirm"))) return;
     void act(() => adminFetch("POST", `${base}/submit`, { answerHtml: answer }), review ? "desk.answer.sentReview" : "desk.answer.sent", {
       replaceAnswer: true,
-      savesAnswer: true,
+      saves: answer,
     });
   };
   const approve = () => {
     if (!window.confirm(t("desk.review.approveConfirm"))) return;
     // An untouched answer is not sent back: the server sends the stored one, so a stale copy can never overwrite it.
     const body = { seen: seenFor(editor, question.updatedAt), ...approveBody(answer, dirty) };
-    void act(() => adminFetch("POST", `${base}/approve`, body), "desk.review.approved", { replaceAnswer: true, savesAnswer: true });
+    void act(() => adminFetch("POST", `${base}/approve`, body), "desk.review.approved", { replaceAnswer: true, saves: answer });
   };
   const sendBack = () => {
     const note = returnNote.trim();
@@ -210,7 +208,7 @@ export function QuestionDesk({
                   <button
                     type="button"
                     disabled={blocked}
-                    onClick={() => void act(() => adminFetch("PUT", `${base}/draft`, { answerHtml: answer }), "desk.answer.saved", { savesAnswer: true })}
+                    onClick={() => void act(() => adminFetch("PUT", `${base}/draft`, { answerHtml: answer }), "desk.answer.saved", { saves: answer })}
                     className={BTN_SECONDARY}
                     data-testid="desk-save-draft"
                   >
@@ -363,6 +361,35 @@ export function QuestionDesk({
               {t("desk.email.resend")}
             </button>
           ) : null}
+        </section>
+      ) : null}
+
+      {question.status === "ANSWERED" && (question.article || can.convert) ? (
+        <section className={CARD} aria-labelledby={`${ids}-convert`} data-testid="desk-convert-panel">
+          <h2 id={`${ids}-convert`} className="text-card font-bold">
+            {t("desk.convert.title")}
+          </h2>
+          {question.article ? (
+            <>
+              <p className="text-body text-ink-2" data-testid="desk-converted">
+                {t("desk.convert.done")}
+              </p>
+              <Link
+                href={`/admin/articles/${question.article.id}`}
+                className={`self-start text-body font-semibold text-brand-ink underline ${FOCUS_RING}`}
+                data-testid="desk-convert-view"
+              >
+                {t("desk.convert.view")}
+              </Link>
+            </>
+          ) : (
+            <>
+              <p className="text-body text-ink-2">{t("desk.convert.body")}</p>
+              <Link href={convertHref(question.id)} className={`${BTN_SECONDARY} self-start`} data-testid="desk-convert">
+                {t("desk.convert.open")}
+              </Link>
+            </>
+          )}
         </section>
       ) : null}
 

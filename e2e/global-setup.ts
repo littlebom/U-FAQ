@@ -52,6 +52,7 @@ const WARM_UP_PATHS = [
   "/th/search?q=warm",
   "/th/privacy",
   "/th/account",
+  "/th/account/questions",
   "/admin",
   "/admin/articles",
   "/admin/categories",

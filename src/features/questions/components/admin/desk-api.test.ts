@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ApiCallError } from "@/shared/lib/http/admin-fetch";
 import { UI_MESSAGES } from "@/shared/lib/i18n/messages";
-import { approveBody, DESK_ERROR_KEYS, deskErrorKey, initialAnswer, loadLatest, saved, seenFor, seeServer, typed } from "./desk-api";
+import { approveBody, convertHref, DESK_ERROR_KEYS, deskErrorKey, initialAnswer, loadLatest, saved, seenFor, seeServer, storedAnswer, typed } from "./desk-api";
 
 const ROOT = join(import.meta.dirname, "../../../../..");
 
@@ -31,6 +31,7 @@ describe("deskErrorKey", () => {
 const FILES = [
   "src/features/questions/components/admin/question-desk.tsx",
   "src/features/questions/components/admin/question-timeline.tsx",
+  "src/features/questions/components/admin/desk-overview-card.tsx",
   "src/app/admin/questions/page.tsx",
   "src/app/admin/questions/[id]/page.tsx",
 ];
@@ -67,32 +68,32 @@ describe("the answer editor's state", () => {
   const start = () => initialAnswer(v1, T1);
 
   it("starts from the server's answer and its version", () => {
-    expect(start()).toEqual({ answer: v1, lastSeenServer: v1, basedOn: T1, dirty: false, behind: false, revision: 0 });
+    expect(start()).toEqual({ answer: v1, lastSeenServer: v1, basedOn: T1, dirty: false, behind: false, revision: 0, sent: null });
   });
 
   it("save v2 while the page still shows v1: nothing is taken, the typed v2 stays, no remount", () => {
-    const afterSave = saved(typed(start(), "<p>v2 </p>"));
+    const afterSave = saved(typed(start(), "<p>v2 </p>"), "<p>v2 </p>");
     expect(afterSave).toMatchObject({ answer: "<p>v2 </p>", lastSeenServer: v1, basedOn: T1, dirty: false, revision: 0 });
     expect(seeServer(afterSave, v1, T1, false)).toBe(afterSave);
   });
 
   it("then the refreshed v2' (sanitized, different) arrives and nothing was typed: it is taken, basedOn moves", () => {
-    const afterSave = saved(typed(start(), "<p>v2 </p>"));
-    expect(seeServer(afterSave, "<p>v2</p>", T2, false)).toEqual({ answer: "<p>v2</p>", lastSeenServer: "<p>v2</p>", basedOn: T2, dirty: false, behind: false, revision: 1 });
+    const afterSave = saved(typed(start(), "<p>v2 </p>"), "<p>v2 </p>");
+    expect(seeServer(afterSave, "<p>v2</p>", T2, false)).toEqual({ answer: "<p>v2</p>", lastSeenServer: "<p>v2</p>", basedOn: T2, dirty: false, behind: false, revision: 1, sent: null });
   });
 
   it("a refreshed answer equal to what the editor shows is noted without a remount (the caret stays)", () => {
-    const afterSave = saved(typed(start(), "<p>v2</p>"));
-    expect(seeServer(afterSave, "<p>v2</p>", T2, false)).toEqual({ answer: "<p>v2</p>", lastSeenServer: "<p>v2</p>", basedOn: T2, dirty: false, behind: false, revision: 0 });
+    const afterSave = saved(typed(start(), "<p>v2</p>"), "<p>v2</p>");
+    expect(seeServer(afterSave, "<p>v2</p>", T2, false)).toEqual({ answer: "<p>v2</p>", lastSeenServer: "<p>v2</p>", basedOn: T2, dirty: false, behind: false, revision: 0, sent: null });
   });
 
   it("not dirty, the server changes: adopted, basedOn moves", () => {
-    expect(seeServer(start(), "<p>theirs</p>", T2, false)).toEqual({ answer: "<p>theirs</p>", lastSeenServer: "<p>theirs</p>", basedOn: T2, dirty: false, behind: false, revision: 1 });
+    expect(seeServer(start(), "<p>theirs</p>", T2, false)).toEqual({ answer: "<p>theirs</p>", lastSeenServer: "<p>theirs</p>", basedOn: T2, dirty: false, behind: false, revision: 1, sent: null });
   });
 
   it("dirty, the server's answer changes: the typing stays, behind, basedOn does not move", () => {
     const next = seeServer(typed(start(), "<p>mine</p>"), "<p>theirs</p>", T2, false);
-    expect(next).toEqual({ answer: "<p>mine</p>", lastSeenServer: "<p>theirs</p>", basedOn: T1, dirty: true, behind: true, revision: 0 });
+    expect(next).toEqual({ answer: "<p>mine</p>", lastSeenServer: "<p>theirs</p>", basedOn: T1, dirty: true, behind: true, revision: 0, sent: null });
     // a later change of the row that leaves the answer as it is does not clear it
     expect(seeServer(next, "<p>theirs</p>", T3, false)).toBe(next);
   });
@@ -109,11 +110,54 @@ describe("the answer editor's state", () => {
 
   it("loadLatest throws the typing away for the server's latest answer", () => {
     const behind = seeServer(typed(start(), "<p>mine</p>"), "<p>theirs</p>", T2, false);
-    expect(loadLatest(behind, "<p>theirs</p>", T2)).toEqual({ answer: "<p>theirs</p>", lastSeenServer: "<p>theirs</p>", basedOn: T2, dirty: false, behind: false, revision: 1 });
+    expect(loadLatest(behind, "<p>theirs</p>", T2)).toEqual({ answer: "<p>theirs</p>", lastSeenServer: "<p>theirs</p>", basedOn: T2, dirty: false, behind: false, revision: 1, sent: null });
   });
 
   it("after this person's own action, takes the refreshed server answer even over typing", () => {
-    expect(seeServer(typed(start(), "<p>mine</p>"), v1, T2, true)).toEqual({ answer: v1, lastSeenServer: v1, basedOn: T2, dirty: false, behind: false, revision: 1 });
+    expect(seeServer(typed(start(), "<p>mine</p>"), v1, T2, true)).toEqual({ answer: v1, lastSeenServer: v1, basedOn: T2, dirty: false, behind: false, revision: 1, sent: null });
+  });
+
+  it("typing more during one's own save: the saved answer coming back is this person's own, not someone else's", () => {
+    // typed v2, saved v2, typed more before the save returned
+    const during = typed(typed(start(), "<p>v2</p>"), "<p>v2 and more</p>");
+    const afterSave = saved(during, "<p>v2</p>");
+    expect(afterSave).toMatchObject({ answer: "<p>v2 and more</p>", dirty: true, sent: "<p>v2</p>", revision: 0 });
+    // the refreshed question brings the saved v2: seen, basedOn moves, not behind, the typing stays, no remount
+    expect(seeServer(afterSave, "<p>v2</p>", T2, false)).toEqual({
+      answer: "<p>v2 and more</p>",
+      lastSeenServer: "<p>v2</p>",
+      basedOn: T2,
+      dirty: true,
+      behind: false,
+      revision: 0,
+      sent: null,
+    });
+  });
+
+  it("the stored (sanitized) answer the save returns is what counts as this person's own", () => {
+    const during = typed(typed(start(), '<p><a href="https://x.test" rel="nofollow">x</a></p>'), "<p>more</p>");
+    const stored = '<p><a href="https://x.test" rel="noopener noreferrer" target="_blank">x</a></p>';
+    const afterSave = saved(during, '<p><a href="https://x.test" rel="nofollow">x</a></p>', stored);
+    expect(afterSave).toMatchObject({ dirty: true, sent: stored });
+    expect(seeServer(afterSave, stored, T2, false)).toMatchObject({ lastSeenServer: stored, basedOn: T2, behind: false, dirty: true });
+  });
+
+  it("a save of exactly what the editor shows clears dirty; the sent text is kept until the server's answer is seen", () => {
+    const afterSave = saved(typed(start(), "<p>v2</p>"), "<p>v2</p>");
+    expect(afterSave).toMatchObject({ dirty: false, sent: "<p>v2</p>" });
+  });
+
+  it("while dirty after one's own save, an answer different from both the last seen and the sent one still sets behind", () => {
+    const afterSave = saved(typed(typed(start(), "<p>v2</p>"), "<p>v2 and more</p>"), "<p>v2</p>");
+    expect(seeServer(afterSave, "<p>theirs</p>", T2, false)).toEqual({
+      answer: "<p>v2 and more</p>",
+      lastSeenServer: "<p>theirs</p>",
+      basedOn: T1,
+      dirty: true,
+      behind: true,
+      revision: 0,
+      sent: "<p>v2</p>",
+    });
   });
 
   it("approve and return carry the version the typed answer is based on while dirty, the page's otherwise", () => {
@@ -136,5 +180,20 @@ describe("the live regions of the question page", () => {
     const regions = [...text.matchAll(/<p role="(?:alert|status)"[^>]*>/g)].map((match) => match[0]);
     expect(regions).toHaveLength(2);
     for (const region of regions) expect(region).not.toMatch(/\bhidden\b|empty:hidden/);
+  });
+});
+
+describe("convertHref", () => {
+  it("opens the new-article form filled from the question", () => {
+    expect(convertHref("0b0f6f0e-0000-4000-8000-00000000dead")).toBe("/admin/articles/new?fromQuestion=0b0f6f0e-0000-4000-8000-00000000dead");
+  });
+});
+
+describe("storedAnswer", () => {
+  it("reads the stored answer a save returns, and nothing from any other result", () => {
+    expect(storedAnswer({ answerHtml: "<p>a</p>" })).toBe("<p>a</p>");
+    expect(storedAnswer({ status: "ANSWERED" })).toBeNull();
+    expect(storedAnswer(undefined)).toBeNull();
+    expect(storedAnswer(null)).toBeNull();
   });
 });
