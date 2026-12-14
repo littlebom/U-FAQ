@@ -20,9 +20,11 @@ const user = (role: "USER" | "STAFF" | "SUPERVISOR" | "ADMIN") => ({ id: "u1", n
 beforeEach(() => mocks.getCurrentUser.mockReset());
 
 describe("requireStaffPage", () => {
-  it("returns the user for STAFF and ADMIN", async () => {
+  it("returns the user for STAFF, SUPERVISOR and ADMIN", async () => {
     mocks.getCurrentUser.mockResolvedValue(user("STAFF"));
     await expect(requireStaffPage("/admin")).resolves.toMatchObject({ role: "STAFF" });
+    mocks.getCurrentUser.mockResolvedValue(user("SUPERVISOR"));
+    await expect(requireStaffPage("/admin")).resolves.toMatchObject({ role: "SUPERVISOR" });
     mocks.getCurrentUser.mockResolvedValue(user("ADMIN"));
     await expect(requireStaffPage("/admin")).resolves.toMatchObject({ role: "ADMIN" });
   });
@@ -46,8 +48,10 @@ describe("requireAdminPage", () => {
     await expect(requireAdminPage("/admin/users")).resolves.toMatchObject({ role: "ADMIN" });
   });
 
-  it("answers forbidden to STAFF and to a USER", async () => {
+  it("answers forbidden to STAFF, a SUPERVISOR and a USER", async () => {
     mocks.getCurrentUser.mockResolvedValue(user("STAFF"));
+    await expect(requireAdminPage("/admin/users")).rejects.toThrow("FORBIDDEN");
+    mocks.getCurrentUser.mockResolvedValue(user("SUPERVISOR"));
     await expect(requireAdminPage("/admin/users")).rejects.toThrow("FORBIDDEN");
     mocks.getCurrentUser.mockResolvedValue(user("USER"));
     await expect(requireAdminPage("/admin/users")).rejects.toThrow("FORBIDDEN");
