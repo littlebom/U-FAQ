@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TurnView } from "../types";
-import { canRetry, chatReducer, initialChatState, type ChatState } from "./state";
+import { canRetry, chatReducer, givesBack, initialChatState, type ChatState } from "./state";
 
 const ID = "0b0f6f0e-0000-4000-8000-000000000001";
 const turn = (id: string, outcome: TurnView["outcome"] = "ANSWERED"): TurnView => ({
@@ -16,12 +16,12 @@ const ready: ChatState = { ...initialChatState, phase: "ready" };
 
 describe("chatReducer (spec 3 §8)", () => {
   it("starts loading, with nothing", () => {
-    expect(initialChatState).toEqual({ phase: "loading", conversationId: null, token: null, turns: [], pending: null, lastMessage: null, problem: null, full: false, requestId: null });
+    expect(initialChatState).toEqual({ phase: "loading", conversationId: null, locale: null, token: null, turns: [], pending: null, lastMessage: null, problem: null, full: false, requestId: null });
   });
 
   it("takes a loaded conversation, or none", () => {
     const loaded = chatReducer(initialChatState, { type: "loaded", view: { id: ID, locale: "th", turns: [turn("1")], full: false }, token: "tok" });
-    expect(loaded).toMatchObject({ phase: "ready", conversationId: ID, token: "tok", turns: [turn("1")], full: false });
+    expect(loaded).toMatchObject({ phase: "ready", conversationId: ID, locale: "th", token: "tok", turns: [turn("1")], full: false });
     expect(chatReducer(initialChatState, { type: "loaded", view: null, token: null })).toEqual(ready);
   });
 
@@ -55,7 +55,8 @@ describe("chatReducer (spec 3 §8)", () => {
     expect(refused("LIMIT_UNAVAILABLE").problem).toEqual({ kind: "unavailable" });
     expect(refused("CHAT_DISABLED").problem).toEqual({ kind: "disabled" });
     expect(refused("NETWORK").problem).toEqual({ kind: "failed" });
-    expect(refused("VALIDATION_ERROR").problem).toEqual({ kind: "failed" });
+    expect(refused("VALIDATION_ERROR").problem).toEqual({ kind: "invalid" });
+    expect(canRetry(refused("VALIDATION_ERROR"))).toBe(false);
     expect(refused("CONVERSATION_FULL")).toMatchObject({ full: true, problem: null, turns: [turn("1")] });
   });
 
@@ -122,5 +123,29 @@ describe("chatReducer (spec 3 §8)", () => {
     const sending = chatReducer(ready, { type: "send", message: "a", requestId: 1 });
     expect(chatReducer(sending, { type: "loaded", view: { id: ID, locale: "th", turns: [turn("1")], full: false }, token: "tok" })).toBe(sending);
     expect(chatReducer(ready, { type: "loaded", view: null, token: null })).toBe(ready);
+  });
+
+  it("knows the language of the conversation: the loaded one's, else the page's for a new one", () => {
+    const loaded = chatReducer(initialChatState, { type: "loaded", view: { id: ID, locale: "th", turns: [], full: false }, token: null });
+    const sending = chatReducer(loaded, { type: "send", message: "x", requestId: 1 });
+    expect(chatReducer(sending, { type: "sent", requestId: 1, result: { conversationId: ID, turn: turn("1") }, locale: "en" }).locale).toBe("th");
+    const fresh = chatReducer(ready, { type: "send", message: "x", requestId: 1 });
+    expect(chatReducer(fresh, { type: "sent", requestId: 1, result: { conversationId: ID, turn: turn("1") }, locale: "en" }).locale).toBe("en");
+    expect(chatReducer(loaded, { type: "reset" }).locale).toBeNull();
+  });
+});
+
+describe("a refused message goes back into the box (F6)", () => {
+  it("when the refusal offers no retry and the box stays open", () => {
+    expect(givesBack({ kind: "limited", retryAfterSec: 60 })).toBe(true);
+    expect(givesBack({ kind: "unavailable" })).toBe(true);
+    expect(givesBack({ kind: "invalid" })).toBe(true);
+  });
+
+  it("not when it can be retried, nor when the box closes", () => {
+    expect(givesBack({ kind: "failed" })).toBe(false);
+    expect(givesBack({ kind: "budget" })).toBe(false);
+    expect(givesBack({ kind: "disabled" })).toBe(false);
+    expect(givesBack(null)).toBe(false);
   });
 });

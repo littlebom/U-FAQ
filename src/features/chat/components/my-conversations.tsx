@@ -8,7 +8,7 @@ import { FOCUS_RING } from "@/shared/components/ui";
 import { useLocale, useT } from "@/shared/lib/i18n/client";
 import { deleteConversation } from "../_internal/client/api";
 import { forgetDeletedChat } from "../_internal/client/session";
-import type { MyConversationPage } from "../_internal/types";
+import type { MyConversationPage, MyConversationRow } from "../_internal/types";
 
 /**
  * The account panel's button shape, smaller: `btn-danger` is not in the contrast tests (src/shared/styles), so the
@@ -16,8 +16,11 @@ import type { MyConversationPage } from "../_internal/types";
  */
 const BUTTON = "inline-flex h-9 items-center justify-center rounded-[10px] px-3.5 text-body font-bold disabled:opacity-60";
 
-/** The signed-in account's conversations with the chatbot (spec 3 §8): newest first, each reopened or deleted. */
-export function MyConversations({ page }: { page: MyConversationPage }) {
+/**
+ * The signed-in account's conversations with the chatbot (spec 3 §8): newest first, each reopened or deleted. The
+ * dates come formatted by the server page, so the server's HTML and the browser's render cannot differ.
+ */
+export function MyConversations({ page }: { page: Omit<MyConversationPage, "items"> & { items: MyConversationRow[] } }) {
   const t = useT();
   const locale = useLocale();
   const router = useRouter();
@@ -29,7 +32,6 @@ export function MyConversations({ page }: { page: MyConversationPage }) {
   const focusAfter = useRef<{ bin: string } | "heading" | null>(null);
   const section = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const date = new Intl.DateTimeFormat(locale === "th" ? "th-TH" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" });
   const totalPages = Math.max(1, Math.ceil(page.total / page.pageSize));
   const pageHref = (to: number) => (to > 1 ? `/${locale}/chat?page=${to}` : `/${locale}/chat`);
 
@@ -90,7 +92,7 @@ export function MyConversations({ page }: { page: MyConversationPage }) {
                     {title}
                   </Link>
                   <span className="text-note text-ink-muted">
-                    {t("chat.mine.turns", { count: item.turns })} · {date.format(new Date(item.lastMessageAt))}
+                    {t("chat.mine.turns", { count: item.turns })} · {item.when}
                   </span>
                 </div>
                 {asking === item.id ? (

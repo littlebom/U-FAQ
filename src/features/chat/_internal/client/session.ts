@@ -52,8 +52,9 @@ export function clearStoredChat(storage: Storage | undefined = tabStorage()): vo
 export const CHAT_DELETED_EVENT = "ufaq:chat-deleted";
 
 /**
- * After a conversation was deleted: forget it if it is the tab's, and announce it, so the thread on this page (and the
- * panel, which stays mounted) does not keep showing its turns.
+ * After a conversation was deleted: forget it if it is the tab's, and announce it, so a thread on this page that shows
+ * it does not keep showing its turns. (The panel is not mounted on the chat pages, where the list is; the event is for
+ * any thread that is.)
  */
 export function forgetDeletedChat(
   id: string,

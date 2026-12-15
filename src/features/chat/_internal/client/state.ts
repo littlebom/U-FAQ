@@ -1,12 +1,24 @@
+import type { Locale } from "@/shared/lib/i18n/config";
 import { TURNS_PER_CONVERSATION } from "../constants";
 import type { ChatFeedback, ConversationView, SendResult, TurnView } from "../types";
 
-/** Why the last message got no turn. `failed` may be sent again; the others say when or whether to come back. */
-export type Problem = { kind: "failed" } | { kind: "limited"; retryAfterSec: number } | { kind: "budget" } | { kind: "unavailable" } | { kind: "disabled" };
+/**
+ * Why the last message got no turn. `failed` may be sent again; `invalid` cannot be sent as it is (the server refused
+ * its characters); the others say when or whether to come back.
+ */
+export type Problem =
+  | { kind: "failed" }
+  | { kind: "invalid" }
+  | { kind: "limited"; retryAfterSec: number }
+  | { kind: "budget" }
+  | { kind: "unavailable" }
+  | { kind: "disabled" };
 
 export interface ChatState {
   phase: "loading" | "ready" | "sending";
   conversationId: string | null;
+  /** the conversation's language, which may differ from the page's; null before it is known */
+  locale: Locale | null;
   token: string | null;
   turns: TurnView[];
   /** the message being answered, shown while phase is "sending" */
@@ -23,22 +35,25 @@ export interface ChatState {
 export type ChatAction =
   | { type: "loaded"; view: ConversationView | null; token: string | null }
   | { type: "send"; message: string; requestId: number }
-  | { type: "sent"; requestId: number; result: SendResult }
+  /** `locale`: the page's, which a new conversation takes */
+  | { type: "sent"; requestId: number; result: SendResult; locale?: Locale }
   | { type: "refused"; requestId: number; code: string; retryAfterSec?: number }
   | { type: "feedback"; turnId: string; feedback: ChatFeedback | null }
   | { type: "reset" };
 
-export const initialChatState: ChatState = { phase: "loading", conversationId: null, token: null, turns: [], pending: null, lastMessage: null, problem: null, full: false, requestId: null };
+export const initialChatState: ChatState = { phase: "loading", conversationId: null, locale: null, token: null, turns: [], pending: null, lastMessage: null, problem: null, full: false, requestId: null };
 
 const EMPTY: ChatState = { ...initialChatState, phase: "ready" };
 
 const isFull = (turns: TurnView[]) => turns.filter((turn) => turn.outcome !== "ERROR").length >= TURNS_PER_CONVERSATION;
 
-function problemOf(code: string, retryAfterSec: number | undefined): Problem {
+/** The problem a refusal code stands for (NOT_FOUND and CONVERSATION_FULL are handled by chatReducer first). */
+export function problemOf(code: string, retryAfterSec: number | undefined): Problem {
   if (code === "RATE_LIMITED") return { kind: "limited", retryAfterSec: retryAfterSec ?? 60 };
   if (code === "CHAT_BUDGET_REACHED") return { kind: "budget" };
   if (code === "LIMIT_UNAVAILABLE") return { kind: "unavailable" };
   if (code === "CHAT_DISABLED") return { kind: "disabled" };
+  if (code === "VALIDATION_ERROR") return { kind: "invalid" };
   return { kind: "failed" };
 }
 
@@ -49,7 +64,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
   switch (action.type) {
     case "loaded":
       if (state.phase !== "loading") return state;
-      return action.view ? { ...EMPTY, conversationId: action.view.id, token: action.token, turns: action.view.turns, full: action.view.full } : EMPTY;
+      return action.view ? { ...EMPTY, conversationId: action.view.id, locale: action.view.locale, token: action.token, turns: action.view.turns, full: action.view.full } : EMPTY;
     case "send":
       // One message at a time.
       if (state.phase !== "ready") return state;
@@ -58,7 +73,9 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       // A result of a request made before "start over" (or any request but the one in flight) is ignored.
       if (!inFlight(state, action.requestId)) return state;
       const turns = [...state.turns, action.result.turn];
-      return { ...state, phase: "ready", pending: null, problem: null, requestId: null, conversationId: action.result.conversationId, token: action.result.token ?? state.token, turns, full: isFull(turns) };
+      // A conversation keeps the language it was started in; a new one takes the page's.
+      const locale = state.conversationId === null ? (action.locale ?? null) : (state.locale ?? action.locale ?? null);
+      return { ...state, phase: "ready", pending: null, problem: null, requestId: null, conversationId: action.result.conversationId, locale, token: action.result.token ?? state.token, turns, full: isFull(turns) };
     }
     case "refused":
       if (!inFlight(state, action.requestId)) return state;
@@ -78,4 +95,12 @@ export function canRetry(state: ChatState): boolean {
   if (state.phase !== "ready" || state.lastMessage === null || state.full) return false;
   if (state.problem) return state.problem.kind === "failed";
   return state.turns.at(-1)?.outcome === "ERROR";
+}
+
+/**
+ * Whether a refused message goes back into the box (if it is still empty): the refusal offers no retry and the box
+ * stays open, so the person does not have to type it again.
+ */
+export function givesBack(problem: Problem | null): boolean {
+  return problem !== null && (problem.kind === "limited" || problem.kind === "unavailable" || problem.kind === "invalid");
 }

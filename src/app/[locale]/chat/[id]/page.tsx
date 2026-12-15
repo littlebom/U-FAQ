@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { ArrowLeft } from "lucide-react";
 import { getCurrentUser } from "@/features/auth/server";
-import { ChatThread } from "@/features/chat";
+import { ChatConversationThread } from "@/features/chat";
 import { getConversation } from "@/features/chat/server";
 import { getChatSettings, getQuestionSettings, getSettings, siteNameOf } from "@/features/settings/server";
 import { PortalFooter } from "@/shared/components/portal-footer";
@@ -49,11 +49,14 @@ export default async function ConversationPage({ params }: Props) {
             {t("chat.mine.back")}
           </Link>
           <div className="head-row">
-            <h1 className="[overflow-wrap:anywhere]">{view.turns[0]?.question ?? t("chat.page.title")}</h1>
+            {/* The first question is in the conversation's language, which may differ from the page's. */}
+            <h1 className="[overflow-wrap:anywhere]" lang={view.turns[0] ? view.locale : undefined}>
+              {view.turns[0]?.question ?? t("chat.page.title")}
+            </h1>
           </div>
         </div>
         <div className="mt-6 max-w-[800px]">
-          <ChatThread key={view.id} askAllowed={questionMode !== "CLOSED"} variant="page" initial={view} />
+          <ChatConversationThread key={view.id} askAllowed={questionMode !== "CLOSED"} initial={view} />
         </div>
       </main>
       <PortalFooter locale={locale} contactEmail={settings.contactEmail} />

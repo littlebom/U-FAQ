@@ -6,7 +6,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined
 import { I18nProvider } from "@/shared/lib/i18n/client";
 import { MyConversations } from "./my-conversations";
 
-const item = (n: number, title = `คำถามที่ ${n}`) => ({ id: `0b0f6f0e-0000-4000-8000-00000000000${n}`, title, turns: n, locale: "th" as const, lastMessageAt: "2026-12-10T03:00:00.000Z" });
+const item = (n: number, title = `คำถามที่ ${n}`) => ({ id: `0b0f6f0e-0000-4000-8000-00000000000${n}`, title, turns: n, locale: "th" as const, lastMessageAt: "2026-12-10T03:00:00.000Z", when: "10 ธ.ค. 2569 10:00" });
 const render = (items: ReturnType<typeof item>[], total = items.length, page = 1, locale: "th" | "en" = "th") =>
   renderToStaticMarkup(
     <I18nProvider locale={locale}>
@@ -49,6 +49,11 @@ describe("the list of My conversations (spec 3 §8)", () => {
     expect(html).toMatch(/<a [^>]*href="\/th\/chat\/[^"]+"[^>]*>บทสนทนา<\/a>/);
     expect(html).toContain('aria-label="ลบบทสนทนา: บทสนทนา"');
     expect(render([item(1, "")], 1, 1, "en")).toContain('aria-label="Delete the conversation: Conversation"');
+  });
+
+  it("shows the date as the server formatted it, and counts questions without an English plural (M1, M9)", () => {
+    expect(render([item(1)])).toContain("1 คำถาม · 10 ธ.ค. 2569 10:00");
+    expect(render([item(1)], 1, 1, "en")).toContain("Questions: 1 · 10 ธ.ค. 2569 10:00");
   });
 
   it("lets the heading take the focus after a delete", () => {

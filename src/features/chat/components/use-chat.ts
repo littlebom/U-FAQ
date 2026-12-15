@@ -5,12 +5,13 @@ import { useLocale } from "@/shared/lib/i18n/client";
 import { fetchConversation, postMessage, putFeedback } from "../_internal/client/api";
 import { afterLoad, revertsMark } from "../_internal/client/rules";
 import { CHAT_DELETED_EVENT, clearStoredChat, readStoredChat, writeStoredChat } from "../_internal/client/session";
-import { canRetry, chatReducer, initialChatState, type ChatState } from "../_internal/client/state";
+import { canRetry, chatReducer, givesBack, initialChatState, problemOf, type ChatState } from "../_internal/client/state";
 import type { ChatFeedback, ConversationView } from "../_internal/types";
 
 export interface Chat {
   state: ChatState;
-  send(message: string): void;
+  /** `giveBack` gets the message back after a refusal that offers no retry (see givesBack), for the box. */
+  send(message: string, giveBack?: (message: string) => void): void;
   retry(): void;
   mark(turnId: string, feedback: ChatFeedback | null): void;
   startOver(): void;
@@ -21,8 +22,10 @@ export interface Chat {
  * sessionStorage and loads it from the server; with `initial` (a signed-in person's conversation, rendered by the
  * server) it takes that one and makes it the tab's. The panel and the full page both use this, so they agree.
  * `onTurn` runs after each answer the server gave a turn for (the chat page refreshes its list of conversations).
+ * `onLeave`, when given, replaces starting over in place: "start a new conversation" (`"new"`) and a conversation the
+ * server no longer knows (`"gone"`) hand over to it (the page of one conversation goes to the chat page).
  */
-export function useChat(initial?: ConversationView, onTurn?: () => void): Chat {
+export function useChat(initial?: ConversationView, onTurn?: () => void, onLeave?: (why: "new" | "gone") => void): Chat {
   const locale = useLocale();
   const [state, dispatch] = useReducer(chatReducer, initialChatState);
   // The latest state for callbacks that must not be re-created on every change.
@@ -35,9 +38,11 @@ export function useChat(initial?: ConversationView, onTurn?: () => void): Chat {
   const lastRequestId = useRef(0);
   const inFlight = useRef<number | null>(null);
   const turnDone = useRef(onTurn);
+  const leave = useRef(onLeave);
   useEffect(() => {
     turnDone.current = onTurn;
-  }, [onTurn]);
+    leave.current = onLeave;
+  }, [onTurn, onLeave]);
 
   useEffect(() => {
     let cancelled = false;
@@ -66,7 +71,7 @@ export function useChat(initial?: ConversationView, onTurn?: () => void): Chat {
   }, []);
 
   const send = useCallback(
-    (message: string) => {
+    (message: string, giveBack?: (message: string) => void) => {
       const text = message.trim();
       const now = latest.current;
       // One request at a time: `inFlight` also covers a second press before the screen has re-rendered.
@@ -79,13 +84,21 @@ export function useChat(initial?: ConversationView, onTurn?: () => void): Chat {
         if (current) {
           inFlight.current = null;
           if (outcome.ok) writeStoredChat({ id: outcome.data.conversationId, token: outcome.data.token ?? now.token });
-          else if (outcome.code === "NOT_FOUND") clearStoredChat();
+          else if (outcome.code === "NOT_FOUND") {
+            clearStoredChat();
+            // This page shows one conversation, which is gone: the page that starts a new one takes over.
+            if (leave.current) return leave.current("gone");
+          }
         }
         // The reducer ignores a result that is not the one in flight.
         if (outcome.ok) {
-          dispatch({ type: "sent", requestId, result: outcome.data });
+          dispatch({ type: "sent", requestId, result: outcome.data, locale });
           if (current) turnDone.current?.();
-        } else dispatch({ type: "refused", requestId, code: outcome.code, retryAfterSec: outcome.retryAfterSec });
+          return;
+        }
+        dispatch({ type: "refused", requestId, code: outcome.code, retryAfterSec: outcome.retryAfterSec });
+        // NOT_FOUND and CONVERSATION_FULL are not problems of their own (see chatReducer): problemOf counts them "failed".
+        if (current && giveBack && givesBack(problemOf(outcome.code, outcome.retryAfterSec))) giveBack(text);
       });
     },
     [locale],
@@ -110,7 +123,8 @@ export function useChat(initial?: ConversationView, onTurn?: () => void): Chat {
   const startOver = useCallback(() => {
     inFlight.current = null;
     clearStoredChat();
-    dispatch({ type: "reset" });
+    if (leave.current) leave.current("new");
+    else dispatch({ type: "reset" });
   }, []);
 
   // The conversation shown here was deleted (the list of My conversations): start over. The stored one is already

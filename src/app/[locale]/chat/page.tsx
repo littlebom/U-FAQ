@@ -42,6 +42,9 @@ export default async function ChatPage({ params, searchParams }: Props) {
     redirect(last > 1 ? `/${locale}/chat?page=${last}` : `/${locale}/chat`);
   }
   const t = makeT(locale);
+  // Dates are formatted here, on the server, in Bangkok time: the list (a client component) only shows them.
+  const date = new Intl.DateTimeFormat(locale === "th" ? "th-TH" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" });
+  const rows = mine ? { ...mine, items: mine.items.map((item) => ({ ...item, when: date.format(new Date(item.lastMessageAt)) })) } : null;
 
   return (
     <>
@@ -61,9 +64,9 @@ export default async function ChatPage({ params, searchParams }: Props) {
           {/* Signed in: the list under the thread follows each answer. */}
           {mine ? <ChatPageThread askAllowed={questionMode !== "CLOSED"} /> : <ChatThread askAllowed={questionMode !== "CLOSED"} variant="page" />}
         </div>
-        {mine ? (
+        {rows ? (
           <div className="mt-10 max-w-[800px]">
-            <MyConversations page={mine} />
+            <MyConversations page={rows} />
           </div>
         ) : null}
       </main>

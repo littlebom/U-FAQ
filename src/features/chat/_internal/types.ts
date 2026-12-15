@@ -46,6 +46,11 @@ export interface MyConversation {
   lastMessageAt: string;
 }
 
+/** A row of the list as the screen gets it: `when` is lastMessageAt formatted by the server page (no Intl in the client). */
+export interface MyConversationRow extends MyConversation {
+  when: string;
+}
+
 export interface MyConversationPage {
   items: MyConversation[];
   total: number;
