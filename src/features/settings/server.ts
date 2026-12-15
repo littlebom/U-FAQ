@@ -16,3 +16,11 @@ export {
   type QuestionSettings,
 } from "./_internal/question-settings";
 export { getQuestionSettings, readQuestionSettings, saveQuestionSettings } from "./_internal/question-settings.service";
+export {
+  CHAT_DAILY_LIMIT_MAX,
+  CHAT_SETTINGS_DEFAULT,
+  chatSettingsFromRows,
+  chatSettingsInput,
+  type ChatSettings,
+} from "./_internal/chat-settings";
+export { getChatSettings, readChatSettings, saveChatSettings } from "./_internal/chat-settings.service";
