@@ -12,8 +12,8 @@ import { chatErrors, ChatLimitError } from "./errors";
 import { checkChatLimit, turnsToday } from "./limits";
 import { newToken, ownsConversation } from "./ownership";
 import { ANSWER_SYSTEM, answerPrompt, cleanStandalone, clip, needsRewrite, REWRITE_SYSTEM, rewritePrompt, type HistoryTurn } from "./prompts";
-import { toTurnViews, TURN_SELECT } from "./turn-view";
-import type { SendResult } from "./types";
+import { toTurnViews, toUnlinkedTurnViews, TURN_SELECT, type StoredTurn } from "./turn-view";
+import type { SendResult, TurnView } from "./types";
 import type { MessageInput } from "./validation";
 import { judge, type Verdict } from "./verdict";
 
@@ -76,6 +76,18 @@ function sourceRows(verdict: Verdict, chunks: KnowledgeChunk[]) {
   return [...articles.values()].map((chunk, index) => ({ articleId: chunk.articleId, locale: chunk.locale, title: clip(chunk.title, 500), position: index + 1 }));
 }
 
+/** The name of an error and its code (a Prisma code such as P2025), never its message: a Prisma message can carry the data it was given. */
+function failure(err: unknown): { err: string; code?: string } {
+  const name = err instanceof Error ? err.name : typeof err;
+  const code = err !== null && typeof err === "object" ? (err as { code?: unknown }).code : undefined;
+  return typeof code === "string" ? { err: name, code } : { err: name };
+}
+
+/** Prisma P2025: the conversation the save updates was deleted while the question was being answered. */
+function isRecordNotFound(err: unknown): boolean {
+  return err !== null && typeof err === "object" && (err as { name?: unknown }).name === "PrismaClientKnownRequestError" && (err as { code?: unknown }).code === "P2025";
+}
+
 /**
  * Spec 3 §5: answer one message and store it as a turn. `settings` come from `openChat`. Throws 404 for a
  * conversation that is not the caller's, 409 CONVERSATION_FULL, ChatLimitError, 503 CHAT_BUDGET_REACHED; a failure
@@ -119,25 +131,40 @@ export async function sendMessage(input: MessageInput, caller: Caller, settings:
   const { verdict } = thought;
 
   const token = conversation || caller.userId ? null : newToken();
-  const saved = await prisma.$transaction(async (tx) => {
-    const now = new Date();
-    const conversationId = conversation
-      ? (await tx.chatConversation.update({ where: { id: conversation.id }, data: { lastMessageAt: now }, select: { id: true } })).id
-      : (await tx.chatConversation.create({ data: { locale, userId: caller.userId, tokenHash: token?.hash ?? null, lastMessageAt: now }, select: { id: true } })).id;
-    const turn = await tx.chatTurn.create({
-      data: {
-        conversationId,
-        question: input.message,
-        standaloneQuery: seen.standalone,
-        outcome: verdict.outcome,
-        answer: verdict.outcome === "ANSWERED" ? verdict.answer : null,
-        sources: { create: sourceRows(verdict, thought.chunks) },
-      },
-      select: TURN_SELECT,
+  let saved: { conversationId: string; turn: StoredTurn };
+  try {
+    saved = await prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const conversationId = conversation
+        ? (await tx.chatConversation.update({ where: { id: conversation.id }, data: { lastMessageAt: now }, select: { id: true } })).id
+        : (await tx.chatConversation.create({ data: { locale, userId: caller.userId, tokenHash: token?.hash ?? null, lastMessageAt: now }, select: { id: true } })).id;
+      const turn = await tx.chatTurn.create({
+        data: {
+          conversationId,
+          question: input.message,
+          standaloneQuery: seen.standalone,
+          outcome: verdict.outcome,
+          answer: verdict.outcome === "ANSWERED" ? verdict.answer : null,
+          sources: { create: sourceRows(verdict, thought.chunks) },
+        },
+        select: TURN_SELECT,
+      });
+      return { conversationId, turn };
     });
-    return { conversationId, turn };
-  });
+  } catch (err) {
+    if (isRecordNotFound(err)) throw errors.notFound();
+    // Never the error's message or stack: a Prisma message can carry the question, the rewritten question or the answer.
+    logger.error("chat turn could not be saved", { component: "chat", ...failure(err) });
+    throw errors.internal();
+  }
 
-  const [turn] = await toTurnViews([saved.turn], locale);
+  // The answer is stored (and paid for): a link that cannot be built does not fail it.
+  let turn: TurnView;
+  try {
+    [turn] = await toTurnViews([saved.turn], locale);
+  } catch (err) {
+    logger.warn("chat source links failed", { component: "chat", err: failure(err).err });
+    [turn] = toUnlinkedTurnViews([saved.turn]);
+  }
   return { conversationId: saved.conversationId, ...(token ? { token: token.token } : {}), turn };
 }

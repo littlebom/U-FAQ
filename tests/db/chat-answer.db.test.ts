@@ -19,6 +19,7 @@ import { indexTranslation } from "@/features/search/_internal/index.service";
 import { saveChatSettings } from "@/features/settings/server";
 import { setAiProviderForTests } from "@/shared/lib/ai/provider";
 import { FOCUS_CLOSE, FOCUS_OPEN } from "@/shared/lib/ai/types";
+import { logger } from "@/shared/lib/infra/logger";
 import { prisma } from "@/shared/lib/infra/prisma";
 import { BASE } from "./auth-helpers";
 import { chatProvider } from "./chat-helpers";
@@ -155,6 +156,63 @@ describe("POST /api/v1/public/chat/messages: the answer (spec 3 §5)", () => {
     const sources = await prisma.chatTurnSource.findMany({ where: { turnId: sent.turn.id }, orderBy: { position: "asc" } });
     expect(sources.map((source) => source.position)).toEqual([1, 2]);
     expect(new Set(sources.map((source) => source.articleId))).toEqual(new Set([first.id, second.id]));
+  });
+});
+
+describe("POST /api/v1/public/chat/messages: when saving or linking fails", () => {
+  it("does not put the question in a log when saving fails", async () => {
+    await registration();
+    const question = "ลงทะเบียนเรียนอย่างไร";
+    // Only the save of the turn fails: the search runs in a transaction too.
+    const original = prisma.$transaction.bind(prisma);
+    const saving = vi.spyOn(prisma, "$transaction").mockImplementation(((arg: unknown, options?: unknown) =>
+      typeof arg === "function" && String(arg).includes("chatTurn.create")
+        ? Promise.reject(new Error(`Invalid invocation data: { question: '${question}' }`))
+        : (original as (a: unknown, o?: unknown) => Promise<unknown>)(arg, options)) as typeof prisma.$transaction);
+    const logged = (["debug", "info", "warn", "error"] as const).map((level) => vi.spyOn(logger, level));
+    try {
+      const res = await send({ locale: "th", message: question });
+      expect(res.status).toBe(500);
+      expect(await res.text()).not.toContain(question);
+      const lines = logged.flatMap((spy) => spy.mock.calls.map((args) => JSON.stringify(args)));
+      expect(lines.length).toBeGreaterThan(0);
+      for (const line of lines) expect(line).not.toContain(question);
+      expect(saving.mock.calls.some(([arg]) => String(arg).includes("chatTurn.create"))).toBe(true);
+    } finally {
+      saving.mockRestore();
+      for (const spy of logged) spy.mockRestore();
+    }
+    expect(await prisma.chatTurn.count()).toBe(0);
+  });
+
+  it("answers 404 when the conversation was deleted while the question was being answered", async () => {
+    await registration();
+    const first = await data<Sent>(await send({ locale: "th", message: "ลงทะเบียนเรียนอย่างไร" }));
+    state.beforeReply = async () => {
+      await prisma.chatConversation.deleteMany({ where: { id: first.conversationId } });
+    };
+    const res = await send({ conversationId: first.conversationId, locale: "th", message: "แล้วต่างชาติล่ะ" }, { token: first.token });
+    expect(res.status).toBe(404);
+    expect(await prisma.chatTurn.count()).toBe(0);
+  });
+
+  it("still answers when the link of a source cannot be built", async () => {
+    await registration();
+    const original = prisma.$queryRaw.bind(prisma);
+    // Only the query of the sources' slugs fails: the daily count and the search use $queryRaw too.
+    const slugs = vi.spyOn(prisma, "$queryRaw").mockImplementation(((strings: TemplateStringsArray, ...values: unknown[]) =>
+      strings.join("").includes("AS locale, t.slug") ? Promise.reject(new Error("the database went away")) : original(strings, ...values)) as typeof prisma.$queryRaw);
+    try {
+      const res = await send({ locale: "th", message: "ลงทะเบียนเรียนอย่างไร" });
+      expect(res.status).toBe(201);
+      const sent = await data<Sent>(res);
+      expect(sent.turn).toMatchObject({ outcome: "ANSWERED", answer: "ลงทะเบียนได้ที่เว็บทะเบียน" });
+      expect(sent.turn.sources).toEqual([{ title: "การลงทะเบียนเรียน", url: null }]);
+      expect(slugs.mock.calls.some(([strings]) => (strings as TemplateStringsArray).join("").includes("AS locale, t.slug"))).toBe(true);
+    } finally {
+      slugs.mockRestore();
+    }
+    expect(await prisma.chatTurn.count({ where: { outcome: "ANSWERED" } })).toBe(1);
   });
 });
 

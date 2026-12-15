@@ -36,22 +36,33 @@ async function publicSlugs(articleIds: string[]): Promise<Map<string, string>> {
   return new Map(rows.map((row) => [`${row.article_id}:${row.locale}`, row.slug]));
 }
 
+function view(turn: StoredTurn, url: (source: StoredTurn["sources"][number]) => string | null): TurnView {
+  return {
+    id: turn.id,
+    question: turn.question,
+    outcome: turn.outcome,
+    answer: turn.answer,
+    sources: turn.sources.map((source) => ({ title: source.title, url: url(source) })),
+    feedback: turn.feedback,
+    createdAt: turn.createdAt.toISOString(),
+  };
+}
+
 /**
  * Stored turns as the API shows them. A source's link is built here, from the database, for the page language
  * `locale`; a source whose translation is no longer public keeps the title it was cited under and has no link.
  */
 export async function toTurnViews(turns: StoredTurn[], locale: Locale): Promise<TurnView[]> {
   const slugs = await publicSlugs([...new Set(turns.flatMap((turn) => turn.sources.map((source) => source.articleId)))]);
-  return turns.map((turn) => ({
-    id: turn.id,
-    question: turn.question,
-    outcome: turn.outcome,
-    answer: turn.answer,
-    sources: turn.sources.map((source) => {
+  return turns.map((turn) =>
+    view(turn, (source) => {
       const slug = slugs.get(`${source.articleId}:${source.locale}`);
-      return { title: source.title, url: slug ? articlePath(locale, slug) : null };
+      return slug ? articlePath(locale, slug) : null;
     }),
-    feedback: turn.feedback,
-    createdAt: turn.createdAt.toISOString(),
-  }));
+  );
+}
+
+/** Stored turns as the API shows them when the links of their sources cannot be built: every source keeps its title, no link. */
+export function toUnlinkedTurnViews(turns: StoredTurn[]): TurnView[] {
+  return turns.map((turn) => view(turn, () => null));
 }
