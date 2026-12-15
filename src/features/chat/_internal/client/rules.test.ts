@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { afterLoad, closesOnKey, closesOnLinkClick, focusOnReady, isTypingField, revertsMark, scrollsPage } from "./rules";
+import { initialChatState, type ChatState } from "./state";
+import { afterLoad, canStartOver, closesOnKey, closesOnLinkClick, focusOnReady, isComposing, isTypingField, opensInThisTab, revertsMark, scrollsPage, tabCycle } from "./rules";
 
 const ID = "0b0f6f0e-0000-4000-8000-000000000001";
 const view = { id: ID, locale: "th" as const, turns: [], full: true };
@@ -94,26 +95,92 @@ describe("the chat page scrolls to the newest message", () => {
   });
 });
 
-describe("a link inside the panel closes it", () => {
-  const plain = { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false };
+/** A link as the rules see it: its target and its attributes. */
+const link = (attributes: { target?: string; href?: string; download?: string } = {}) => ({
+  target: attributes.target ?? "",
+  getAttribute: (name: string) => (name === "href" ? (attributes.href ?? "/th/a/x") : name === "download" ? (attributes.download ?? null) : null),
+});
+const plain = { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false };
 
-  it("closes on a plain primary click of a link that opens in the same tab", () => {
-    expect(closesOnLinkClick(plain, { target: "" })).toBe(true);
-    expect(closesOnLinkClick(plain, { target: "_self" })).toBe(true);
+describe("a click on a link opens it in this tab", () => {
+  it("for a plain primary click on a link without a target", () => {
+    expect(opensInThisTab(plain, link())).toBe(true);
+    expect(opensInThisTab(plain, link({ target: "_self" }))).toBe(true);
   });
 
-  it("closes even though next/link has already prevented the default navigation", () => {
-    // The rule does not look at defaultPrevented: next/link prevents it on every plain local click.
-    expect(closesOnLinkClick({ ...plain, defaultPrevented: true } as typeof plain, { target: "" })).toBe(true);
+  it("not for a modified or middle click, a _blank link or a download", () => {
+    for (const key of ["metaKey", "ctrlKey", "shiftKey", "altKey"] as const) expect(opensInThisTab({ ...plain, [key]: true }, link()), key).toBe(false);
+    expect(opensInThisTab({ ...plain, button: 1 }, link())).toBe(false);
+    expect(opensInThisTab(plain, link({ target: "_blank" }))).toBe(false);
+    expect(opensInThisTab(plain, link({ download: "" }))).toBe(false);
+    expect(opensInThisTab(plain, null)).toBe(false);
+  });
+});
+
+describe("a link inside the panel closes it", () => {
+  it("closes on a plain primary click of a link that opens in the same tab", () => {
+    expect(closesOnLinkClick(plain, link())).toBe(true);
+    expect(closesOnLinkClick(plain, link({ target: "_self" }))).toBe(true);
   });
 
   it("stays open for a click that opens another tab or window", () => {
-    for (const key of ["metaKey", "ctrlKey", "shiftKey", "altKey"] as const) expect(closesOnLinkClick({ ...plain, [key]: true }, { target: "" })).toBe(false);
-    expect(closesOnLinkClick({ ...plain, button: 1 }, { target: "" })).toBe(false);
-    expect(closesOnLinkClick(plain, { target: "_blank" })).toBe(false);
+    for (const key of ["metaKey", "ctrlKey", "shiftKey", "altKey"] as const) expect(closesOnLinkClick({ ...plain, [key]: true }, link())).toBe(false);
+    expect(closesOnLinkClick({ ...plain, button: 1 }, link())).toBe(false);
+    expect(closesOnLinkClick(plain, link({ target: "_blank" }))).toBe(false);
+  });
+
+  it("stays open for a download, a link to a place in the page, a mail or a phone link", () => {
+    expect(closesOnLinkClick(plain, link({ download: "" }))).toBe(false);
+    expect(closesOnLinkClick(plain, link({ download: "answer.txt" }))).toBe(false);
+    expect(closesOnLinkClick(plain, link({ href: "#top" }))).toBe(false);
+    expect(closesOnLinkClick(plain, link({ href: "mailto:help@example.com" }))).toBe(false);
+    expect(closesOnLinkClick(plain, link({ href: "TEL:+6621234567" }))).toBe(false);
   });
 
   it("stays open for a click outside a link", () => {
     expect(closesOnLinkClick(plain, null)).toBe(false);
+  });
+});
+
+describe("a composition in progress", () => {
+  it("is one whose key event says so, or Safari's keyCode 229", () => {
+    expect(isComposing({ isComposing: true, keyCode: 13 })).toBe(true);
+    expect(isComposing({ isComposing: false, keyCode: 229 })).toBe(true);
+    expect(isComposing({ isComposing: false, keyCode: 13 })).toBe(false);
+  });
+});
+
+describe("Tab inside the full-screen panel", () => {
+  it("goes from the last element to the first, and with Shift from the first to the last", () => {
+    expect(tabCycle(4, 3, false)).toBe(0);
+    expect(tabCycle(4, 0, true)).toBe(3);
+  });
+
+  it("brings a focus that is outside the panel back into it", () => {
+    expect(tabCycle(4, -1, false)).toBe(0);
+    expect(tabCycle(4, -1, true)).toBe(3);
+  });
+
+  it("leaves every other move to the browser", () => {
+    expect(tabCycle(4, 1, false)).toBeNull();
+    expect(tabCycle(4, 2, true)).toBeNull();
+    expect(tabCycle(0, -1, false)).toBeNull();
+  });
+});
+
+describe("the button that starts a new conversation", () => {
+  const ready: ChatState = { ...initialChatState, phase: "ready" };
+  const turn = { id: "t", question: "q", outcome: "ANSWERED" as const, answer: "a", sources: [], feedback: null, createdAt: "2026-12-15T03:00:00.000Z" };
+
+  it("is there once the conversation has a turn and nothing is being sent", () => {
+    expect(canStartOver({ ...ready, turns: [turn] })).toBe(true);
+    expect(canStartOver({ ...ready, turns: [turn], problem: { kind: "budget" } })).toBe(true);
+  });
+
+  it("is not there without a turn, while sending or loading, nor when the full notice already offers it", () => {
+    expect(canStartOver(ready)).toBe(false);
+    expect(canStartOver({ ...ready, turns: [turn], phase: "sending", pending: "x" })).toBe(false);
+    expect(canStartOver({ ...initialChatState, turns: [turn] })).toBe(false);
+    expect(canStartOver({ ...ready, turns: [turn], full: true })).toBe(false);
   });
 });

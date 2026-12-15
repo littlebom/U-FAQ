@@ -42,25 +42,47 @@ export function isTypingField(element: { tagName: string; isContentEditable?: bo
 }
 
 /**
- * Whether a key closes the panel: Escape, but not one that ends a Thai (or other) composition. Safari ends one with an
- * Escape whose isComposing is false and whose keyCode is 229.
+ * Whether a key belongs to a Thai (or other) composition in progress: the event says so, or it is Safari's, which
+ * ends a composition with a key whose isComposing is false and whose keyCode is 229. Such a key neither sends nor closes.
  */
+export function isComposing(event: { isComposing: boolean; keyCode: number }): boolean {
+  return event.isComposing || event.keyCode === 229;
+}
+
+/** Whether a key closes the panel: Escape, but not one that ends a composition (see isComposing). */
 export function closesOnKey(event: { key: string; isComposing: boolean; keyCode: number }): boolean {
-  return event.key === "Escape" && !event.isComposing && event.keyCode !== 229;
+  return event.key === "Escape" && !isComposing(event);
+}
+
+/** A link as the click rules see it: an `<a href>` element or its likeness. */
+export interface LinkLike {
+  target: string;
+  getAttribute(name: string): string | null;
 }
 
 /**
- * Whether a click inside the panel closes it: a plain primary click (no modifier key) on a link (`link`: the closest
- * `<a href>`, null outside one) that opens in the same tab. A modified or middle click, or a `_blank` link, opens
- * another tab and leaves the panel open. `defaultPrevented` is not looked at: next/link prevents the default of every
- * plain local click before the click reaches the panel.
+ * Whether a click on a link (`link`: the closest `<a href>`, null outside one) opens it in this tab: a plain primary
+ * click (no modifier key) on a link without another target and without `download`. A modified or middle click, or a
+ * `_blank` link, opens another tab or window; a download stays on the page. `defaultPrevented` is not looked at:
+ * next/link prevents the default of every plain local click before the click reaches the panel.
  */
-export function closesOnLinkClick(
+export function opensInThisTab(
   click: { button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean },
-  link: { target: string } | null,
+  link: LinkLike | null,
 ): boolean {
   if (!link || click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return false;
+  if (link.getAttribute("download") !== null) return false;
   return link.target === "" || link.target === "_self";
+}
+
+/**
+ * Whether a click inside the panel closes it: a click that opens a link in this tab (see opensInThisTab), unless the
+ * link stays on this page (`#…`) or is handed to another app (`mailto:`, `tel:`).
+ */
+export function closesOnLinkClick(click: Parameters<typeof opensInThisTab>[0], link: LinkLike | null): boolean {
+  if (!opensInThisTab(click, link)) return false;
+  const href = (link?.getAttribute("href") ?? "").trim();
+  return !href.startsWith("#") && !/^(mailto|tel):/i.test(href);
 }
 
 /**
@@ -69,4 +91,25 @@ export function closesOnLinkClick(
  */
 export function scrollsPage(before: ChatState["phase"], now: ChatState["phase"]): boolean {
   return before !== now && (now === "sending" || before === "sending");
+}
+
+/**
+ * Where Tab goes inside the full-screen panel (below 640px, where it is modal): `count` focusable elements, `index` of
+ * the one with the focus (-1: the focus is outside the panel), `shift` for Shift+Tab. Returns the index to focus, or
+ * null to let the browser move as usual (between two elements of the panel, or when there is nothing to focus).
+ */
+export function tabCycle(count: number, index: number, shift: boolean): number | null {
+  if (count === 0) return null;
+  if (index === -1) return shift ? count - 1 : 0;
+  if (shift && index === 0) return count - 1;
+  if (!shift && index === count - 1) return 0;
+  return null;
+}
+
+/**
+ * Whether "start a new conversation" is offered: the conversation has a turn and nothing is being sent or loaded. A
+ * full conversation offers it in its own notice, so not twice.
+ */
+export function canStartOver(state: ChatState): boolean {
+  return state.phase === "ready" && state.turns.length > 0 && !state.full;
 }

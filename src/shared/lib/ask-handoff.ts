@@ -15,15 +15,26 @@ function tabStorage(): Storage | undefined {
   }
 }
 
-/** Leave a subject for the ask form: one line, at most 200 characters. An empty text leaves nothing. */
-export function putAskTitle(text: string, storage: Storage | undefined = tabStorage()): void {
+/**
+ * The window event a stored subject is announced by (no detail: the subject is read with takeAskTitle). An ask form
+ * already on the page, which a link to the same address does not mount again, takes it from there.
+ */
+export const ASK_TITLE_EVENT = "ufaq:ask-title";
+
+/** Leave a subject for the ask form: one line, at most 200 characters, and announce it. An empty text leaves nothing. */
+export function putAskTitle(
+  text: string,
+  storage: Storage | undefined = tabStorage(),
+  target: EventTarget | undefined = typeof window === "undefined" ? undefined : window,
+): void {
   const title = Array.from(text.replace(/\s+/g, " ").trim()).slice(0, ASK_TITLE_MAX).join("").trim();
   if (title === "" || !storage) return;
   try {
     storage.setItem(KEY, title);
   } catch {
-    // The form opens empty: no worse than without the chatbot.
+    return; // The form opens empty: no worse than without the chatbot.
   }
+  target?.dispatchEvent(new Event(ASK_TITLE_EVENT));
 }
 
 /** The subject left for the ask form, removed as it is read; null when there is none. */

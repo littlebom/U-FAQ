@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Paperclip, X } from "lucide-react";
 import { BTN_PRIMARY, BTN_SECONDARY, FOCUS_RING } from "@/shared/components/ui";
-import { takeAskTitle } from "@/shared/lib/ask-handoff";
+import { ASK_TITLE_EVENT, takeAskTitle } from "@/shared/lib/ask-handoff";
 import { useLocale, useT } from "@/shared/lib/i18n/client";
 import {
   BODY_MAX,
@@ -117,11 +117,16 @@ export function AskForm({
 
   // A subject handed over by the chatbot (spec 3 §8): read once, then gone from the tab's storage. It is read after
   // mount, not in the initial state, so the server's HTML and the first client render agree; the one extra render
-  // happens only when a subject was handed over.
+  // happens only when a subject was handed over. While the form is shown, a hand-over from the panel on this same page
+  // (whose link does not mount the form again) is announced by ASK_TITLE_EVENT. A subject already typed is kept.
   useEffect(() => {
-    const handed = takeAskTitle();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-time read of sessionStorage on mount, no subscription exists
-    if (handed) setTitle(handed);
+    const take = () => {
+      const handed = takeAskTitle();
+      if (handed) setTitle((now) => (now.trim() === "" ? handed : now));
+    };
+    take();
+    window.addEventListener(ASK_TITLE_EVENT, take);
+    return () => window.removeEventListener(ASK_TITLE_EVENT, take);
   }, []);
 
   useEffect(() => {
