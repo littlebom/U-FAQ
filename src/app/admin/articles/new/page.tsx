@@ -14,9 +14,10 @@ type Props = { searchParams: Promise<{ [key: string]: string | string[] | undefi
  * convert is 403, one that is not ANSWERED or already has its article sends them back to the question.
  *
  * With `?fromChat=<turnId>` (plan 3C decision 5, SUPERVISOR and ADMIN only) the form starts from a question the chatbot
- * could not answer: its words, on one line, as the Thai title (plain text, never HTML), no content; it saves through the
- * ordinary create route as a draft. The role is checked before the turn is read, so STAFF learns nothing about it; a turn
- * that does not exist or was answered is 404.
+ * could not answer: its words, on one line, as the Thai title (plain text, never HTML), no content. It starts as a draft
+ * and saves through the ordinary create route, where the editor chooses the status (unlike the convert route, which
+ * always makes a draft): the notice asking to check the title for personal data is the safeguard. The role is checked
+ * before the turn is read, so STAFF learns nothing about it; a turn that does not exist or was answered is 404.
  */
 export default async function AdminNewArticlePage({ searchParams }: Props) {
   const user = await requireStaffPage("/admin/articles/new");

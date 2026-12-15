@@ -9,6 +9,7 @@ import { DELETE as deleteRoute } from "@/app/api/v1/account/chat/conversations/[
 import { GET as listRoute } from "@/app/api/v1/account/chat/conversations/route";
 import { PUT as feedbackRoute } from "@/app/api/v1/public/chat/turns/[id]/feedback/route";
 import { newToken } from "@/features/chat/_internal/ownership";
+import { setFeedback } from "@/features/chat/server";
 import { saveChatSettings } from "@/features/settings/server";
 import { prisma } from "@/shared/lib/infra/prisma";
 import { BASE } from "./auth-helpers";
@@ -54,6 +55,23 @@ describe("PUT /api/v1/public/chat/turns/<id>/feedback (spec 3 §11)", () => {
     expect(await feedbackOf(t.id)).toBe("DOWN");
     expect((await feedback(t.id, { feedback: null }, { token })).status).toBe(200);
     expect(await feedbackOf(t.id)).toBeNull();
+  });
+
+  it("answers NOT_FOUND, from the service itself, for a turn deleted between its read and the mark", async () => {
+    const { token, hash } = newToken();
+    const t = await turn((await conversation({ tokenHash: hash })).id);
+    const read = prisma.chatTurn.findUnique.bind(prisma.chatTurn);
+    // The sweep or the owner deletes the turn right after setFeedback has read it.
+    const spy = vi.spyOn(prisma.chatTurn, "findUnique").mockImplementationOnce(((args: Parameters<typeof read>[0]) =>
+      read(args).then(async (found) => {
+        await prisma.chatTurn.delete({ where: { id: t.id } });
+        return found;
+      })) as never);
+    try {
+      await expect(setFeedback(t.id, "UP", { userId: null, token })).rejects.toMatchObject({ code: "NOT_FOUND", statusCode: 404 });
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("lets an account mark an answer of its own conversation", async () => {

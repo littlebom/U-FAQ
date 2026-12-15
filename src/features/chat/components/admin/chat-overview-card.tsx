@@ -10,7 +10,8 @@ const TILE = "flex h-full flex-col gap-1 rounded-[12px] border border-line p-4";
 
 /**
  * The "Chatbot" card of the admin home (spec 3 §9), for supervisors and admins: questions today against the budget,
- * the share answered and the number unanswered in the last 7 days. The page passes it into the dashboard as a slot.
+ * the share answered and the number unanswered in the last 7 Bangkok days; that number opens the unanswered list from the
+ * week's first day, so it equals the list's total. The page passes it into the dashboard as a slot.
  */
 export function ChatOverviewCard({ overview, locale }: { overview: ChatOverview; locale: Locale }) {
   const t = makeT(locale);
@@ -42,7 +43,7 @@ export function ChatOverviewCard({ overview, locale }: { overview: ChatOverview;
           </Link>
         </li>
         <li>
-          <Link href="/admin/chat?tab=unanswered" className={`${TILE} hover:bg-soft ${FOCUS_RING}`}>
+          <Link href={`/admin/chat?tab=unanswered&from=${week.from}`} className={`${TILE} hover:bg-soft ${FOCUS_RING}`}>
             <span className="text-body font-semibold text-ink-2">{t("achat.card.noAnswer")}</span>
             <span className="text-section font-bold leading-tight text-ink" data-testid="dash-chat-noAnswer">
               {number.format(week.noAnswer)}

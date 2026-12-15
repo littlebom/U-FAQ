@@ -16,6 +16,8 @@ import { apiRequest, ctx, resetContent, signedIn } from "./content-helpers";
 const BASE_API = "/api/v1/admin/chat";
 const MISSING = "0b0f6f0e-0000-4000-8000-00000000dead";
 const at = (iso: string) => new Date(iso);
+/** The first Bangkok day of the overview's week (today in Bangkok and the six days before), as YYYY-MM-DD. */
+const firstDay = () => new Date(Date.now() + 7 * 60 * 60_000 - 6 * 24 * 60 * 60_000).toISOString().slice(0, 10);
 const body = async <T>(res: Response) => (await res.json()) as { data: T; meta?: { total: number; page: number; perPage: number; totalPages: number } };
 
 const conversation = (data: Record<string, unknown> = {}) => prisma.chatConversation.create({ data: { locale: "th", tokenHash: "a".repeat(64), ...data } as never });
@@ -70,6 +72,12 @@ describe("listConversations and getConversationForStaff (spec 3 §9)", () => {
     ]);
     for (const flag of ["down", "noAnswer", "error"] as const) expect((await listConversations({ page: 1, flag })).data.map((row) => row.id), flag).toEqual([noisy.id]);
     expect(JSON.stringify(list)).not.toMatch(/userId|tokenHash|owner@example|"owner"/);
+    expect(JSON.stringify(list)).not.toContain(owner.id);
+    for (const row of list.data) expect(Object.keys(row).sort()).toEqual(["flags", "id", "lastMessageAt", "locale", "title", "turns"]);
+    const unanswered = await listUnanswered({ page: 1 });
+    expect(unanswered.data).toHaveLength(1);
+    expect(Object.keys(unanswered.data[0]).sort()).toEqual(["conversationId", "createdAt", "locale", "query", "turnId"]);
+    expect(JSON.stringify(unanswered)).not.toContain(owner.id);
   });
 
   it("shows a conversation turn by turn with what was searched, and never whose it is", async () => {
@@ -88,6 +96,9 @@ describe("listConversations and getConversationForStaff (spec 3 §9)", () => {
     // The article of the source has no published translation: the title stays, the link does not.
     expect(view.turns[0].sources).toEqual([{ title: "การลงทะเบียนเรียน", url: null }]);
     expect(JSON.stringify(view)).not.toMatch(/userId|tokenHash|owner@example|"owner"/);
+    expect(JSON.stringify(view)).not.toContain(owner.id);
+    expect(Object.keys(view).sort()).toEqual(["createdAt", "id", "lastMessageAt", "locale", "turns"]);
+    for (const t of view.turns) expect(Object.keys(t).sort()).toEqual(["answer", "createdAt", "feedback", "id", "outcome", "question", "sources", "standaloneQuery"]);
     expect(await getConversationForStaff(MISSING)).toBeNull();
     expect(await getConversationForStaff("not-an-id")).toBeNull();
   });
@@ -119,18 +130,25 @@ describe("GET /api/v1/admin/chat/* (spec 3 §2, §11)", () => {
   });
 
   it("answers SUPERVISOR and ADMIN, with the shapes of the services and no owner, never cached", async () => {
-    const c = await conversation();
+    const owner = await prisma.user.create({ data: { email: "owner@example.com", name: "owner", emailVerified: true } });
+    const c = await conversation({ userId: owner.id, tokenHash: null });
     await turn(c.id, { outcome: "NO_ANSWER", answer: null });
+    const anonymous = await conversation({ tokenHash: "b".repeat(64), lastMessageAt: at("2026-01-01T00:00:00Z") });
+    await turn(anonymous.id, { outcome: "NO_ANSWER", answer: null, createdAt: at("2026-01-01T00:00:00Z") });
     for (const role of ["SUPERVISOR", "ADMIN"] as const) {
       const { cookie } = await signedIn(role);
       const [unanswered, conversations, one] = await Promise.all(routes(c.id).map(([, call]) => call(cookie)));
       expect([unanswered.status, conversations.status, one.status]).toEqual([200, 200, 200]);
       expect([unanswered, conversations, one].map((res) => res.headers.get("cache-control"))).toEqual(["no-store", "no-store", "no-store"]);
-      expect((await body<unknown[]>(unanswered)).meta).toMatchObject({ total: 1, perPage: 50 });
-      expect((await body<Array<{ id: string }>>(conversations)).data[0].id).toBe(c.id);
-      const view = await body<{ id: string; turns: unknown[] }>(one);
-      expect(view.data.turns).toHaveLength(1);
-      expect(JSON.stringify(view)).not.toMatch(/userId|tokenHash/);
+      const texts = await Promise.all([unanswered, conversations, one].map((res) => res.text()));
+      expect(JSON.parse(texts[0]).meta).toMatchObject({ total: 2, perPage: 50 });
+      expect(JSON.parse(texts[1]).data.map((row: { id: string }) => row.id)).toEqual([c.id, anonymous.id]);
+      expect(JSON.parse(texts[2]).data.turns).toHaveLength(1);
+      for (const [index, text] of texts.entries()) {
+        expect(text, String(index)).not.toMatch(/userId|user_id|tokenHash|token_hash|owner@example|"owner"/);
+        expect(text, String(index)).not.toContain(owner.id);
+        expect(text, String(index)).not.toContain("b".repeat(64));
+      }
     }
   });
 
@@ -179,6 +197,15 @@ describe("getChatDraftSource (plan 3C decision 5)", () => {
     expect(await getChatDraftSource(MISSING)).toBeNull();
     expect(await getChatDraftSource("not-an-id")).toBeNull();
   });
+
+  it("caps the title at the article form's 500 UTF-16 units without splitting a character", async () => {
+    const c = await conversation();
+    const astral = await turn(c.id, { outcome: "NO_ANSWER", answer: null, question: "𝟘".repeat(300), standaloneQuery: null });
+    const { title } = (await getChatDraftSource(astral.id))!;
+    expect(title.length).toBeLessThanOrEqual(500);
+    expect(title).toBe("𝟘".repeat(250));
+    expect(title).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/);
+  });
 });
 
 describe("getChatOverview (spec 3 §9)", () => {
@@ -192,10 +219,20 @@ describe("getChatOverview (spec 3 §9)", () => {
     await turn(c.id, { createdAt: daysAgo(3) });
     await turn(c.id, { outcome: "NO_ANSWER", answer: null, createdAt: daysAgo(6) });
     await turn(c.id, { createdAt: daysAgo(8) });
-    expect(await getChatOverview()).toEqual({ enabled: true, today: 3, dailyLimit: 500, week: { total: 5, answered: 2, noAnswer: 2 } });
+    expect(await getChatOverview()).toEqual({ enabled: true, today: 3, dailyLimit: 500, week: { total: 5, answered: 2, noAnswer: 2, from: firstDay() } });
+  });
+
+  it("cuts the week in Bangkok days, today and the six before, and its unanswered number is the total of the list it opens", async () => {
+    const c = await conversation();
+    const start = new Date(`${firstDay()}T00:00:00+07:00`).getTime();
+    await turn(c.id, { outcome: "NO_ANSWER", answer: null, createdAt: new Date(start + 60_000) });
+    await turn(c.id, { outcome: "NO_ANSWER", answer: null, createdAt: new Date(start - 60_000) });
+    const overview = (await getChatOverview())!;
+    expect(overview.week).toEqual({ total: 1, answered: 0, noAnswer: 1, from: firstDay() });
+    expect((await listUnanswered({ page: 1, from: overview.week.from })).meta.total).toBe(overview.week.noAnswer);
   });
 
   it("reads zeros when nothing was asked, with the default budget while the chatbot is off", async () => {
-    expect(await getChatOverview()).toEqual({ enabled: false, today: 0, dailyLimit: 2000, week: { total: 0, answered: 0, noAnswer: 0 } });
+    expect(await getChatOverview()).toEqual({ enabled: false, today: 0, dailyLimit: 2000, week: { total: 0, answered: 0, noAnswer: 0, from: firstDay() } });
   });
 });

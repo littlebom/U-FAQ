@@ -100,10 +100,12 @@ export default async function AdminChatPage({ searchParams }: Props) {
                   </thead>
                   <tbody>
                     {report.data.map((row) => {
-                      const query = row.query.trim() === "" ? t("achat.empty") : row.query;
+                      const blank = row.query.trim() === "";
+                      const query = blank ? t("achat.empty") : row.query;
                       return (
                         <tr key={row.turnId}>
-                          <td className="min-w-[16rem] [overflow-wrap:break-word]" lang={row.locale}>
+                          {/* The conversation's language only on what the visitor wrote, never on the page's own placeholder. */}
+                          <td className="min-w-[16rem] [overflow-wrap:break-word]" lang={blank ? undefined : row.locale}>
                             {query}
                           </td>
                           <td className="nowrap">{t(`achat.locale.${row.locale}`)}</td>
@@ -163,7 +165,7 @@ export default async function AdminChatPage({ searchParams }: Props) {
                     {list.data.map((row) => (
                       <tr key={row.id}>
                         <td className="min-w-[16rem]">
-                          <Link href={`/admin/chat/${row.id}`} className={LINK} lang={row.locale}>
+                          <Link href={`/admin/chat/${row.id}`} className={LINK} lang={row.title.trim() === "" ? undefined : row.locale}>
                             {row.title.trim() === "" ? t("achat.empty") : row.title}
                           </Link>
                         </td>

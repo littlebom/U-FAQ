@@ -99,6 +99,9 @@ export interface ChatOverview {
   /** questions since midnight in Bangkok, whatever came of them */
   today: number;
   dailyLimit: number;
-  /** the last 7 days, by outcome (ERROR counts only in `total`) */
-  week: { total: number; answered: number; noAnswer: number };
+  /**
+   * today and the six days before in Bangkok, by outcome (ERROR counts only in `total`); `from` is the first of those
+   * days as YYYY-MM-DD, the `from` of the unanswered list the card links to
+   */
+  week: { total: number; answered: number; noAnswer: number; from: string };
 }

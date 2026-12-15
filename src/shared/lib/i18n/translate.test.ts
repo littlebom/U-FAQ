@@ -11,6 +11,11 @@ describe("translate", () => {
     expect(makeT("en")("email.test.body", { siteName: "U-FAQ" })).toContain("U-FAQ");
   });
 
+  it("puts a value in as it is, also one holding $ replacement patterns", () => {
+    const value = "cost $$5, $& and $' and $` end";
+    expect(translate("th", "achat.open.of", { query: value })).toBe(`เปิดบทสนทนาของคำถาม: ${value}`);
+  });
+
   it("returns the key itself when the key is unknown", () => {
     expect(translate("en", "no.such.key")).toBe("no.such.key");
   });

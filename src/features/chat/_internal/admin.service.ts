@@ -92,8 +92,18 @@ export async function getConversationForStaff(id: string): Promise<StaffConversa
   };
 }
 
-/** The longest title the article form takes (the articles feature's limit, not exported through a public face). */
+/** The longest title the article form takes, in UTF-16 units as its validation counts (the articles feature's limit). */
 const ARTICLE_TITLE_MAX = 500;
+
+/** `text` cut to at most `max` UTF-16 units, whole characters only: a surrogate pair is never split. */
+function cutUtf16(text: string, max: number): string {
+  let out = "";
+  for (const char of text) {
+    if (out.length + char.length > max) break;
+    out += char;
+  }
+  return out;
+}
 
 /**
  * What /admin/articles/new?fromChat= starts from (plan 3C decision 5): the question the chatbot found nothing for, on
@@ -104,28 +114,40 @@ export async function getChatDraftSource(turnId: string): Promise<{ turnId: stri
   if (!z.uuid().safeParse(turnId).success) return null;
   const turn = await prisma.chatTurn.findUnique({ where: { id: turnId }, select: { id: true, outcome: true, question: true, standaloneQuery: true } });
   if (!turn || turn.outcome !== "NO_ANSWER") return null;
-  const title = Array.from((turn.standaloneQuery ?? turn.question).replace(/\s+/g, " ").trim()).slice(0, ARTICLE_TITLE_MAX).join("");
+  const title = cutUtf16((turn.standaloneQuery ?? turn.question).replace(/\s+/g, " ").trim(), ARTICLE_TITLE_MAX);
   return { turnId: turn.id, title };
 }
 
 /**
- * The numbers of the admin home's Chatbot card (spec 3 §9): questions today against the budget, and the last 7 days by
- * outcome. Counted from the rows that still exist. Never throws: null when the numbers cannot be read.
+ * The numbers of the admin home's Chatbot card (spec 3 §9): questions today against the budget, and the week by outcome.
+ * The week is cut in Bangkok days, today and the six before, as the unanswered list's date filter cuts them: `week.from`
+ * is its first day, so the unanswered number is the total of `/admin/chat?tab=unanswered&from=<week.from>`. Counted from
+ * the rows that still exist. Never throws: null when the numbers cannot be read.
  */
 export async function getChatOverview(): Promise<ChatOverview | null> {
   try {
     const settings = await getChatSettings();
     const [today, rows] = await Promise.all([
       turnsToday(),
-      prisma.$queryRaw<Array<{ total: number; answered: number; no_answer: number }>>`
-        SELECT count(*)::int AS total,
-               count(*) FILTER (WHERE outcome = 'ANSWERED')::int AS answered,
-               count(*) FILTER (WHERE outcome = 'NO_ANSWER')::int AS no_answer
-        FROM chat_turns
-        WHERE created_at >= now() - interval '7 days'`,
+      // Database sessions run in UTC: the Bangkok day is cut with AT TIME ZONE, as turnsToday does.
+      prisma.$queryRaw<Array<{ total: number; answered: number; no_answer: number; first_day: string }>>`
+        WITH week AS (SELECT date_trunc('day', now() AT TIME ZONE 'Asia/Bangkok') - interval '6 days' AS first_day)
+        SELECT count(t.id)::int AS total,
+               count(t.id) FILTER (WHERE t.outcome = 'ANSWERED')::int AS answered,
+               count(t.id) FILTER (WHERE t.outcome = 'NO_ANSWER')::int AS no_answer,
+               to_char(week.first_day, 'YYYY-MM-DD') AS first_day
+        FROM week
+        LEFT JOIN chat_turns t ON t.created_at >= week.first_day AT TIME ZONE 'Asia/Bangkok'
+        GROUP BY week.first_day`,
     ]);
-    const week = rows[0] ?? { total: 0, answered: 0, no_answer: 0 };
-    return { enabled: settings.chatEnabled, today, dailyLimit: settings.chatDailyLimit, week: { total: week.total, answered: week.answered, noAnswer: week.no_answer } };
+    const week = rows[0];
+    if (!week) throw new Error("the week of the chat overview was not read");
+    return {
+      enabled: settings.chatEnabled,
+      today,
+      dailyLimit: settings.chatDailyLimit,
+      week: { total: week.total, answered: week.answered, noAnswer: week.no_answer, from: week.first_day },
+    };
   } catch (err) {
     logger.error("chat overview not loaded", { component: "chat", err: err instanceof Error ? err.name : typeof err });
     return null;
