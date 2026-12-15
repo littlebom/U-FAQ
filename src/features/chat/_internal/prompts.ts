@@ -59,11 +59,14 @@ export function rewritePrompt(history: HistoryTurn[], message: string): string {
   return ["Earlier messages:", ...earlier, "", "Last message:", `${FOCUS_OPEN}${plain(message)}${FOCUS_CLOSE}`].join("\n");
 }
 
-/** The model's rewritten question as a search question; the message itself when the rewrite cannot be used. */
+/** Without NUL, which PostgreSQL cannot store. */
+const noNul = (text: string) => text.replace(/\u0000/g, "");
+
+/** The model's rewritten question as a search question; the message itself when the rewrite cannot be used. Never holds NUL: it is stored. */
 export function cleanStandalone(answer: string, fallback: string): string {
-  const line = answer.split("\n").map(oneLine).find((text) => text !== "") ?? "";
+  const line = noNul(answer).split("\n").map(oneLine).find((text) => text !== "") ?? "";
   const cleaned = clip(line, STANDALONE_MAX_CHARS).trim();
-  return Array.from(cleaned).length >= 2 ? cleaned : clip(oneLine(fallback), STANDALONE_MAX_CHARS).trim();
+  return Array.from(cleaned).length >= 2 ? cleaned : clip(oneLine(noNul(fallback)), STANDALONE_MAX_CHARS).trim();
 }
 
 export const ANSWER_SYSTEM = [

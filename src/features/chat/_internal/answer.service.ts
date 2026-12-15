@@ -6,7 +6,7 @@ import type { Locale } from "@/shared/lib/i18n/config";
 import { logger } from "@/shared/lib/infra/logger";
 import { prisma } from "@/shared/lib/infra/prisma";
 import { withTimeout } from "@/shared/lib/infra/queue/define-queue";
-import { errors } from "@/shared/lib/utils/errors";
+import { errors, isRecordNotFound } from "@/shared/lib/utils/errors";
 import { HISTORY_TURNS, MODEL_TIMEOUT_MS, PASSAGE_LIMIT, TURN_TIMEOUT_MS, TURNS_PER_CONVERSATION } from "./constants";
 import { chatErrors, ChatLimitError } from "./errors";
 import { checkChatLimit, turnsToday } from "./limits";
@@ -83,11 +83,6 @@ function failure(err: unknown): { err: string; code?: string } {
   return typeof code === "string" ? { err: name, code } : { err: name };
 }
 
-/** Prisma P2025: the conversation the save updates was deleted while the question was being answered. */
-function isRecordNotFound(err: unknown): boolean {
-  return err !== null && typeof err === "object" && (err as { name?: unknown }).name === "PrismaClientKnownRequestError" && (err as { code?: unknown }).code === "P2025";
-}
-
 /**
  * Spec 3 §5: answer one message and store it as a turn. `settings` come from `openChat`. Throws 404 for a
  * conversation that is not the caller's, 409 CONVERSATION_FULL, ChatLimitError, 503 CHAT_BUDGET_REACHED; a failure
@@ -152,6 +147,7 @@ export async function sendMessage(input: MessageInput, caller: Caller, settings:
       return { conversationId, turn };
     });
   } catch (err) {
+    // P2025: the conversation the save updates was deleted while the question was being answered.
     if (isRecordNotFound(err)) throw errors.notFound();
     // Never the error's message or stack: a Prisma message can carry the question, the rewritten question or the answer.
     logger.error("chat turn could not be saved", { component: "chat", ...failure(err) });

@@ -10,17 +10,23 @@ vi.mock("@/features/chat/_internal/constants", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/features/chat/_internal/constants")>()),
   TURN_TIMEOUT_MS: 300,
 }));
+// The counter itself, so that a test can see the key it is given or make it unreachable. Real unless a test says otherwise.
+vi.mock("@/shared/lib/infra/rate-limit", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/shared/lib/infra/rate-limit")>();
+  return { ...actual, hitRateLimit: vi.fn(actual.hitRateLimit) };
+});
 
 import { GET as conversationRoute } from "@/app/api/v1/public/chat/conversations/[id]/route";
 import { POST as messageRoute } from "@/app/api/v1/public/chat/messages/route";
 import { GET as statusRoute } from "@/app/api/v1/public/chat/status/route";
-import { checkChatLimit } from "@/features/chat/server";
+import { checkChatLimit, turnsToday } from "@/features/chat/server";
 import { indexTranslation } from "@/features/search/_internal/index.service";
 import { saveChatSettings } from "@/features/settings/server";
 import { setAiProviderForTests } from "@/shared/lib/ai/provider";
 import { FOCUS_CLOSE, FOCUS_OPEN } from "@/shared/lib/ai/types";
 import { logger } from "@/shared/lib/infra/logger";
 import { prisma } from "@/shared/lib/infra/prisma";
+import { hitRateLimit } from "@/shared/lib/infra/rate-limit";
 import { BASE } from "./auth-helpers";
 import { chatProvider } from "./chat-helpers";
 import { ctx, resetContent, signedIn } from "./content-helpers";
@@ -46,6 +52,11 @@ const send = (body: unknown, opts: Opts = {}) => messageRoute(request("POST", ME
 const read = (id: string, opts: Opts = {}) => conversationRoute(request("GET", `/api/v1/public/chat/conversations/${id}`, undefined, opts), ctx({ id }));
 const data = async <T>(res: Response) => ((await res.json()) as { data: T }).data;
 const code = async (res: Response) => ((await res.json()) as { error: { code: string } }).error.code;
+const hit = vi.mocked(hitRateLimit);
+/** Midnight in Bangkok today, as SQL (the cut of the daily budget). */
+const CUT = "date_trunc('day', now() AT TIME ZONE 'Asia/Bangkok') AT TIME ZONE 'Asia/Bangkok'";
+/** Moves a turn's created_at to a time computed by the database. */
+const createdAt = (id: string, sql: string) => prisma.$executeRawUnsafe(`UPDATE chat_turns SET created_at = ${sql} WHERE id = $1::uuid`, id);
 
 type Sent = { conversationId: string; token?: string; turn: { id: string; question: string; outcome: string; answer: string | null; sources: Array<{ title: string; url: string | null }>; feedback: null } };
 
@@ -79,6 +90,7 @@ describe("POST /api/v1/public/chat/messages: the answer (spec 3 §5)", () => {
     const made = await registration();
     const res = await send({ locale: "th", message: "ลงทะเบียนเรียนอย่างไร" });
     expect(res.status).toBe(201);
+    expect(res.headers.get("cache-control")).toBe("no-store");
     const sent = await data<Sent>(res);
     expect(sent.turn).toMatchObject({ question: "ลงทะเบียนเรียนอย่างไร", outcome: "ANSWERED", answer: "ลงทะเบียนได้ที่เว็บทะเบียน", feedback: null });
     expect(sent.turn.sources).toEqual([{ title: "การลงทะเบียนเรียน", url: `/th/a/${encodeURIComponent(await slugOf(made.th))}` }]);
@@ -298,7 +310,20 @@ describe("POST /api/v1/public/chat/messages: refusals (spec 3 §5 step 1, §7)",
     await saveChatSettings({ chatEnabled: false, chatDailyLimit: 2000 });
     const res = await send({ nonsense: true });
     expect(res.status).toBe(404);
+    expect(res.headers.get("cache-control")).toBe("no-store");
     expect(await code(res)).toBe("CHAT_DISABLED");
+  });
+
+  it("refuses a message with a NUL character (422) before any search or model call, and stores nothing", async () => {
+    await registration();
+    const message = "ลงทะเบียน\u0000เรียนอย่างไร";
+    const res = await send({ locale: "th", message });
+    expect(res.status).toBe(422);
+    expect(await code(res)).toBe("VALIDATION_ERROR");
+    expect(state.calls).toHaveLength(0);
+    expect(state.embed.embedded.filter((text) => text.includes("\u0000"))).toHaveLength(0);
+    expect(await prisma.chatTurn.count()).toBe(0);
+    expect(await prisma.chatConversation.count()).toBe(0);
   });
 
   it("refuses a wrong body (422), a body that is not JSON (400) and another origin (403), and writes nothing", async () => {
@@ -316,6 +341,7 @@ describe("POST /api/v1/public/chat/messages: refusals (spec 3 §5 step 1, §7)",
     for (let i = 0; i < 20; i++) expect((await send({ locale: "th", message: "ที่จอดรถอยู่ตรงไหน" }, { from })).status, String(i)).toBe(201);
     const limited = await send({ locale: "th", message: "ที่จอดรถอยู่ตรงไหน" }, { from });
     expect(limited.status).toBe(429);
+    expect(limited.headers.get("cache-control")).toBe("no-store");
     expect(await code(limited)).toBe("RATE_LIMITED");
     expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
     expect(await prisma.chatTurn.count()).toBe(20);
@@ -334,7 +360,8 @@ describe("POST /api/v1/public/chat/messages: refusals (spec 3 §5 step 1, §7)",
     await saveChatSettings({ chatEnabled: true, chatDailyLimit: 2 });
     const conversation = await prisma.chatConversation.create({ data: { locale: "th", tokenHash: "a".repeat(64) } });
     const turn = { conversationId: conversation.id, question: "ที่จอดรถ", outcome: "ERROR" as const };
-    await prisma.chatTurn.create({ data: { ...turn, createdAt: new Date(Date.now() - 2 * 24 * 3600 * 1000) } });
+    // A minute before midnight in Bangkok: yesterday, not counted.
+    await createdAt((await prisma.chatTurn.create({ data: turn })).id, `${CUT} - interval '1 minute'`);
     await prisma.chatTurn.create({ data: turn });
     expect(await data(await statusRoute())).toEqual({ enabled: true, available: true });
     expect((await send({ locale: "th", message: "ที่จอดรถอยู่ตรงไหน" })).status).toBe(201);
@@ -347,10 +374,58 @@ describe("POST /api/v1/public/chat/messages: refusals (spec 3 §5 step 1, §7)",
   });
 });
 
+describe("the day of the daily budget and the counter (spec 3 §7)", () => {
+  it("counts a turn a minute after midnight in Bangkok and not one a minute before", async () => {
+    const conversation = await prisma.chatConversation.create({ data: { locale: "th", tokenHash: "b".repeat(64) } });
+    const turn = { conversationId: conversation.id, question: "ที่จอดรถ", outcome: "ERROR" as const };
+    await createdAt((await prisma.chatTurn.create({ data: turn })).id, `${CUT} - interval '1 minute'`);
+    // In the first minute of the Bangkok day "a minute after the cut" is still to come: now() is then the latest time there is.
+    await createdAt((await prisma.chatTurn.create({ data: turn })).id, `LEAST(${CUT} + interval '1 minute', now())`);
+    expect(await turnsToday()).toBe(1);
+  });
+
+  it("answers 503 LIMIT_UNAVAILABLE with Retry-After when the counter cannot be reached, without asking the model or storing", async () => {
+    await registration();
+    hit.mockResolvedValueOnce({ allowed: false, retryAfterSec: 30, unavailable: true });
+    const res = await send({ locale: "th", message: "ลงทะเบียนเรียนอย่างไร" });
+    expect(res.status).toBe(503);
+    expect(await code(res)).toBe("LIMIT_UNAVAILABLE");
+    expect(res.headers.get("retry-after")).toBe("30");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(hit).toHaveBeenCalledWith(expect.objectContaining({ onUnavailable: "deny" }));
+    expect(state.calls).toHaveLength(0);
+    expect(await prisma.chatTurn.count()).toBe(0);
+    expect(await prisma.chatConversation.count()).toBe(0);
+  });
+
+  it("counts a request without a trustworthy address under the one shared key", async () => {
+    // In production a request without the client-IP header has no address (development falls back to 127.0.0.1).
+    vi.stubEnv("NODE_ENV", "production");
+    hit.mockClear();
+    // Allowed, so that runs within the hour do not share a real counter of 20.
+    hit.mockResolvedValueOnce({ allowed: true });
+    try {
+      const res = await messageRoute(
+        new Request(`${BASE}${MESSAGES}`, { method: "POST", headers: { origin: BASE, "content-type": "application/json" }, body: JSON.stringify({ locale: "th", message: "ที่จอดรถอยู่ตรงไหน" }) }),
+      );
+      expect(res.status).toBe(201);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(hit).toHaveBeenCalledTimes(1);
+    expect(hit.mock.calls[0][0]).toMatchObject({ key: "chat:no-trusted-ip", onUnavailable: "deny" });
+  });
+});
+
 describe("GET /api/v1/public/chat/status and /conversations/<id> (spec 3 §7, §11)", () => {
-  it("says off when the chatbot is off, and never a number", async () => {
+  it("says off when the chatbot is off, and never a number; never cached", async () => {
+    const on = await statusRoute();
+    expect(on.status).toBe(200);
+    expect(on.headers.get("cache-control")).toBe("no-store");
     await saveChatSettings({ chatEnabled: false, chatDailyLimit: 2000 });
-    expect(await data(await statusRoute())).toEqual({ enabled: false, available: false });
+    const off = await statusRoute();
+    expect(off.headers.get("cache-control")).toBe("no-store");
+    expect(await data(off)).toEqual({ enabled: false, available: false });
   });
 
   it("gives the owner the whole conversation, oldest first, and 404 to anyone else", async () => {
@@ -359,13 +434,16 @@ describe("GET /api/v1/public/chat/status and /conversations/<id> (spec 3 §7, §
     await send({ conversationId: first.conversationId, locale: "th", message: "ที่จอดรถอยู่ตรงไหน" }, { token: first.token });
     const res = await read(first.conversationId, { token: first.token });
     expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
     const view = await data<{ id: string; locale: string; full: boolean; turns: Array<Sent["turn"]> }>(res);
     expect(view).toMatchObject({ id: first.conversationId, locale: "th", full: false });
     expect(view.turns.map((turn) => turn.question)).toEqual(["ลงทะเบียนเรียนอย่างไร", "ที่จอดรถอยู่ตรงไหน"]);
     expect(view.turns[0].sources).toHaveLength(1);
     expect(JSON.stringify(view)).not.toMatch(/tokenHash|userId|standalone/i);
 
-    expect((await read(first.conversationId)).status).toBe(404);
+    const missing = await read(first.conversationId);
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get("cache-control")).toBe("no-store");
     expect((await read(first.conversationId, { token: "A".repeat(43) })).status).toBe(404);
     expect((await read(MISSING, { token: first.token })).status).toBe(404);
     expect((await read("not-an-id", { token: first.token })).status).toBe(404);

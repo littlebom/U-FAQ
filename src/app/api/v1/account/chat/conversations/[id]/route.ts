@@ -1,5 +1,5 @@
 import { requireRole } from "@/features/auth/server";
-import { deleteMyConversation } from "@/features/chat/server";
+import { deleteMyConversation, noStore } from "@/features/chat/server";
 import { assertSameOrigin } from "@/shared/lib/http/origin";
 import { okEmpty } from "@/shared/lib/utils/api-response";
 import { handleApiError } from "@/shared/lib/utils/errors";
@@ -13,8 +13,8 @@ export async function DELETE(request: Request, { params }: Context) {
     const user = await requireRole([], request.headers);
     const { id } = await params;
     await deleteMyConversation(user.id, id);
-    return okEmpty();
+    return noStore(okEmpty());
   } catch (error) {
-    return handleApiError(error);
+    return noStore(handleApiError(error));
   }
 }

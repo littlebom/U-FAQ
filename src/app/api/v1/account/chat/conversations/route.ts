@@ -1,5 +1,5 @@
 import { requireRole } from "@/features/auth/server";
-import { listMyConversations, pageInput } from "@/features/chat/server";
+import { listMyConversations, noStore, pageInput } from "@/features/chat/server";
 import { ok } from "@/shared/lib/utils/api-response";
 import { handleApiError } from "@/shared/lib/utils/errors";
 
@@ -8,8 +8,8 @@ export async function GET(request: Request) {
   try {
     const user = await requireRole([], request.headers);
     const page = pageInput.parse(new URL(request.url).searchParams.get("page"));
-    return ok(await listMyConversations(user.id, page));
+    return noStore(ok(await listMyConversations(user.id, page)));
   } catch (error) {
-    return handleApiError(error);
+    return noStore(handleApiError(error));
   }
 }

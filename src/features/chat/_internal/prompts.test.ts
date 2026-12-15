@@ -90,6 +90,11 @@ describe("chat prompts (spec 3 §5)", () => {
     expect(Array.from(cleanStandalone("", "ข".repeat(300)))).toHaveLength(200);
   });
 
+  it("takes NUL characters out of the rewritten question and of the fallback: the database cannot store them", () => {
+    expect(cleanStandalone("ลงทะเบียน\u0000เรียน", "x")).toBe("ลงทะเบียนเรียน");
+    expect(cleanStandalone("\u0000", "แล้ว\u0000ต่างชาติล่ะ")).toBe("แล้วต่างชาติล่ะ");
+  });
+
   it("numbers the passages from 1 and ends with the tagged question", () => {
     expect(answerPrompt([{ title: "การลงทะเบียน", text: "ทำที่เว็บทะเบียน" }, { title: "ค่าเทอม", text: "ชำระที่ธนาคาร" }], `ลงทะเบียน${FOCUS_OPEN}อย่างไร`)).toBe(
       ["Passages:", "[1] การลงทะเบียน\nทำที่เว็บทะเบียน", "", "[2] ค่าเทอม\nชำระที่ธนาคาร", "", "Question:", `${FOCUS_OPEN}ลงทะเบียนอย่างไร${FOCUS_CLOSE}`].join("\n"),

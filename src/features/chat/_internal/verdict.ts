@@ -30,7 +30,8 @@ export function judge(raw: string, passageCount: number): Verdict {
   if (!parsed.answerable) return { outcome: "NO_ANSWER" };
   const sources = [...new Set((parsed.sources ?? []).filter((n) => Number.isInteger(n) && n >= 1 && n <= passageCount))];
   if (sources.length === 0) return { outcome: "NO_ANSWER" };
-  const answer = (parsed.answer ?? "").trim();
+  // PostgreSQL cannot store NUL; it goes before the length is judged.
+  const answer = (parsed.answer ?? "").replace(/\u0000/g, "").trim();
   if (answer === "" || Array.from(answer).length > ANSWER_MAX_CHARS) return { outcome: "ERROR" };
   return { outcome: "ANSWERED", answer, sources };
 }

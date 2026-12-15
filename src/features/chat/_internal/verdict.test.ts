@@ -8,6 +8,11 @@ describe("judge (spec 3 §5 step 6)", () => {
     expect(judge(reply({ answerable: true, answer: "  ทำที่เว็บทะเบียน  ", sources: [1, 3] }), 6)).toEqual({ outcome: "ANSWERED", answer: "ทำที่เว็บทะเบียน", sources: [1, 3] });
   });
 
+  it("takes NUL characters out of an answer: the database cannot store them", () => {
+    expect(judge(reply({ answerable: true, answer: "ก\u0000ข", sources: [1] }), 6)).toEqual({ outcome: "ANSWERED", answer: "กข", sources: [1] });
+    expect(judge(reply({ answerable: true, answer: "\u0000 \u0000", sources: [1] }), 6)).toEqual({ outcome: "ERROR" });
+  });
+
   it("drops numbers that are not passages, and repeats, and keeps the rest", () => {
     expect(judge(reply({ answerable: true, answer: "ก", sources: [3, 0, 7, 3, 1.5, -1, 1] }), 6)).toEqual({ outcome: "ANSWERED", answer: "ก", sources: [3, 1] });
   });

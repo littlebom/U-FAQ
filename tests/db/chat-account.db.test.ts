@@ -47,6 +47,7 @@ describe("PUT /api/v1/public/chat/turns/<id>/feedback (spec 3 §11)", () => {
     const t = await turn((await conversation({ tokenHash: hash })).id);
     const up = await feedback(t.id, { feedback: "UP" }, { token });
     expect(up.status).toBe(200);
+    expect(up.headers.get("cache-control")).toBe("no-store");
     expect(await data(up)).toEqual({ id: t.id, feedback: "UP" });
     expect(await feedbackOf(t.id)).toBe("UP");
     expect((await feedback(t.id, { feedback: "DOWN" }, { token })).status).toBe(200);
@@ -69,7 +70,9 @@ describe("PUT /api/v1/public/chat/turns/<id>/feedback (spec 3 §11)", () => {
     const owned = await turn((await conversation({ userId: owner.id })).id);
     const { cookie } = await signedIn("USER");
 
-    expect((await feedback(anonymous.id, { feedback: "UP" })).status).toBe(404);
+    const refused = await feedback(anonymous.id, { feedback: "UP" });
+    expect(refused.status).toBe(404);
+    expect(refused.headers.get("cache-control")).toBe("no-store");
     expect((await feedback(anonymous.id, { feedback: "UP" }, { token: newToken().token })).status).toBe(404);
     expect((await feedback(anonymous.id, { feedback: "UP" }, { token, cookie })).status).toBe(404);
     expect((await feedback(owned.id, { feedback: "UP" }, { cookie })).status).toBe(404);
@@ -99,9 +102,13 @@ describe("PUT /api/v1/public/chat/turns/<id>/feedback (spec 3 §11)", () => {
 describe("/api/v1/account/chat/conversations (spec 3 §8, §10, §11)", () => {
   type Page = { items: Array<{ id: string; title: string; turns: number; locale: string; lastMessageAt: string }>; total: number; page: number; pageSize: number };
 
-  it("answers 401 without a session", async () => {
-    expect((await listRoute(apiRequest("GET", LIST))).status).toBe(401);
-    expect((await deleteRoute(apiRequest("DELETE", `${LIST}/${MISSING}`), ctx({ id: MISSING }))).status).toBe(401);
+  it("answers 401 without a session, never cached", async () => {
+    const list = await listRoute(apiRequest("GET", LIST));
+    expect(list.status).toBe(401);
+    expect(list.headers.get("cache-control")).toBe("no-store");
+    const deleted = await deleteRoute(apiRequest("DELETE", `${LIST}/${MISSING}`), ctx({ id: MISSING }));
+    expect(deleted.status).toBe(401);
+    expect(deleted.headers.get("cache-control")).toBe("no-store");
   });
 
   it("lists the account's own conversations, newest first, named by their first question", async () => {
@@ -117,6 +124,7 @@ describe("/api/v1/account/chat/conversations (spec 3 §8, §10, §11)", () => {
 
     const res = await listRoute(apiRequest("GET", LIST, { cookie }));
     expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
     const page = await data<Page>(res);
     expect(page).toMatchObject({ total: 2, page: 1, pageSize: 20 });
     expect(page.items).toEqual([
@@ -146,13 +154,16 @@ describe("/api/v1/account/chat/conversations (spec 3 §8, §10, §11)", () => {
 
     expect((await deleteRoute(apiRequest("DELETE", `${LIST}/${theirs.id}`, { cookie }), ctx({ id: theirs.id }))).status).toBe(404);
     expect((await deleteRoute(apiRequest("DELETE", `${LIST}/${anonymous.id}`, { cookie }), ctx({ id: anonymous.id }))).status).toBe(404);
-    expect((await deleteRoute(apiRequest("DELETE", `${LIST}/${MISSING}`, { cookie }), ctx({ id: MISSING }))).status).toBe(404);
+    const missing = await deleteRoute(apiRequest("DELETE", `${LIST}/${MISSING}`, { cookie }), ctx({ id: MISSING }));
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get("cache-control")).toBe("no-store");
     expect((await deleteRoute(apiRequest("DELETE", `${LIST}/not-a-uuid`, { cookie }), ctx({ id: "not-a-uuid" }))).status).toBe(404);
     expect((await deleteRoute(apiRequest("DELETE", `${LIST}/${mine.id}`, { cookie, origin: "https://evil.example" }), ctx({ id: mine.id }))).status).toBe(403);
     expect(await prisma.chatConversation.count()).toBe(3);
 
     const gone = await deleteRoute(apiRequest("DELETE", `${LIST}/${mine.id}`, { cookie }), ctx({ id: mine.id }));
     expect(gone.status).toBe(200);
+    expect(gone.headers.get("cache-control")).toBe("no-store");
     expect((await prisma.chatConversation.findMany()).map((row) => row.id).sort()).toEqual([theirs.id, anonymous.id].sort());
     expect(await prisma.chatTurn.count()).toBe(0);
   });

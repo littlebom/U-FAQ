@@ -15,6 +15,19 @@ export const TEXT_TIMEOUT_MS = 60_000;
 const TASK_TYPE: Record<EmbedKind, string> = { document: "RETRIEVAL_DOCUMENT", query: "RETRIEVAL_QUERY" };
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
+/**
+ * What a log line may say about a provider error: its name and its HTTP status or code, never its message. A message
+ * can echo the input, and a visitor's chat question is embedded.
+ */
+function failure(err: unknown): { err: string; status?: number; code?: string | number } {
+  const out: { err: string; status?: number; code?: string | number } = { err: err instanceof Error ? err.name : typeof err };
+  if (err === null || typeof err !== "object") return out;
+  const { status, code } = err as { status?: unknown; code?: unknown };
+  if (typeof status === "number") out.status = status;
+  if (typeof code === "string" || typeof code === "number") out.code = code;
+  return out;
+}
+
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** 429 (quota) and 5xx (the provider's own trouble) are worth another try; anything else is not. */
@@ -51,7 +64,7 @@ export function createGeminiProvider({ apiKey, textModel, sleep = wait }: Gemini
         lastErr = err;
         if (attempt === MAX_ATTEMPTS || !isRetryable(err)) break;
         const waitMs = BASE_BACKOFF_MS * 2 ** (attempt - 1) + (index % 7) * 40;
-        logger.warn("embedding failed, retrying", { component: "ai", attempt, waitMs, err: message(err) });
+        logger.warn("embedding failed, retrying", { component: "ai", attempt, waitMs, ...failure(err) });
         await sleep(waitMs);
       }
     }

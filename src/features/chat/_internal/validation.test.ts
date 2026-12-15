@@ -28,6 +28,17 @@ describe("chat API bodies (spec 3 §3, §11)", () => {
     }
   });
 
+  it("refuses a control character other than line feed, carriage return and tab", () => {
+    for (const message of ["ก\u0000ข", "ก\u0007ข", "ก\u007fข"]) expect(messageInput.safeParse({ locale: "th", message }).success, JSON.stringify(message)).toBe(false);
+    expect(messageInput.parse({ locale: "th", message: "บรรทัดแรก\nบรรทัดสอง\tแท็บ" }).message).toBe("บรรทัดแรก\nบรรทัดสอง\tแท็บ");
+    expect(messageInput.safeParse({ locale: "th", message: "ก\r\nข" }).success).toBe(true);
+  });
+
+  it("refuses a message with no visible character, and keeps an invisible one between visible ones", () => {
+    for (const message of ["\u200b\u200b", "\ufeff ", "\u2060\u200e"]) expect(messageInput.safeParse({ locale: "th", message }).success, JSON.stringify(message)).toBe(false);
+    expect(messageInput.parse({ locale: "th", message: "ก\u200bข" }).message).toBe("ก\u200bข");
+  });
+
   it("accepts UP, DOWN and null as feedback and nothing else", () => {
     expect(feedbackInput.parse({ feedback: "UP" })).toEqual({ feedback: "UP" });
     expect(feedbackInput.parse({ feedback: null })).toEqual({ feedback: null });

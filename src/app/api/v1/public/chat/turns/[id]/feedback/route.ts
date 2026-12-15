@@ -1,5 +1,5 @@
 import { getCurrentUser } from "@/features/auth/server";
-import { CHAT_TOKEN_HEADER, feedbackInput, openChat, setFeedback } from "@/features/chat/server";
+import { CHAT_TOKEN_HEADER, feedbackInput, noStore, openChat, setFeedback } from "@/features/chat/server";
 import { readJson } from "@/shared/lib/http/body";
 import { assertSameOrigin } from "@/shared/lib/http/origin";
 import { ok } from "@/shared/lib/utils/api-response";
@@ -15,8 +15,8 @@ export async function PUT(request: Request, { params }: Context) {
     const { feedback } = feedbackInput.parse(await readJson(request));
     const { id } = await params;
     const user = await getCurrentUser(request.headers);
-    return ok(await setFeedback(id, feedback, { userId: user?.id ?? null, token: request.headers.get(CHAT_TOKEN_HEADER) }));
+    return noStore(ok(await setFeedback(id, feedback, { userId: user?.id ?? null, token: request.headers.get(CHAT_TOKEN_HEADER) })));
   } catch (error) {
-    return handleApiError(error);
+    return noStore(handleApiError(error));
   }
 }

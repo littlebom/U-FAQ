@@ -1,5 +1,5 @@
 import { getCurrentUser } from "@/features/auth/server";
-import { CHAT_TOKEN_HEADER, getConversation, openChat } from "@/features/chat/server";
+import { CHAT_TOKEN_HEADER, getConversation, noStore, openChat } from "@/features/chat/server";
 import { ok } from "@/shared/lib/utils/api-response";
 import { errors, handleApiError } from "@/shared/lib/utils/errors";
 
@@ -16,8 +16,8 @@ export async function GET(request: Request, { params }: Context) {
     const user = await getCurrentUser(request.headers);
     const view = await getConversation(id, { userId: user?.id ?? null, token: request.headers.get(CHAT_TOKEN_HEADER) });
     if (!view) throw errors.notFound();
-    return ok(view);
+    return noStore(ok(view));
   } catch (error) {
-    return handleApiError(error);
+    return noStore(handleApiError(error));
   }
 }

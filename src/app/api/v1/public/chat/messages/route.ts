@@ -1,6 +1,6 @@
 import { requestClientIp } from "@/features/auth/client-ip";
 import { getCurrentUser } from "@/features/auth/server";
-import { CHAT_TOKEN_HEADER, ChatLimitError, messageInput, openChat, sendMessage } from "@/features/chat/server";
+import { CHAT_TOKEN_HEADER, ChatLimitError, messageInput, noStore, openChat, sendMessage } from "@/features/chat/server";
 import { readJson } from "@/shared/lib/http/body";
 import { assertSameOrigin } from "@/shared/lib/http/origin";
 import { fail, ok } from "@/shared/lib/utils/api-response";
@@ -26,9 +26,9 @@ export async function POST(request: Request) {
     const input = messageInput.parse(await readJson(request));
     const user = await getCurrentUser(request.headers);
     const caller = { userId: user?.id ?? null, token: request.headers.get(CHAT_TOKEN_HEADER), ip: requestClientIp(request.headers) };
-    return ok(await sendMessage(input, caller, settings), { status: 201 });
+    return noStore(ok(await sendMessage(input, caller, settings), { status: 201 }));
   } catch (error) {
-    if (error instanceof ChatLimitError) return limited(error);
-    return handleApiError(error);
+    if (error instanceof ChatLimitError) return noStore(limited(error));
+    return noStore(handleApiError(error));
   }
 }
