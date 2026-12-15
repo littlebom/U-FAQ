@@ -1,0 +1,106 @@
+"use client";
+
+import { useCallback, useEffect, useReducer, useRef } from "react";
+import { useLocale } from "@/shared/lib/i18n/client";
+import { fetchConversation, postMessage, putFeedback } from "../_internal/client/api";
+import { clearStoredChat, readStoredChat, writeStoredChat } from "../_internal/client/session";
+import { canRetry, chatReducer, initialChatState, type ChatState } from "../_internal/client/state";
+import type { ChatFeedback, ConversationView } from "../_internal/types";
+
+export interface Chat {
+  state: ChatState;
+  send(message: string): void;
+  retry(): void;
+  mark(turnId: string, feedback: ChatFeedback | null): void;
+  startOver(): void;
+}
+
+/**
+ * The tab's conversation with the chatbot (spec 3 §8). Without `initial` it finds the conversation of the tab in
+ * sessionStorage and loads it from the server; with `initial` (a signed-in person's conversation, rendered by the
+ * server) it takes that one and makes it the tab's. The panel and the full page both use this, so they agree.
+ */
+export function useChat(initial?: ConversationView): Chat {
+  const locale = useLocale();
+  const [state, dispatch] = useReducer(chatReducer, initialChatState);
+  // The latest state for callbacks that must not be re-created on every change.
+  const latest = useRef(state);
+  useEffect(() => {
+    latest.current = state;
+  }, [state]);
+  // The last request id given out, and the one whose result is still wanted (null: none). "Start over" forgets the
+  // one in flight, so its result touches neither the screen nor the tab's storage.
+  const lastRequestId = useRef(0);
+  const inFlight = useRef<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (initial) {
+      writeStoredChat({ id: initial.id, token: null });
+      dispatch({ type: "loaded", view: initial, token: null });
+      return;
+    }
+    const stored = readStoredChat();
+    if (!stored) {
+      dispatch({ type: "loaded", view: null, token: null });
+      return;
+    }
+    void fetchConversation(stored.id, stored.token).then((outcome) => {
+      if (cancelled) return;
+      // Not found (signed in or out since, deleted, expired) or unreadable: forget it and start a new one.
+      if (!outcome.ok && outcome.code !== "NETWORK") clearStoredChat();
+      dispatch({ type: "loaded", view: outcome.ok ? outcome.data : null, token: outcome.ok ? stored.token : null });
+    });
+    return () => {
+      cancelled = true;
+    };
+    // `initial` is a server-rendered value of this page: one load per mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const send = useCallback(
+    (message: string) => {
+      const text = message.trim();
+      const now = latest.current;
+      // One request at a time: `inFlight` also covers a second press before the screen has re-rendered.
+      if (text === "" || now.phase !== "ready" || now.full || inFlight.current !== null) return;
+      const requestId = ++lastRequestId.current;
+      inFlight.current = requestId;
+      dispatch({ type: "send", message: text, requestId });
+      void postMessage({ ...(now.conversationId ? { conversationId: now.conversationId } : {}), locale, message: text }, now.token).then((outcome) => {
+        const current = inFlight.current === requestId;
+        if (current) {
+          inFlight.current = null;
+          if (outcome.ok) writeStoredChat({ id: outcome.data.conversationId, token: outcome.data.token ?? now.token });
+          else if (outcome.code === "NOT_FOUND") clearStoredChat();
+        }
+        // The reducer ignores a result that is not the one in flight.
+        if (outcome.ok) dispatch({ type: "sent", requestId, result: outcome.data });
+        else dispatch({ type: "refused", requestId, code: outcome.code, retryAfterSec: outcome.retryAfterSec });
+      });
+    },
+    [locale],
+  );
+
+  const retry = useCallback(() => {
+    const now = latest.current;
+    if (canRetry(now) && now.lastMessage) send(now.lastMessage);
+  }, [send]);
+
+  const mark = useCallback((turnId: string, feedback: ChatFeedback | null) => {
+    const before = latest.current.turns.find((turn) => turn.id === turnId)?.feedback ?? null;
+    dispatch({ type: "feedback", turnId, feedback });
+    void putFeedback(turnId, feedback, latest.current.token).then((outcome) => {
+      // The mark did not reach the server: show what the server has.
+      if (!outcome.ok) dispatch({ type: "feedback", turnId, feedback: before });
+    });
+  }, []);
+
+  const startOver = useCallback(() => {
+    inFlight.current = null;
+    clearStoredChat();
+    dispatch({ type: "reset" });
+  }, []);
+
+  return { state, send, retry, mark, startOver };
+}

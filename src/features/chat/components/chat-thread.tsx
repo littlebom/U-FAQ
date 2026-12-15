@@ -1,0 +1,224 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { SendHorizontal, ThumbsDown, ThumbsUp } from "lucide-react";
+import { BTN_PRIMARY, BTN_SECONDARY, FOCUS_RING } from "@/shared/components/ui";
+import { putAskTitle } from "@/shared/lib/ask-handoff";
+import { useLocale, useT } from "@/shared/lib/i18n/client";
+import { canRetry } from "../_internal/client/state";
+import { MESSAGE_MAX_CHARS } from "../_internal/constants";
+import type { ConversationView, TurnView } from "../_internal/types";
+import { useChat, type Chat } from "./use-chat";
+
+/** From this many characters the counter shows. */
+const COUNT_FROM = 400;
+
+const LINK = `font-semibold text-brand-ink hover:underline ${FOCUS_RING}`;
+const BUBBLE_YOU = "max-w-[85%] self-end whitespace-pre-wrap rounded-[14px] bg-brand-deep px-3.5 py-2 text-body text-on-brand [overflow-wrap:anywhere]";
+const BUBBLE_BOT = "flex max-w-[92%] flex-col gap-2 self-start rounded-[14px] bg-soft px-3.5 py-2.5 text-body text-ink";
+const NOTE = "self-start rounded-[12px] border border-line bg-surface px-3.5 py-2.5 text-body text-ink-2";
+
+function Turn({ turn, chat, askAllowed, last }: { turn: TurnView; chat: Chat; askAllowed: boolean; last: boolean }) {
+  const t = useT();
+  const locale = useLocale();
+  const pressed = (value: "UP" | "DOWN") => turn.feedback === value;
+  const toggle = (value: "UP" | "DOWN") => chat.mark(turn.id, pressed(value) ? null : value);
+  const mark = (on: boolean) =>
+    `inline-flex size-8 items-center justify-center rounded-[10px] border border-line ${on ? "bg-brand-deep text-on-brand" : "bg-surface text-ink-2 hover:bg-soft"} ${FOCUS_RING}`;
+
+  return (
+    <>
+      <p className={BUBBLE_YOU}>
+        <span className="sr-only">{t("chat.you")}: </span>
+        {turn.question}
+      </p>
+      {turn.outcome === "ANSWERED" ? (
+        <div className={BUBBLE_BOT} data-testid="chat-answer">
+          <span className="sr-only">{t("chat.assistant")}: </span>
+          {/* Plain text on purpose: never HTML, never Markdown, and a URL in it is not a link (spec 3 §8). */}
+          <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{turn.answer}</p>
+          {turn.sources.length > 0 ? (
+            <div className="flex flex-col gap-1 border-t border-line pt-2 text-note">
+              <span className="font-semibold text-ink-2">{t("chat.sources")}</span>
+              <ul className="flex flex-col gap-0.5">
+                {turn.sources.map((source, index) => (
+                  <li key={index}>
+                    {source.url ? (
+                      <Link href={source.url} className={LINK}>
+                        {source.title}
+                      </Link>
+                    ) : (
+                      <span className="text-ink-muted">
+                        {source.title} {t("chat.source.gone")}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <div className="flex items-center gap-1.5" role="group" aria-label={t("chat.feedback.label")}>
+            <button type="button" className={mark(pressed("UP"))} aria-pressed={pressed("UP")} aria-label={t("chat.feedback.up")} onClick={() => toggle("UP")}>
+              <ThumbsUp aria-hidden className="size-4" />
+            </button>
+            <button type="button" className={mark(pressed("DOWN"))} aria-pressed={pressed("DOWN")} aria-label={t("chat.feedback.down")} onClick={() => toggle("DOWN")}>
+              <ThumbsDown aria-hidden className="size-4" />
+            </button>
+          </div>
+        </div>
+      ) : turn.outcome === "NO_ANSWER" ? (
+        <div className={`${NOTE} flex flex-col gap-2`} data-testid="chat-no-answer">
+          <p>{t("chat.noAnswer")}</p>
+          {askAllowed ? (
+            <Link href={`/${locale}/ask`} className={`${BTN_SECONDARY} self-start`} onClick={() => putAskTitle(turn.question)}>
+              {t("chat.askStaff")}
+            </Link>
+          ) : null}
+        </div>
+      ) : (
+        <div className={`${NOTE} flex flex-col gap-2`} data-testid="chat-error">
+          <p>{t("chat.error")}</p>
+          {last && canRetry(chat.state) ? (
+            <button type="button" className={`${BTN_SECONDARY} self-start`} onClick={chat.retry}>
+              {t("chat.retry")}
+            </button>
+          ) : null}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** A conversation with the chatbot, without the hook: what is shown for a state. */
+export function ChatThreadView({ chat, askAllowed, variant }: { chat: Chat; askAllowed: boolean; variant: "panel" | "page" }) {
+  const t = useT();
+  const locale = useLocale();
+  const inputId = useId();
+  const countId = useId();
+  const [draft, setDraft] = useState("");
+  const end = useRef<HTMLDivElement>(null);
+  const { state } = chat;
+  const count = Array.from(draft).length;
+  const tooLong = count > MESSAGE_MAX_CHARS;
+  const closed = state.full || state.problem?.kind === "disabled" || state.problem?.kind === "budget";
+
+  // Keep the newest message in view.
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [state.turns.length, state.pending, state.problem]);
+
+  const submit = (event?: FormEvent) => {
+    event?.preventDefault();
+    if (state.phase !== "ready" || tooLong || draft.trim() === "") return;
+    chat.send(draft);
+    setDraft("");
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    // Enter sends, Shift+Enter is a new line; never while a Thai or other composition is open.
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) submit(event);
+  };
+
+  return (
+    <div className={`flex min-h-0 flex-col ${variant === "panel" ? "h-full" : "min-h-[28rem] rounded-[16px] border border-line bg-surface"}`} data-testid="chat-thread">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4" role="log" aria-live="polite" aria-label={t("chat.log")}>
+        <p className="text-note text-ink-muted">
+          {t("chat.notice")}{" "}
+          <Link href={`/${locale}/privacy`} className={LINK}>
+            {t("chat.notice.policy")}
+          </Link>
+        </p>
+        {state.phase === "loading" ? <p className="text-note text-ink-muted">{t("chat.loading")}</p> : null}
+        {state.turns.map((turn, index) => (
+          <Turn key={turn.id} turn={turn} chat={chat} askAllowed={askAllowed} last={index === state.turns.length - 1 && !state.problem} />
+        ))}
+        {state.pending !== null ? (
+          <>
+            <p className={BUBBLE_YOU}>{state.pending}</p>
+            <p className={`${NOTE} motion-safe:animate-pulse`} data-testid="chat-thinking">
+              {t("chat.thinking")}
+            </p>
+          </>
+        ) : null}
+        {state.problem?.kind === "failed" ? (
+          <div className={`${NOTE} flex flex-col gap-2`} role="alert" data-testid="chat-error">
+            <p>{t("chat.error")}</p>
+            {canRetry(state) ? (
+              <button type="button" className={`${BTN_SECONDARY} self-start`} onClick={chat.retry}>
+                {t("chat.retry")}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        {state.problem?.kind === "limited" ? (
+          <p className={NOTE} role="alert" data-testid="chat-limited">
+            {t("chat.limited", { minutes: Math.max(1, Math.ceil(state.problem.retryAfterSec / 60)) })}
+          </p>
+        ) : null}
+        {state.problem?.kind === "unavailable" ? (
+          <p className={NOTE} role="alert">
+            {t("chat.unavailable")}
+          </p>
+        ) : null}
+        {state.problem?.kind === "budget" ? (
+          <p className={NOTE} role="alert" data-testid="chat-budget">
+            {t("chat.budget")}{" "}
+            <Link href={`/${locale}/search`} className={LINK}>
+              {t("chat.budget.search")}
+            </Link>
+          </p>
+        ) : null}
+        {state.problem?.kind === "disabled" ? (
+          <p className={NOTE} role="alert">
+            {t("chat.disabled")}
+          </p>
+        ) : null}
+        {state.full ? (
+          <div className={`${NOTE} flex flex-col gap-2`} data-testid="chat-full">
+            <p>{t("chat.full")}</p>
+            <button type="button" className={`${BTN_SECONDARY} self-start`} onClick={chat.startOver}>
+              {t("chat.new")}
+            </button>
+          </div>
+        ) : null}
+        <div ref={end} />
+      </div>
+      {closed ? null : (
+        <form onSubmit={submit} className="flex items-end gap-2 border-t border-line px-4 py-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <label htmlFor={inputId} className="sr-only">
+              {t("chat.input.label")}
+            </label>
+            <textarea
+              id={inputId}
+              className="input max-h-40 min-h-10 w-full resize-none py-2"
+              rows={2}
+              value={draft}
+              placeholder={t("chat.input.placeholder")}
+              disabled={state.phase !== "ready"}
+              aria-invalid={tooLong || undefined}
+              aria-describedby={count >= COUNT_FROM ? countId : undefined}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={onKeyDown}
+              data-testid="chat-input"
+            />
+            {count >= COUNT_FROM ? (
+              <span id={countId} className={`text-note ${tooLong ? "font-semibold text-[var(--tone-red-ink)]" : "text-ink-muted"}`}>
+                {t("chat.input.count", { count })}
+              </span>
+            ) : null}
+          </div>
+          <button type="submit" className={`${BTN_PRIMARY} px-3`} disabled={state.phase !== "ready" || tooLong || draft.trim() === ""} aria-label={t("chat.send")}>
+            <SendHorizontal aria-hidden className="size-4" />
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
+
+/** A conversation with the chatbot (spec 3 §8): the same component in the floating panel and on the full page. */
+export function ChatThread({ askAllowed, variant, initial }: { askAllowed: boolean; variant: "panel" | "page"; initial?: ConversationView }) {
+  const chat = useChat(initial);
+  return <ChatThreadView chat={chat} askAllowed={askAllowed} variant={variant} />;
+}

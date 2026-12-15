@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Paperclip, X } from "lucide-react";
 import { BTN_PRIMARY, BTN_SECONDARY, FOCUS_RING } from "@/shared/components/ui";
+import { takeAskTitle } from "@/shared/lib/ask-handoff";
 import { useLocale, useT } from "@/shared/lib/i18n/client";
 import {
   BODY_MAX,
@@ -113,6 +114,15 @@ export function AskForm({
     setProblemState({ key, field });
     if (field) ({ title: titleField, body: bodyField, name: nameField, email: emailField, files: fileButton })[field].current?.focus();
   };
+
+  // A subject handed over by the chatbot (spec 3 §8): read once, then gone from the tab's storage. It is read after
+  // mount, not in the initial state, so the server's HTML and the first client render agree; the one extra render
+  // happens only when a subject was handed over.
+  useEffect(() => {
+    const handed = takeAskTitle();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-time read of sessionStorage on mount, no subscription exists
+    if (handed) setTitle(handed);
+  }, []);
 
   useEffect(() => {
     const text = title.trim();
