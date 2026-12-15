@@ -31,3 +31,20 @@ export function focusOnReady(variant: "panel" | "page", before: ChatState["phase
   if (now !== "ready" || before === "ready") return false;
   return variant === "panel" || before === "sending";
 }
+
+/**
+ * Whether the element with the focus is a field the person may be typing in (an input, a textarea, a select or a
+ * contenteditable). The panel is not modal: an arriving answer does not take the focus from such a field on the page.
+ */
+export function isTypingField(element: { tagName: string; isContentEditable?: boolean } | null): boolean {
+  if (!element) return false;
+  return element.isContentEditable === true || ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName.toUpperCase());
+}
+
+/**
+ * Whether a key closes the panel: Escape, but not one that ends a Thai (or other) composition. Safari ends one with an
+ * Escape whose isComposing is false and whose keyCode is 229.
+ */
+export function closesOnKey(event: { key: string; isComposing: boolean; keyCode: number }): boolean {
+  return event.key === "Escape" && !event.isComposing && event.keyCode !== 229;
+}

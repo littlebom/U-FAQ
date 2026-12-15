@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterLoad, focusOnReady, revertsMark } from "./rules";
+import { afterLoad, closesOnKey, focusOnReady, isTypingField, revertsMark } from "./rules";
 
 const ID = "0b0f6f0e-0000-4000-8000-000000000001";
 const view = { id: ID, locale: "th" as const, turns: [], full: true };
@@ -51,5 +51,32 @@ describe("the message box takes the focus", () => {
       expect(focusOnReady(variant, "ready", "loading")).toBe(false);
       expect(focusOnReady(variant, "ready", "ready")).toBe(false);
     }
+  });
+});
+
+describe("an arriving answer leaves the focus where the person is typing", () => {
+  it("counts an input, a textarea, a select and a contenteditable as a field being typed in", () => {
+    for (const tagName of ["INPUT", "TEXTAREA", "SELECT"]) expect(isTypingField({ tagName }), tagName).toBe(true);
+    expect(isTypingField({ tagName: "DIV", isContentEditable: true })).toBe(true);
+  });
+
+  it("does not count a link, a button, the page itself or nothing", () => {
+    for (const tagName of ["A", "BUTTON", "BODY", "DIV"]) expect(isTypingField({ tagName, isContentEditable: false }), tagName).toBe(false);
+    expect(isTypingField(null)).toBe(false);
+  });
+});
+
+describe("Escape closes the panel", () => {
+  it("when it is a plain Escape", () => {
+    expect(closesOnKey({ key: "Escape", isComposing: false, keyCode: 27 })).toBe(true);
+  });
+
+  it("never while a composition is open, also on Safari, which ends one with keyCode 229", () => {
+    expect(closesOnKey({ key: "Escape", isComposing: true, keyCode: 27 })).toBe(false);
+    expect(closesOnKey({ key: "Escape", isComposing: false, keyCode: 229 })).toBe(false);
+  });
+
+  it("never on another key", () => {
+    expect(closesOnKey({ key: "Enter", isComposing: false, keyCode: 13 })).toBe(false);
   });
 });

@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { Maximize2, MessageCircle, X } from "lucide-react";
 import { FOCUS_RING } from "@/shared/components/ui";
 import { useLocale, useT } from "@/shared/lib/i18n/client";
+import { closesOnKey } from "../_internal/client/rules";
 import { ChatThread } from "./chat-thread";
 
 /** Pages without the button: the sign-in page, and the chat page itself (spec 3 §8). */
@@ -50,8 +51,8 @@ export function ChatLauncher({ askAllowed }: { askAllowed: boolean }) {
     // open the box is still disabled while it loads, and the thread itself focuses it once it is ready.
     panel.current?.querySelector<HTMLTextAreaElement>("textarea:not(:disabled)")?.focus();
     const onKey = (event: KeyboardEvent) => {
-      // Escape also cancels a Thai (or other) composition: that one is not for the panel.
-      if (event.key === "Escape" && !event.isComposing) setOpen(false);
+      // Escape also cancels a Thai (or other) composition: that one is not for the panel (see closesOnKey).
+      if (closesOnKey(event)) setOpen(false);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);

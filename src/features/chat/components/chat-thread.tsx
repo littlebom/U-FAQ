@@ -6,7 +6,7 @@ import { SendHorizontal, ThumbsDown, ThumbsUp } from "lucide-react";
 import { BTN_PRIMARY, BTN_SECONDARY, FOCUS_RING } from "@/shared/components/ui";
 import { putAskTitle } from "@/shared/lib/ask-handoff";
 import { useLocale, useT } from "@/shared/lib/i18n/client";
-import { focusOnReady } from "../_internal/client/rules";
+import { focusOnReady, isTypingField } from "../_internal/client/rules";
 import { canRetry } from "../_internal/client/state";
 import { MESSAGE_MAX_CHARS } from "../_internal/constants";
 import type { ConversationView, TurnView } from "../_internal/types";
@@ -113,13 +113,14 @@ export function ChatThreadView({ chat, askAllowed, variant }: { chat: Chat; askA
   }, [state.turns.length, state.pending, state.problem]);
 
   // The message box takes the focus when something can be typed again (see focusOnReady), but never from a link or
-  // a mark button the person moved to inside the thread. A box in a closed (hidden) panel cannot take it.
+  // a mark button the person moved to inside the thread, nor from a field of the page they are typing in (the panel is
+  // not modal). A box in a closed (hidden) panel cannot take it.
   useEffect(() => {
     const before = phaseBefore.current;
     phaseBefore.current = state.phase;
     if (!focusOnReady(variant, before, state.phase)) return;
     const active = document.activeElement;
-    if (active && active !== input.current && root.current?.contains(active)) return;
+    if (active && active !== input.current && (root.current?.contains(active) || isTypingField(active as HTMLElement))) return;
     input.current?.focus();
   }, [state.phase, variant]);
 
