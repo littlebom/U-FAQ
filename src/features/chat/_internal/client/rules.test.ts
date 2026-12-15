@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterLoad, closesOnKey, focusOnReady, isTypingField, revertsMark, scrollsPage } from "./rules";
+import { afterLoad, closesOnKey, closesOnLinkClick, focusOnReady, isTypingField, revertsMark, scrollsPage } from "./rules";
 
 const ID = "0b0f6f0e-0000-4000-8000-000000000001";
 const view = { id: ID, locale: "th" as const, turns: [], full: true };
@@ -91,5 +91,29 @@ describe("the chat page scrolls to the newest message", () => {
     expect(scrollsPage("loading", "ready")).toBe(false);
     expect(scrollsPage("loading", "loading")).toBe(false);
     expect(scrollsPage("ready", "ready")).toBe(false);
+  });
+});
+
+describe("a link inside the panel closes it", () => {
+  const plain = { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false };
+
+  it("closes on a plain primary click of a link that opens in the same tab", () => {
+    expect(closesOnLinkClick(plain, { target: "" })).toBe(true);
+    expect(closesOnLinkClick(plain, { target: "_self" })).toBe(true);
+  });
+
+  it("closes even though next/link has already prevented the default navigation", () => {
+    // The rule does not look at defaultPrevented: next/link prevents it on every plain local click.
+    expect(closesOnLinkClick({ ...plain, defaultPrevented: true } as typeof plain, { target: "" })).toBe(true);
+  });
+
+  it("stays open for a click that opens another tab or window", () => {
+    for (const key of ["metaKey", "ctrlKey", "shiftKey", "altKey"] as const) expect(closesOnLinkClick({ ...plain, [key]: true }, { target: "" })).toBe(false);
+    expect(closesOnLinkClick({ ...plain, button: 1 }, { target: "" })).toBe(false);
+    expect(closesOnLinkClick(plain, { target: "_blank" })).toBe(false);
+  });
+
+  it("stays open for a click outside a link", () => {
+    expect(closesOnLinkClick(plain, null)).toBe(false);
   });
 });

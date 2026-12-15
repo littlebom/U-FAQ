@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { Maximize2, MessageCircle, X } from "lucide-react";
 import { FOCUS_RING } from "@/shared/components/ui";
 import { useLocale, useT } from "@/shared/lib/i18n/client";
-import { closesOnKey } from "../_internal/client/rules";
+import { closesOnKey, closesOnLinkClick } from "../_internal/client/rules";
 import { ChatThread } from "./chat-thread";
 
 /** Pages without the button: the sign-in page, and the chat page itself (spec 3 §8). */
@@ -32,10 +32,10 @@ export function ChatLauncher({ askAllowed }: { askAllowed: boolean }) {
   const panel = useRef<HTMLDivElement>(null);
 
   // A link inside the panel (a source, the ask form, the full page) changes the page: the panel closes. A click that
-  // opens the link in another tab or window leaves it open.
+  // opens the link in another tab or window leaves it open (see closesOnLinkClick).
   const closeOnLink = (event: MouseEvent<HTMLDivElement>) => {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    if (event.target instanceof Element && event.target.closest("a[href]")) setOpen(false);
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+    if (closesOnLinkClick(event, link)) setOpen(false);
   };
 
   // After the panel closed (Escape, the close button, a link), the focus goes back to the round button. This runs

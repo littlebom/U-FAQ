@@ -50,6 +50,20 @@ export function closesOnKey(event: { key: string; isComposing: boolean; keyCode:
 }
 
 /**
+ * Whether a click inside the panel closes it: a plain primary click (no modifier key) on a link (`link`: the closest
+ * `<a href>`, null outside one) that opens in the same tab. A modified or middle click, or a `_blank` link, opens
+ * another tab and leaves the panel open. `defaultPrevented` is not looked at: next/link prevents the default of every
+ * plain local click before the click reaches the panel.
+ */
+export function closesOnLinkClick(
+  click: { button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean },
+  link: { target: string } | null,
+): boolean {
+  if (!link || click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return false;
+  return link.target === "" || link.target === "_self";
+}
+
+/**
  * Whether the chat page scrolls to the newest message when the phase changes: after a send and when its answer or
  * refusal arrives, never when the page opens (so its header is not cut off).
  */
