@@ -17,6 +17,7 @@ export const MESSAGES: Record<string, Message> = {
   "admin.nav.portal": { th: "ดูหน้าเว็บไซต์", en: "View the website" },
   "admin.nav.aiDrafts": { th: "ร่างคำแปล AI รอตรวจ {n} รายการ", en: "{n} AI drafts to review" },
   "admin.nav.questions": { th: "คำถาม", en: "Questions" },
+  "admin.nav.chat": { th: "Chatbot", en: "Chatbot" },
   "admin.nav.questionsWaiting": { th: "{n} คำถามรอคุณดำเนินการ", en: "{n} questions waiting for you" },
   "admin.tools.label": { th: "ธีม ภาษา และบัญชี", en: "Theme, language and account" },
   "admin.menu.open": { th: "เปิดเมนู", en: "Open the menu" },

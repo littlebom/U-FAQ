@@ -8,4 +8,20 @@ export { noStore } from "./_internal/no-store";
 export { feedbackInput, messageInput, pageInput, type MessageInput } from "./_internal/validation";
 export { openChat, sendMessage, type Caller } from "./_internal/answer.service";
 export { deleteMyConversation, getChatStatus, getConversation, listMyConversations, setFeedback } from "./_internal/conversation.service";
-export type { ChatFeedback, ChatOutcome, ConversationView, MyConversation, MyConversationPage, SendResult, TurnSourceView, TurnView } from "./_internal/types";
+export type {
+  ChatFeedback,
+  ChatOutcome,
+  ConversationView,
+  MyConversation,
+  MyConversationPage,
+  SendResult,
+  StaffConversationRow,
+  StaffConversationView,
+  StaffTurnView,
+  TurnSourceView,
+  TurnView,
+  UnansweredRow,
+} from "./_internal/types";
+export { ADMIN_CHAT_PAGE_SIZE, CHAT_FLAGS, conversationsQuery, dayRange, unansweredQuery, type ChatFlag } from "./_internal/admin-query";
+export { getConversationForStaff, listConversations, listUnanswered } from "./_internal/admin.service";
+export { StaffTurn } from "./components/admin/staff-turn";

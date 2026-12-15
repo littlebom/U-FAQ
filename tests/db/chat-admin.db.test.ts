@@ -1,0 +1,136 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("better-auth/next-js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("better-auth/next-js")>()),
+  nextCookies: () => ({ id: "next-cookies" }),
+}));
+
+import { GET as conversationRoute } from "@/app/api/v1/admin/chat/conversations/[id]/route";
+import { GET as conversationsRoute } from "@/app/api/v1/admin/chat/conversations/route";
+import { GET as unansweredRoute } from "@/app/api/v1/admin/chat/unanswered/route";
+import { getConversationForStaff, listConversations, listUnanswered } from "@/features/chat/server";
+import { prisma } from "@/shared/lib/infra/prisma";
+import { apiRequest, ctx, resetContent, signedIn } from "./content-helpers";
+
+const BASE_API = "/api/v1/admin/chat";
+const MISSING = "0b0f6f0e-0000-4000-8000-00000000dead";
+const at = (iso: string) => new Date(iso);
+const body = async <T>(res: Response) => (await res.json()) as { data: T; meta?: { total: number; page: number; perPage: number; totalPages: number } };
+
+const conversation = (data: Record<string, unknown> = {}) => prisma.chatConversation.create({ data: { locale: "th", tokenHash: "a".repeat(64), ...data } as never });
+const turn = (conversationId: string, data: Record<string, unknown> = {}) =>
+  prisma.chatTurn.create({ data: { conversationId, question: "ลงทะเบียนอย่างไร", outcome: "ANSWERED", answer: "ทำที่เว็บทะเบียน", ...data } as never });
+
+beforeEach(resetContent);
+afterAll(() => prisma.$disconnect());
+
+describe("listUnanswered (spec 3 §9)", () => {
+  it("lists NO_ANSWER turns, newest first, by what was searched, within the Bangkok days asked for", async () => {
+    const c = await conversation({ locale: "en" });
+    await turn(c.id);
+    await turn(c.id, { outcome: "ERROR", answer: null });
+    const older = await turn(c.id, { outcome: "NO_ANSWER", answer: null, question: "แล้วที่จอดรถล่ะ", standaloneQuery: "ที่จอดรถนิสิตอยู่ที่ไหน", createdAt: at("2026-12-01T16:59:00Z") });
+    const newer = await turn(c.id, { outcome: "NO_ANSWER", answer: null, question: "หอพักเปิดเมื่อไร", standaloneQuery: null, createdAt: at("2026-12-01T17:01:00Z") });
+
+    const all = await listUnanswered({ page: 1 });
+    expect(all.meta).toEqual({ page: 1, perPage: 50, total: 2, totalPages: 1 });
+    expect(all.data).toEqual([
+      { turnId: newer.id, conversationId: c.id, query: "หอพักเปิดเมื่อไร", locale: "en", createdAt: "2026-12-01T17:01:00.000Z" },
+      { turnId: older.id, conversationId: c.id, query: "ที่จอดรถนิสิตอยู่ที่ไหน", locale: "en", createdAt: "2026-12-01T16:59:00.000Z" },
+    ]);
+    // 17:00Z is midnight in Bangkok: the first row is 1 December there, the second 2 December.
+    expect((await listUnanswered({ page: 1, from: "2026-12-02" })).data.map((row) => row.turnId)).toEqual([newer.id]);
+    expect((await listUnanswered({ page: 1, to: "2026-12-01" })).data.map((row) => row.turnId)).toEqual([older.id]);
+    expect((await listUnanswered({ page: 2 })).data).toEqual([]);
+  });
+});
+
+describe("listConversations and getConversationForStaff (spec 3 §9)", () => {
+  it("lists every conversation, newest message first, with its first question, its size and its flags", async () => {
+    const owner = await prisma.user.create({ data: { email: "owner@example.com", name: "owner", emailVerified: true } });
+    const quiet = await conversation({ lastMessageAt: at("2026-12-10T03:00:00Z") });
+    await turn(quiet.id, { question: "ค่าเทอมเท่าไร", feedback: "UP" });
+    const noisy = await conversation({ userId: owner.id, tokenHash: null, locale: "en", lastMessageAt: at("2026-12-12T03:00:00Z") });
+    await turn(noisy.id, { question: "How do I register?", createdAt: at("2026-12-12T01:00:00Z"), feedback: "DOWN" });
+    await turn(noisy.id, { outcome: "NO_ANSWER", answer: null, createdAt: at("2026-12-12T02:00:00Z") });
+    await turn(noisy.id, { outcome: "ERROR", answer: null, createdAt: at("2026-12-12T03:00:00Z") });
+
+    const list = await listConversations({ page: 1 });
+    expect(list.meta.total).toBe(2);
+    expect(list.data).toEqual([
+      { id: noisy.id, title: "How do I register?", turns: 3, locale: "en", lastMessageAt: "2026-12-12T03:00:00.000Z", flags: { down: true, noAnswer: true, error: true } },
+      { id: quiet.id, title: "ค่าเทอมเท่าไร", turns: 1, locale: "th", lastMessageAt: "2026-12-10T03:00:00.000Z", flags: { down: false, noAnswer: false, error: false } },
+    ]);
+    for (const flag of ["down", "noAnswer", "error"] as const) expect((await listConversations({ page: 1, flag })).data.map((row) => row.id), flag).toEqual([noisy.id]);
+    expect(JSON.stringify(list)).not.toMatch(/userId|tokenHash|owner@example|"owner"/);
+  });
+
+  it("shows a conversation turn by turn with what was searched, and never whose it is", async () => {
+    const owner = await prisma.user.create({ data: { email: "owner@example.com", name: "owner", emailVerified: true } });
+    const c = await conversation({ userId: owner.id, tokenHash: null });
+    const first = await turn(c.id, { standaloneQuery: "ลงทะเบียนเรียนอย่างไร", createdAt: at("2026-12-12T01:00:00Z"), feedback: "DOWN" });
+    await prisma.chatTurnSource.create({ data: { turnId: first.id, articleId: (await prisma.article.create({ data: { createdById: owner.id } })).id, locale: "th", title: "การลงทะเบียนเรียน", position: 1 } });
+    await turn(c.id, { outcome: "NO_ANSWER", answer: null, question: "ที่จอดรถ", createdAt: at("2026-12-12T02:00:00Z") });
+
+    const view = (await getConversationForStaff(c.id))!;
+    expect(view).toMatchObject({ id: c.id, locale: "th" });
+    expect(view.turns.map((t) => [t.question, t.outcome, t.standaloneQuery, t.feedback])).toEqual([
+      ["ลงทะเบียนอย่างไร", "ANSWERED", "ลงทะเบียนเรียนอย่างไร", "DOWN"],
+      ["ที่จอดรถ", "NO_ANSWER", null, null],
+    ]);
+    // The article of the source has no published translation: the title stays, the link does not.
+    expect(view.turns[0].sources).toEqual([{ title: "การลงทะเบียนเรียน", url: null }]);
+    expect(JSON.stringify(view)).not.toMatch(/userId|tokenHash|owner@example|"owner"/);
+    expect(await getConversationForStaff(MISSING)).toBeNull();
+    expect(await getConversationForStaff("not-an-id")).toBeNull();
+  });
+});
+
+describe("GET /api/v1/admin/chat/* (spec 3 §2, §11)", () => {
+  const routes = (id: string) =>
+    [
+      ["unanswered", (cookie?: string) => unansweredRoute(apiRequest("GET", `${BASE_API}/unanswered`, { cookie }))],
+      ["conversations", (cookie?: string) => conversationsRoute(apiRequest("GET", `${BASE_API}/conversations`, { cookie }))],
+      ["conversation", (cookie?: string) => conversationRoute(apiRequest("GET", `${BASE_API}/conversations/${id}`, { cookie }), ctx({ id }))],
+    ] as const;
+
+  it("answers 401 without a session and 403 to USER and STAFF, never cached", async () => {
+    const c = await conversation();
+    await turn(c.id);
+    // signedIn creates <role>@example.com: one account per role for the whole test.
+    const cookies = { USER: (await signedIn("USER")).cookie, STAFF: (await signedIn("STAFF")).cookie };
+    for (const [name, call] of routes(c.id)) {
+      const anonymous = await call();
+      expect(anonymous.status, name).toBe(401);
+      expect(anonymous.headers.get("cache-control"), name).toBe("no-store");
+      for (const role of ["USER", "STAFF"] as const) {
+        const res = await call(cookies[role]);
+        expect(res.status, `${name} ${role}`).toBe(403);
+        expect(res.headers.get("cache-control"), `${name} ${role}`).toBe("no-store");
+      }
+    }
+  });
+
+  it("answers SUPERVISOR and ADMIN, with the shapes of the services and no owner, never cached", async () => {
+    const c = await conversation();
+    await turn(c.id, { outcome: "NO_ANSWER", answer: null });
+    for (const role of ["SUPERVISOR", "ADMIN"] as const) {
+      const { cookie } = await signedIn(role);
+      const [unanswered, conversations, one] = await Promise.all(routes(c.id).map(([, call]) => call(cookie)));
+      expect([unanswered.status, conversations.status, one.status]).toEqual([200, 200, 200]);
+      expect([unanswered, conversations, one].map((res) => res.headers.get("cache-control"))).toEqual(["no-store", "no-store", "no-store"]);
+      expect((await body<unknown[]>(unanswered)).meta).toMatchObject({ total: 1, perPage: 50 });
+      expect((await body<Array<{ id: string }>>(conversations)).data[0].id).toBe(c.id);
+      const view = await body<{ id: string; turns: unknown[] }>(one);
+      expect(view.data.turns).toHaveLength(1);
+      expect(JSON.stringify(view)).not.toMatch(/userId|tokenHash/);
+    }
+  });
+
+  it("answers 404 for a conversation that does not exist, also to an ADMIN, never cached", async () => {
+    const { cookie } = await signedIn("ADMIN");
+    const res = await conversationRoute(apiRequest("GET", `${BASE_API}/conversations/${MISSING}`, { cookie }), ctx({ id: MISSING }));
+    expect(res.status).toBe(404);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+});

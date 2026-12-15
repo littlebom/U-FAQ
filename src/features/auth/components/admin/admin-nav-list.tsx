@@ -3,7 +3,7 @@
 import { useId } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ExternalLink, FileText, Folder, LayoutDashboard, MessageCircleQuestion, Settings, Users, type LucideIcon } from "lucide-react";
+import { ExternalLink, FileText, Folder, LayoutDashboard, MessageCircleQuestion, MessagesSquare, Settings, Users, type LucideIcon } from "lucide-react";
 import { FOCUS_RING } from "@/shared/components/ui";
 import { useLocale, useT } from "@/shared/lib/i18n/client";
 import { badgeText, isCurrentNav, navGroupsFor, type AdminNavIcon } from "../../_internal/admin-nav";
@@ -13,6 +13,7 @@ const ICONS: Record<AdminNavIcon, LucideIcon> = {
   overview: LayoutDashboard,
   articles: FileText,
   questions: MessageCircleQuestion,
+  chat: MessagesSquare,
   categories: Folder,
   users: Users,
   settings: Settings,
