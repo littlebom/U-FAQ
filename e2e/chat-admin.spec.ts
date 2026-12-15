@@ -23,6 +23,9 @@ async function asAdmin<T>(browser: Browser, work: (page: Page) => Promise<T>): P
 /** The digits of `stamp` as the letters a to j: the fake embedding matches by trigram, digits included. */
 const lettersOf = (stamp: number) => String(stamp).replace(/\d/g, (digit) => "abcdefghij"[Number(digit)]);
 
+/** A number of the admin home as the card shows it (th-TH digits with thousands separators). */
+const numberOf = (text: string | null) => Number((text ?? "").replace(/[^\d]/g, ""));
+
 /** The answer of POST /api/v1/public/chat/messages, which must be a question the articles do not cover. */
 async function unanswered(response: APIResponse): Promise<Sent["data"]> {
   expect(response.status()).toBe(201);
@@ -61,25 +64,42 @@ test.describe.serial("the chatbot's admin side", () => {
     const question = `zzzz qqqq ${lettersOf(Date.now())}`;
     const ownedQuestion = `${question} wwww`;
 
-    // A visitor who is not signed in asks something no article covers.
-    const visitor = await browser.newContext();
-    const asked = await unanswered(await visitor.request.post(MESSAGES, { data: { locale: "th", message: question }, headers: { origin: E2E_ENV.APP_URL } }));
-    await visitor.close();
-
+    let asked: Sent["data"];
+    let owned: Sent["data"];
     const adminContext = await browser.newContext();
-    const admin = await adminContext.newPage();
-    await signInAsAdmin(admin);
-    await makeSupervisor(admin);
-    await lowerStaffAccount(admin);
-    // A signed-in person asks too: their conversation is tied to their account, which no staff screen names.
-    const owned = await unanswered(await admin.request.post(MESSAGES, { data: { locale: "th", message: ownedQuestion }, headers: { origin: E2E_ENV.APP_URL } }));
-    // The admin home counts them.
-    await admin.goto("/admin");
-    await expect(admin.getByTestId("dash-chat")).toBeVisible();
-    await expect(admin.getByTestId("dash-chat-noAnswer")).not.toHaveText("0");
-    await adminContext.close();
+    try {
+      const admin = await adminContext.newPage();
+      await signInAsAdmin(admin);
+      await makeSupervisor(admin);
+      await lowerStaffAccount(admin);
+      // The admin home's unanswered number before: the chatbot is on, so the card shows even before any question.
+      const noAnswer = admin.getByTestId("dash-chat-noAnswer");
+      await expect(admin.getByTestId("dash-chat")).toBeVisible();
+      const before = numberOf(await noAnswer.textContent());
+
+      // A visitor who is not signed in asks something no article covers.
+      const visitor = await browser.newContext();
+      try {
+        asked = await unanswered(await visitor.request.post(MESSAGES, { data: { locale: "th", message: question }, headers: { origin: E2E_ENV.APP_URL } }));
+      } finally {
+        await visitor.close();
+      }
+      // A signed-in person asks too: their conversation is tied to their account, which no staff screen names.
+      owned = await unanswered(await admin.request.post(MESSAGES, { data: { locale: "th", message: ownedQuestion }, headers: { origin: E2E_ENV.APP_URL } }));
+
+      // The admin home counts both, and the number opens the list it counts.
+      await admin.reload();
+      await expect(admin.getByTestId("dash-chat")).toBeVisible();
+      expect(numberOf(await noAnswer.textContent())).toBe(before + 2);
+      await noAnswer.click();
+      await expect(admin).toHaveURL(/\/admin\/chat\?tab=unanswered&from=\d{4}-\d{2}-\d{2}$/);
+      await expect(admin.getByTestId("achat-unanswered").getByRole("cell", { name: question, exact: true })).toBeVisible();
+    } finally {
+      await adminContext.close();
+    }
 
     await signIn(page, E2E_SUPERVISOR, "/admin");
+    await expect(page.getByTestId("dash-chat")).toBeVisible();
     await page.getByRole("link", { name: "Chatbot", exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/chat/);
     const table = page.getByTestId("achat-unanswered");
@@ -117,22 +137,34 @@ test.describe.serial("the chatbot's admin side", () => {
     await expect(page.getByTestId("achat-conversations").getByRole("link", { name: question, exact: true })).toBeVisible();
     await expect(page.getByTestId("achat-conversations").getByRole("link", { name: ownedQuestion, exact: true })).toBeVisible();
 
+    // A page beyond the last goes to the last page that exists, with the tab and its filters kept.
+    await page.goto("/admin/chat?tab=conversations&flag=noAnswer&page=99");
+    await expect(page).toHaveURL((url) => url.pathname === "/admin/chat" && url.searchParams.get("tab") === "conversations" && url.searchParams.get("flag") === "noAnswer" && url.searchParams.get("page") !== "99");
+    await expect(page.getByTestId("achat-conversations")).toBeVisible();
+    const today = new Date(Date.now() + 7 * 60 * 60_000).toISOString().slice(0, 10); // the Bangkok day
+    await page.goto(`/admin/chat?tab=unanswered&from=${today}&page=99`);
+    await expect(page).toHaveURL((url) => url.pathname === "/admin/chat" && url.searchParams.get("tab") === "unanswered" && url.searchParams.get("from") === today && url.searchParams.get("page") !== "99");
+    await expect(page.getByTestId("achat-unanswered").getByRole("cell", { name: question, exact: true })).toBeVisible();
+
     // A member of staff has no menu entry, no card and no page: not the list, a conversation, the draft or the API.
     const staffContext = await browser.newContext();
-    const staff = await staffContext.newPage();
-    await signIn(staff, E2E_STAFF, "/admin");
-    await expect(staff.getByRole("heading", { level: 1 }).first()).toBeVisible();
-    await expect(staff.getByRole("link", { name: "Chatbot", exact: true })).toHaveCount(0);
-    await expect(staff.getByTestId("dash-chat")).toHaveCount(0);
-    for (const path of ["/admin/chat", `/admin/chat/${asked.conversationId}`, `/admin/articles/new?fromChat=${asked.turn.id}`]) {
-      const refused = await staff.goto(path);
-      expect(refused?.status(), path).toBe(403);
-      await expect(staff.getByTestId("admin-forbidden")).toBeVisible();
-      await expect(staff.locator("body")).not.toContainText(question);
+    try {
+      const staff = await staffContext.newPage();
+      await signIn(staff, E2E_STAFF, "/admin");
+      await expect(staff.getByRole("heading", { level: 1 }).first()).toBeVisible();
+      await expect(staff.getByRole("link", { name: "Chatbot", exact: true })).toHaveCount(0);
+      await expect(staff.getByTestId("dash-chat")).toHaveCount(0);
+      for (const path of ["/admin/chat", `/admin/chat/${asked.conversationId}`, `/admin/articles/new?fromChat=${asked.turn.id}`]) {
+        const refused = await staff.goto(path);
+        expect(refused?.status(), path).toBe(403);
+        await expect(staff.getByTestId("admin-forbidden")).toBeVisible();
+        await expect(staff.locator("body")).not.toContainText(question);
+      }
+      expect((await staff.request.get("/api/v1/admin/chat/conversations")).status()).toBe(403);
+      expect((await staff.request.get("/api/v1/admin/chat/unanswered")).status()).toBe(403);
+      expect((await staff.request.get(`/api/v1/admin/chat/conversations/${asked.conversationId}`)).status()).toBe(403);
+    } finally {
+      await staffContext.close();
     }
-    expect((await staff.request.get("/api/v1/admin/chat/conversations")).status()).toBe(403);
-    expect((await staff.request.get("/api/v1/admin/chat/unanswered")).status()).toBe(403);
-    expect((await staff.request.get(`/api/v1/admin/chat/conversations/${asked.conversationId}`)).status()).toBe(403);
-    await staffContext.close();
   });
 });
