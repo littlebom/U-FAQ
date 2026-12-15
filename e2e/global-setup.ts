@@ -69,6 +69,12 @@ const WARM_UP_PATHS = [
   "/api/v1/public/chat/status",
   "/api/v1/public/chat/messages",
   "/api/v1/account/chat/conversations",
+  "/admin/chat",
+  "/admin/chat/00000000-0000-0000-0000-000000000000",
+  "/admin/articles/new?fromChat=00000000-0000-0000-0000-000000000000",
+  "/api/v1/admin/chat/conversations",
+  "/api/v1/admin/chat/unanswered",
+  "/api/v1/admin/chat/conversations/00000000-0000-0000-0000-000000000000",
 ];
 
 /** Request each route once, one at a time; the answer and any error are ignored. Playwright starts webServer before globalSetup. */

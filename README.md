@@ -80,7 +80,8 @@ does not know it. Never copy that line into a migration.
 
 Every `/admin` page sits in one frame: a floating top bar (theme, language, who is signed in, sign-out) and a side
 menu. Below 1024px the menu opens from the menu button as a dialog. The language button shows the code of the other
-language ("EN" / "TH"), here and in the Portal; screen readers hear the full name. "ผู้ใช้" and "ตั้งค่า" show for an admin only. The
+language ("EN" / "TH"), here and in the Portal; screen readers hear the full name. "ผู้ใช้" and "ตั้งค่า" show for an admin only, "Chatbot" (`/admin/chat`, see
+"Chatbot") for a supervisor or an admin. The
 number beside "บทความ" counts AI translation drafts that no person has saved yet.
 
 `/admin` is the overview. Every number is read from the database when the page loads; nothing is cached.
@@ -96,6 +97,8 @@ number beside "บทความ" counts AI translation drafts that no person h
 - **การใช้ AI 30 วันล่าสุด:** calls per day by feature, from the `ai_usage` table. A day is a Bangkok day (the database
   session is UTC). Embedding calls report no tokens, so token totals are translation only.
 - **ผู้ใช้:** counts per role and closed accounts, for an admin only. No name or email is shown.
+- **Chatbot:** for a supervisor or an admin: questions today against the daily budget, the share answered and the
+  number unanswered in the last 7 days; the last two open `/admin/chat` (see "Chatbot").
 
 The chart is plain SVG; the project has no chart package. If the numbers cannot be read, the page says so and the
 rest of the admin area keeps working.
@@ -219,6 +222,98 @@ What the question system stores about a person, for the privacy policy an admin 
   their history. An article already made from one of those questions stays: it holds only the subject and the answer,
   as staff saved them.
 
+## Chatbot
+
+An assistant in the Portal that answers only from published articles (spec 3). A floating button opens it on every
+Portal page except the sign-in page and the chat page itself; `/th/chat` and `/en/chat` show it as a full page. Each
+question gets one whole answer, shown only after the server has checked that it cites a passage it was given. The
+answer is plain text, with the cited articles as links under it.
+
+Before switching it on (`/admin/settings`, card "Chatbot", ADMIN only; it is off by default):
+
+- `AI_PROVIDER=gemini` with `GEMINI_API_KEY` set (see "AI provider"). With `fake` it answers `[fake] …`; tests and
+  E2E use `fake`.
+- The worker must be running (`npm run worker`): it indexes the articles the chatbot searches, and it deletes old
+  conversations.
+- Redis must be reachable: without it every question is refused (503 `LIMIT_UNAVAILABLE`).
+- The privacy policy must say that messages are sent to the AI provider (Google Gemini) and kept for 90 days.
+- Behind a proxy, set `CLIENT_IP_HEADER` or `TRUSTED_PROXIES` as in "Production: client IP and rate limits": without
+  a trusted client address, every visitor who is not signed in shares one hourly counter.
+
+Limits (`src/features/chat/_internal/constants.ts`, except the daily budget):
+
+- 500 characters a message.
+- 20 questions a conversation (a question that ended in an error does not count); then the person starts a new conversation.
+- 20 questions an hour per client address for someone who is not signed in (everyone behind one campus NAT shares
+  it), and 40 an hour per account.
+- The daily budget of the settings card (default 2,000): every question since midnight in Bangkok, whatever came of
+  it. Past it, 503 `CHAT_BUDGET_REACHED` until the next day.
+- 30 seconds a question.
+
+"20 a conversation" and "the daily budget" are checked before the answer is made, so questions sent at the same moment
+can pass them by a few: they are soft caps.
+
+What it stores:
+
+- `chat_conversations`: the language and the times; the account for a signed-in person.
+- `chat_turns`: the question, the rewritten search question, the outcome (`ANSWERED`, `NO_ANSWER`, `ERROR`), the
+  answer, and the 👍/👎 mark.
+- `chat_turn_sources`: the cited article and its title at that time.
+- No IP address and no user agent. A conversation of someone who is not signed in is tied to a random token kept in
+  the tab's `sessionStorage` (only its SHA-256 is stored): closing the tab ends it. A signed-in person's conversation
+  is tied to the account and listed at `/th/chat`, `/en/chat`.
+
+Deletion:
+
+- 90 days after the conversation's last message, by the worker's daily job `sweep-chat-conversations` (also run when
+  the worker starts).
+- At once by its owner: a signed-in person deletes a conversation from their list
+  (`DELETE /api/v1/account/chat/conversations/<id>`).
+- With the account: deleting an account deletes its conversations.
+- A deleted article takes its citations with it; the stored answer stays. An article no longer published is still
+  named, without a link.
+
+Who reads it: `/admin/chat`, the menu entry "Chatbot", for SUPERVISOR and ADMIN only (staff get HTTP 403, also for
+`/admin/chat/<id>` and the admin API). Two tabs:
+
+- "คำถามที่ตอบไม่ได้": the questions the chatbot found nothing for, newest first, 50 a page, with the searched text,
+  the language and the time, filtered by date. Each row opens its conversation, and "เขียนบทความ" opens
+  `/admin/articles/new?fromChat=<turnId>`: a new article with the question as its Thai title and a notice, saved as a
+  draft through the ordinary create route.
+- "บทสนทนา": every conversation, newest first, with its first question, its size, the language, the last message and
+  its flags; filter by 👎, no answer or error. A conversation opens read-only with every question, outcome, answer,
+  cited article and mark.
+
+No screen and no API says whose conversation it is. The admin home shows the card "Chatbot" (questions today against
+the budget, the share answered and the number unanswered in the last 7 days) to the same roles; the AI usage card has
+a `CHAT` row for everyone who sees it.
+
+The API:
+
+| Route | Who | Notes |
+|---|---|---|
+| `GET /api/v1/public/chat/status` | anyone | `{ enabled, available }`; no budget figures |
+| `POST /api/v1/public/chat/messages` | anyone | `{ conversationId?, locale, message }` → `{ conversationId, token?, turn }`; `token` only when a conversation of someone not signed in is created, sent back in `X-Chat-Token` |
+| `GET /api/v1/public/chat/conversations/<id>` | the owner | every turn, to reload the panel |
+| `PUT /api/v1/public/chat/turns/<id>/feedback` | the owner | `{ feedback: "UP" \| "DOWN" \| null }`, on an `ANSWERED` turn only |
+| `GET /api/v1/account/chat/conversations` | signed in | one's own list |
+| `DELETE /api/v1/account/chat/conversations/<id>` | signed in | deletes one's own conversation |
+| `GET /api/v1/admin/chat/unanswered`, `GET /api/v1/admin/chat/conversations`, `GET /api/v1/admin/chat/conversations/<id>` | SUPERVISOR, ADMIN | no owner in any answer |
+
+A turn is `{ id, question, outcome, answer, sources: [{ title, url | null }], feedback, createdAt }`. Errors: 422
+`VALIDATION_ERROR`, 404 `CHAT_DISABLED` (the chatbot is off), 404 `NOT_FOUND` (no such conversation, or not the
+caller's), 409 `CONVERSATION_FULL`, 409 `NOT_ANSWERED` (a mark on a turn without an answer), 429 `RATE_LIMITED` (with
+`Retry-After`), 503 `LIMIT_UNAVAILABLE` (the counter cannot be reached) and 503 `CHAT_BUDGET_REACHED`. The routes that
+write check the request's origin.
+
+Known limits:
+
+- An answer is grounded by citation, not proven: the server checks that the model cites a passage it was given, not
+  that the text follows from it. The notice "คำตอบอาจผิดได้" stays.
+- The model's output length is not capped at the provider: an answer over 4,000 characters is discarded as an error
+  after it was paid for.
+- There is no streaming: the answer appears whole.
+
 ## Content
 
 Staff (STAFF and ADMIN) manage content in the admin area:
@@ -232,7 +327,7 @@ Article HTML is sanitized when saved and again when shown (`src/features/article
 
 ## AI provider
 
-Search embeddings and translation drafts go through one provider, chosen by `AI_PROVIDER`:
+Search embeddings, translation drafts and the chatbot's answers go through one provider, chosen by `AI_PROVIDER`:
 
 - `fake`, the default outside production. It makes deterministic vectors from the text itself and uses no network. Development, tests and E2E use it.
 - `gemini`. It uses Google's `gemini-embedding-001` (768 dimensions) and the text model in `GEMINI_TEXT_MODEL` (default `gemini-4-hydrogen`). It needs `GEMINI_API_KEY`.
@@ -342,7 +437,8 @@ The Portal search (`/[locale]/search` and `GET /api/v1/public/search`) allows 30
 7. In `/admin/settings`: the site name, the contact email and the privacy policy. Until a policy is saved,
    `/th/privacy` says that none is published.
 8. Run the worker (`npm run worker`, or the `worker` container): email links, the search index and translation drafts
-   need it.
+   need it, and its daily jobs `sweep-unverified-questions` and `sweep-chat-conversations` delete expired questions and
+   conversations.
 9. `UPLOAD_DIR`: required. The app refuses to start in production without it. The compose file mounts the volume
    `uploads` at `/data/uploads` in `web` and `worker`; include it in backups.
 
