@@ -68,10 +68,13 @@ test.describe.serial("the chatbot in the Portal", () => {
   });
 
   test.afterAll(async ({ browser }) => {
-    await setChat(browser, false);
-    if (questionsBefore) {
-      const restore = questionsBefore;
-      await asAdmin(browser, (page) => adminApi(page, "put", QUESTION_SETTINGS, restore));
+    try {
+      await setChat(browser, false);
+    } finally {
+      if (questionsBefore) {
+        const restore = questionsBefore;
+        await asAdmin(browser, (page) => adminApi(page, "put", QUESTION_SETTINGS, restore));
+      }
     }
   });
 
@@ -97,6 +100,8 @@ test.describe.serial("the chatbot in the Portal", () => {
     await page.getByTestId("chat-launcher").click();
     const panel = page.getByTestId("chat-panel");
     await expect(panel).toContainText("คำตอบอาจผิดได้");
+    // From 640px up the panel sits beside the page and is not modal.
+    await expect(panel).not.toHaveAttribute("aria-modal");
 
     await ask(page, `ลงทะเบียนเรียน ${stamp}`);
     const answer = panel.getByTestId("chat-answer").first();
@@ -132,12 +137,34 @@ test.describe.serial("the chatbot in the Portal", () => {
     await expect(page.getByLabel("หัวข้อคำถาม")).toHaveValue(nonsense);
     await expect(page.getByTestId("chat-panel")).toBeHidden();
 
+    // The same hand-over from the panel on the ask page itself: the form is not mounted again, and still takes it.
+    await page.reload();
+    const subject = page.getByLabel("หัวข้อคำถาม");
+    await expect(subject).toHaveValue("");
+    await page.getByTestId("chat-launcher").click();
+    const again = `${nonsense} xxxx`;
+    await ask(page, again);
+    const noneHere = page.getByTestId("chat-panel").getByTestId("chat-no-answer").last();
+    await expect(noneHere).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("chat-panel").getByTestId("chat-no-answer")).toHaveCount(2);
+    await noneHere.getByRole("link", { name: "ส่งคำถามถึงเจ้าหน้าที่" }).click();
+    await expect(subject).toHaveValue(again);
+    await expect(page).toHaveURL(/\/th\/ask$/);
+    await expect(page.getByTestId("chat-panel")).toBeHidden();
+
     // The full page shows the same conversation and has no floating button; nor has the sign-in page.
     await page.goto("/th/chat");
     await expect(page.getByTestId("chat-launcher")).toHaveCount(0);
     await expect(page.getByTestId("chat-answer").first()).toContainText("[fake]");
     await expect(page.getByTestId("chat-no-answer").first()).toBeVisible();
     await expect(page.getByTestId("my-conversations")).toHaveCount(0);
+
+    // A new conversation can be started before the 20th question: the thread empties and the box is ready.
+    await page.getByRole("button", { name: "เริ่มบทสนทนาใหม่" }).click();
+    await expect(page.getByTestId("chat-answer")).toHaveCount(0);
+    await expect(page.getByTestId("chat-no-answer")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "เริ่มบทสนทนาใหม่" })).toHaveCount(0);
+    await expect(page.getByTestId("chat-input")).toBeEnabled();
     await page.goto("/th/login");
     await expect(page.getByTestId("chat-launcher")).toHaveCount(0);
   });
@@ -165,6 +192,16 @@ test.describe.serial("the chatbot in the Portal", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(`ลงทะเบียนเรียน ${stamp}`);
     await expect(page.getByTestId("chat-answer").first()).toContainText("[fake]");
 
+    // Starting over from the page of one conversation goes to the chat page: not an empty thread under the old heading.
+    await page.getByRole("button", { name: "เริ่มบทสนทนาใหม่" }).click();
+    await expect(page).toHaveURL(/\/th\/chat$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("ผู้ช่วยอัตโนมัติ");
+    await expect(page.getByTestId("chat-answer")).toHaveCount(0);
+    // Reopened, it is the tab's conversation again.
+    await list.getByRole("link", { name: `ลงทะเบียนเรียน ${stamp}` }).click();
+    await expect(page).toHaveURL(conversationUrl);
+    await expect(page.getByTestId("chat-answer").first()).toContainText("[fake]");
+
     // Deleting the conversation the thread shows: the row goes, and the thread starts over.
     await page.goto("/th/chat");
     await expect(page.getByTestId("chat-answer").first()).toContainText("[fake]");
@@ -182,5 +219,35 @@ test.describe.serial("the chatbot in the Portal", () => {
     await expect(visitor.getByTestId("chat-answer")).toHaveCount(0);
     expect((await visitor.goto("/th/chat/not-a-uuid"))?.status()).toBe(404);
     await visitorContext.close();
+  });
+
+  test("below 640px the panel covers the screen, is modal and keeps Tab inside", async ({ browser }) => {
+    await setChat(browser, true);
+    const context = await browser.newContext({ viewport: { width: 375, height: 740 }, isMobile: true, hasTouch: true });
+    try {
+      const page = await context.newPage();
+      await page.goto("/th");
+      await page.getByTestId("chat-launcher").click();
+      const panel = page.getByTestId("chat-panel");
+      await expect(panel).toHaveAttribute("aria-modal", "true");
+      const box = page.getByTestId("chat-input");
+      await expect(box).toBeFocused();
+      // The box's text is 16px on a touch screen, so the phone does not zoom the page when it takes the focus.
+      expect(await box.evaluate((element) => getComputedStyle(element).fontSize)).toBe("16px");
+      const focusInside = () => panel.evaluate((element) => element.contains(document.activeElement));
+      for (let step = 0; step < 8; step++) {
+        await page.keyboard.press("Tab");
+        expect(await focusInside(), `Tab ${step + 1}`).toBe(true);
+      }
+      for (let step = 0; step < 8; step++) {
+        await page.keyboard.press("Shift+Tab");
+        expect(await focusInside(), `Shift+Tab ${step + 1}`).toBe(true);
+      }
+      await page.keyboard.press("Escape");
+      await expect(panel).toBeHidden();
+      await expect(page.getByTestId("chat-launcher")).toBeFocused();
+    } finally {
+      await context.close();
+    }
   });
 });
