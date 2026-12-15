@@ -6,7 +6,8 @@ import { LOCALES, isLocale } from "@/shared/lib/i18n/config";
 import { I18nProvider } from "@/shared/lib/i18n/client";
 import { translate } from "@/shared/lib/i18n/translate";
 import { fontVariables } from "@/shared/lib/fonts";
-import { getSettings, siteNameOf } from "@/features/settings/server";
+import { ChatLauncher } from "@/features/chat";
+import { getChatSettings, getQuestionSettings, getSettings, siteNameOf } from "@/features/settings/server";
 import { ThemeProvider } from "@/shared/components/theme-provider";
 
 type Props = { children: React.ReactNode; params: Promise<{ locale: string }> };
@@ -35,6 +36,8 @@ export default async function LocaleLayout({ children, params }: Props) {
   // The site name comes from the settings table: render at request time, never at build time.
   await connection();
   const siteName = siteNameOf(await getSettings(), locale);
+  // Both never throw: a settings table that cannot be read means "off" and "closed".
+  const [{ chatEnabled }, { questionMode }] = await Promise.all([getChatSettings(), getQuestionSettings()]);
 
   return (
     <html lang={locale} data-palette="chula-pink" suppressHydrationWarning>
@@ -42,6 +45,7 @@ export default async function LocaleLayout({ children, params }: Props) {
         <ThemeProvider>
           <I18nProvider locale={locale} overrides={{ "site.name": siteName }}>
             {children}
+            {chatEnabled ? <ChatLauncher askAllowed={questionMode !== "CLOSED"} /> : null}
           </I18nProvider>
         </ThemeProvider>
       </body>
