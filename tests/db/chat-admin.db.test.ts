@@ -8,7 +8,8 @@ vi.mock("better-auth/next-js", async (importOriginal) => ({
 import { GET as conversationRoute } from "@/app/api/v1/admin/chat/conversations/[id]/route";
 import { GET as conversationsRoute } from "@/app/api/v1/admin/chat/conversations/route";
 import { GET as unansweredRoute } from "@/app/api/v1/admin/chat/unanswered/route";
-import { getConversationForStaff, listConversations, listUnanswered } from "@/features/chat/server";
+import { getChatDraftSource, getChatOverview, getConversationForStaff, listConversations, listUnanswered } from "@/features/chat/server";
+import { saveChatSettings } from "@/features/settings/server";
 import { prisma } from "@/shared/lib/infra/prisma";
 import { apiRequest, ctx, resetContent, signedIn } from "./content-helpers";
 
@@ -21,8 +22,14 @@ const conversation = (data: Record<string, unknown> = {}) => prisma.chatConversa
 const turn = (conversationId: string, data: Record<string, unknown> = {}) =>
   prisma.chatTurn.create({ data: { conversationId, question: "ลงทะเบียนอย่างไร", outcome: "ANSWERED", answer: "ทำที่เว็บทะเบียน", ...data } as never });
 
-beforeEach(resetContent);
-afterAll(() => prisma.$disconnect());
+beforeEach(async () => {
+  await resetContent();
+  await prisma.setting.deleteMany();
+});
+afterAll(async () => {
+  await prisma.setting.deleteMany();
+  await prisma.$disconnect();
+});
 
 describe("listUnanswered (spec 3 §9)", () => {
   it("lists NO_ANSWER turns, newest first, by what was searched, within the Bangkok days asked for", async () => {
@@ -157,5 +164,38 @@ describe("GET /api/v1/admin/chat/* (spec 3 §2, §11)", () => {
     const res = await conversationRoute(apiRequest("GET", `${BASE_API}/conversations/${MISSING}`, { cookie }), ctx({ id: MISSING }));
     expect(res.status).toBe(404);
     expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+});
+
+describe("getChatDraftSource (plan 3C decision 5)", () => {
+  it("gives the searched question of a NO_ANSWER turn as one line, and nothing for any other turn", async () => {
+    const c = await conversation();
+    const searched = await turn(c.id, { outcome: "NO_ANSWER", answer: null, question: "แล้วที่จอดรถล่ะ", standaloneQuery: "ที่จอดรถนิสิต  อยู่ที่ไหน" });
+    const asked = await turn(c.id, { outcome: "NO_ANSWER", answer: null, question: "หอพัก\nเปิดเมื่อไร", standaloneQuery: null });
+    const answered = await turn(c.id);
+    expect(await getChatDraftSource(searched.id)).toEqual({ turnId: searched.id, title: "ที่จอดรถนิสิต อยู่ที่ไหน" });
+    expect(await getChatDraftSource(asked.id)).toEqual({ turnId: asked.id, title: "หอพัก เปิดเมื่อไร" });
+    expect(await getChatDraftSource(answered.id)).toBeNull();
+    expect(await getChatDraftSource(MISSING)).toBeNull();
+    expect(await getChatDraftSource("not-an-id")).toBeNull();
+  });
+});
+
+describe("getChatOverview (spec 3 §9)", () => {
+  it("counts today against the budget and the last 7 days by outcome", async () => {
+    await saveChatSettings({ chatEnabled: true, chatDailyLimit: 500 });
+    const c = await conversation();
+    const daysAgo = (n: number) => new Date(Date.now() - n * 24 * 60 * 60_000);
+    await turn(c.id);
+    await turn(c.id, { outcome: "NO_ANSWER", answer: null });
+    await turn(c.id, { outcome: "ERROR", answer: null });
+    await turn(c.id, { createdAt: daysAgo(3) });
+    await turn(c.id, { outcome: "NO_ANSWER", answer: null, createdAt: daysAgo(6) });
+    await turn(c.id, { createdAt: daysAgo(8) });
+    expect(await getChatOverview()).toEqual({ enabled: true, today: 3, dailyLimit: 500, week: { total: 5, answered: 2, noAnswer: 2 } });
+  });
+
+  it("reads zeros when nothing was asked, with the default budget while the chatbot is off", async () => {
+    expect(await getChatOverview()).toEqual({ enabled: false, today: 0, dailyLimit: 2000, week: { total: 0, answered: 0, noAnswer: 0 } });
   });
 });

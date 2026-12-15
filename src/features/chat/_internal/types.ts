@@ -92,3 +92,13 @@ export interface StaffConversationView {
   lastMessageAt: string;
   turns: StaffTurnView[];
 }
+
+/** The numbers of the admin home's Chatbot card (spec 3 §9). */
+export interface ChatOverview {
+  enabled: boolean;
+  /** questions since midnight in Bangkok, whatever came of them */
+  today: number;
+  dailyLimit: number;
+  /** the last 7 days, by outcome (ERROR counts only in `total`) */
+  week: { total: number; answered: number; noAnswer: number };
+}

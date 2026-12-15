@@ -3,6 +3,7 @@ export { CHAT_TOKEN_HEADER, MESSAGE_MAX_CHARS, MY_CONVERSATIONS_PAGE_SIZE, TURNS
 export type {
   ChatFeedback,
   ChatOutcome,
+  ChatOverview,
   ConversationView,
   MyConversation,
   MyConversationPage,

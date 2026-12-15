@@ -127,4 +127,9 @@ export const MESSAGES: Record<string, Message> = {
   "achat.outcome.ERROR": { th: "ข้อผิดพลาด", en: "Error" },
   "achat.feedback.UP": { th: "ผู้ถามให้ 👍", en: "Marked 👍" },
   "achat.feedback.DOWN": { th: "ผู้ถามให้ 👎", en: "Marked 👎" },
+  "achat.card.title": { th: "Chatbot", en: "Chatbot" },
+  "achat.card.off": { th: "ปิดอยู่", en: "Switched off" },
+  "achat.card.today": { th: "คำถามวันนี้ / งบรายวัน", en: "Questions today / daily budget" },
+  "achat.card.answered": { th: "ตอบได้ใน 7 วัน", en: "Answered in 7 days" },
+  "achat.card.noAnswer": { th: "ตอบไม่ได้ใน 7 วัน", en: "Unanswered in 7 days" },
 };
