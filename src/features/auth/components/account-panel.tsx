@@ -32,8 +32,11 @@ async function patchAccount(body: { name?: string; locale?: Locale }): Promise<b
   }
 }
 
-/** Spec §9: name, language, sign out, delete account. Staff also get a link to /admin. */
-export function AccountPanel({ user, locale }: { user: AccountPanelUser; locale: Locale }) {
+/**
+ * Spec §9: name, language, sign out, delete account. Staff also get a link to /admin. `chat`: the chatbot is on, so the
+ * card to the person's conversations with it shows (spec 3 §8).
+ */
+export function AccountPanel({ user, locale, chat }: { user: AccountPanelUser; locale: Locale; chat: boolean }) {
   const t = useT();
   const [name, setName] = useState(user.name);
   const [nameState, setNameState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
@@ -153,6 +156,18 @@ export function AccountPanel({ user, locale }: { user: AccountPanelUser; locale:
           {t("account.questions.open")}
         </Link>
       </section>
+
+      {chat ? (
+        <section aria-labelledby="account-chat-title" className="flex flex-col gap-2 rounded-[12px] bg-soft px-4 py-4">
+          <h2 id="account-chat-title" className="text-body font-bold text-ink">
+            {t("account.chat.title")}
+          </h2>
+          <p className="text-body text-ink-2">{t("account.chat.body")}</p>
+          <Link href={`/${locale}/chat`} data-testid="account-chat" className={`${BUTTON} self-start bg-surface text-brand-ink`}>
+            {t("account.chat.open")}
+          </Link>
+        </section>
+      ) : null}
 
       <div className="flex flex-col gap-3 border-t border-line pt-5">
         {!confirming ? (

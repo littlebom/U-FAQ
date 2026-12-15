@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { ChatThread } from "@/features/chat";
+import { z } from "zod";
+import { getCurrentUser } from "@/features/auth/server";
+import { ChatThread, MyConversations } from "@/features/chat";
+import { listMyConversations } from "@/features/chat/server";
 import { getChatSettings, getQuestionSettings, getSettings, siteNameOf } from "@/features/settings/server";
 import { PortalFooter } from "@/shared/components/portal-footer";
 import { PortalHeader } from "@/shared/components/portal-header";
@@ -11,7 +14,8 @@ import { makeT, translate } from "@/shared/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ locale: string }> };
+type Props = { params: Promise<{ locale: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
+const pageParam = z.coerce.number().int().min(1).max(10_000).catch(1);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
@@ -19,12 +23,24 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `${translate(locale, "chat.page.title")} | ${siteNameOf(await getSettings(), locale)}`, robots: { index: false, follow: true } };
 }
 
-/** /[locale]/chat (spec 3 §8): the tab's conversation with the chatbot on a page of its own. 404 while the chatbot is off. */
-export default async function ChatPage({ params }: Props) {
+/**
+ * /[locale]/chat (spec 3 §8): the tab's conversation with the chatbot on a page of its own and, for a signed-in person,
+ * their conversations under it (?page=). 404 while the chatbot is off.
+ */
+export default async function ChatPage({ params, searchParams }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const [{ chatEnabled }, { questionMode }, settings] = await Promise.all([getChatSettings(), getQuestionSettings(), getSettings()]);
   if (!chatEnabled) notFound();
+  const user = await getCurrentUser();
+  const raw = (await searchParams).page;
+  const page = pageParam.parse(Array.isArray(raw) ? raw[0] : raw);
+  const mine = user ? await listMyConversations(user.id, page) : null;
+  // A page beyond the last (the last row of a page was deleted): go to the last page that exists.
+  if (mine && mine.items.length === 0 && mine.total > 0) {
+    const last = Math.ceil(mine.total / mine.pageSize);
+    redirect(last > 1 ? `/${locale}/chat?page=${last}` : `/${locale}/chat`);
+  }
   const t = makeT(locale);
 
   return (
@@ -44,6 +60,11 @@ export default async function ChatPage({ params }: Props) {
         <div className="mt-6 max-w-[800px]">
           <ChatThread askAllowed={questionMode !== "CLOSED"} variant="page" />
         </div>
+        {mine ? (
+          <div className="mt-10 max-w-[800px]">
+            <MyConversations page={mine} />
+          </div>
+        ) : null}
       </main>
       <PortalFooter locale={locale} contactEmail={settings.contactEmail} />
     </>
