@@ -95,10 +95,11 @@ number beside "บทความ" counts AI translation drafts that no person h
 - **ดัชนีค้นหา:** published translations by index state. "ทำดัชนีที่ล้มเหลวใหม่" calls
   `POST /api/v1/admin/articles/reindex-failed` (staff and admins; at most 500 translations per call).
 - **การใช้ AI 30 วันล่าสุด:** calls per day by feature, from the `ai_usage` table. A day is a Bangkok day (the database
-  session is UTC). Embedding calls report no tokens, so token totals are translation only.
+  session is UTC). Embedding calls report no tokens, so token totals are those of translation and the chatbot.
 - **ผู้ใช้:** counts per role and closed accounts, for an admin only. No name or email is shown.
 - **Chatbot:** for a supervisor or an admin: questions today against the daily budget, the share answered and the
-  number unanswered in the last 7 days; the last two open `/admin/chat` (see "Chatbot").
+  number unanswered in the last 7 days (today and the six Bangkok days before); the last two open `/admin/chat`, the
+  unanswered number on the list from that week's first day, so it shows the same total (see "Chatbot").
 
 The chart is plain SVG; the project has no chart package. If the numbers cannot be read, the page says so and the
 rest of the admin area keeps working.
@@ -236,7 +237,8 @@ Before switching it on (`/admin/settings`, card "Chatbot", ADMIN only; it is off
 - The worker must be running (`npm run worker`): it indexes the articles the chatbot searches, and it deletes old
   conversations.
 - Redis must be reachable: without it every question is refused (503 `LIMIT_UNAVAILABLE`).
-- The privacy policy must say that messages are sent to the AI provider (Google Gemini) and kept for 90 days.
+- The privacy policy must say that messages are sent to the AI provider (Google Gemini), that they are kept for 90
+  days, and that supervisors and admins can read conversations (never whose they are).
 - Behind a proxy, set `CLIENT_IP_HEADER` or `TRUSTED_PROXIES` as in "Production: client IP and rate limits": without
   a trusted client address, every visitor who is not signed in shares one hourly counter.
 
@@ -278,8 +280,9 @@ Who reads it: `/admin/chat`, the menu entry "Chatbot", for SUPERVISOR and ADMIN 
 
 - "คำถามที่ตอบไม่ได้": the questions the chatbot found nothing for, newest first, 50 a page, with the searched text,
   the language and the time, filtered by date. Each row opens its conversation, and "เขียนบทความ" opens
-  `/admin/articles/new?fromChat=<turnId>`: a new article with the question as its Thai title and a notice, saved as a
-  draft through the ordinary create route.
+  `/admin/articles/new?fromChat=<turnId>`: a new article with the question as its Thai title and a notice. The form
+  starts as a draft and saves through the ordinary create route, where the editor chooses the status: the title is the
+  asker's own words, so check it for personal data before saving or publishing.
 - "บทสนทนา": every conversation, newest first, with its first question, its size, the language, the last message and
   its flags; filter by 👎, no answer or error. A conversation opens read-only with every question, outcome, answer,
   cited article and mark.
