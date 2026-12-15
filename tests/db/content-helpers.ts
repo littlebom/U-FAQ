@@ -3,7 +3,7 @@ import { prisma } from "@/shared/lib/infra/prisma";
 import { BASE, authRequest, cookiesOf, createCredentialUser } from "./auth-helpers";
 
 const CONTENT_TABLES =
-  '"users", "sessions", "accounts", "verifications", "rate_limits", "question_events", "question_attachments", "questions", "article_chunks", "article_translations", "articles", "category_translations", "categories"';
+  '"chat_turn_sources", "chat_turns", "chat_conversations", "users", "sessions", "accounts", "verifications", "rate_limits", "question_events", "question_attachments", "questions", "article_chunks", "article_translations", "articles", "category_translations", "categories"';
 
 export async function resetContent(): Promise<void> {
   await prisma.$executeRawUnsafe(`TRUNCATE ${CONTENT_TABLES} CASCADE`);

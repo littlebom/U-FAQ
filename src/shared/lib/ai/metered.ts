@@ -1,7 +1,7 @@
 import type { AiProvider } from "./types";
 
 /** The AiFeature enum of prisma/schema.prisma, without importing the Prisma client. */
-export type AiFeatureName = "EMBED_DOCUMENT" | "EMBED_QUERY" | "TRANSLATE";
+export type AiFeatureName = "EMBED_DOCUMENT" | "EMBED_QUERY" | "TRANSLATE" | "CHAT";
 
 export interface AiUsageEntry {
   feature: AiFeatureName;
@@ -30,7 +30,7 @@ export function metered(provider: AiProvider, record: UsageRecorder): AiProvider
     },
     async generateText(input) {
       const out = await provider.generateText(input);
-      await safely({ feature: "TRANSLATE", model: provider.textModel, inputTokens: out.inputTokens, outputTokens: out.outputTokens });
+      await safely({ feature: input.feature ?? "TRANSLATE", model: provider.textModel, inputTokens: out.inputTokens, outputTokens: out.outputTokens });
       return out;
     },
   };

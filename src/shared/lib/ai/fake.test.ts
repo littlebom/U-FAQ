@@ -1,8 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { FAKE_FAIL_MARK, fakeEmbedding, fakeProvider } from "./fake";
+import { FAKE_FAIL_MARK, FAKE_NO_ANSWER_MARK, fakeEmbedding, fakeProvider } from "./fake";
+import { FOCUS_CLOSE, FOCUS_OPEN } from "./types";
 import { dot } from "./vector";
 
 describe("fake provider", () => {
+  const tagged = (text: string) => `Passages:\n[1] หัวข้อ\nเนื้อหา\n\nQuestion:\n${FOCUS_OPEN}${text}${FOCUS_CLOSE}`;
+
+  it("answers a plain call about the tagged part with that part itself", async () => {
+    expect((await fakeProvider.generateText({ system: "s", prompt: tagged("ลงทะเบียนเรียนอย่างไร") })).text).toBe("ลงทะเบียนเรียนอย่างไร");
+  });
+
+  it("answers a JSON call with a document that cites the first passage", async () => {
+    const out = await fakeProvider.generateText({ system: "s", prompt: tagged("ลงทะเบียนเรียนอย่างไร"), json: true });
+    expect(JSON.parse(out.text)).toEqual({ answerable: true, answer: "[fake] ลงทะเบียนเรียนอย่างไร", sources: [1] });
+  });
+
+  it("answers a JSON call without the tags about the whole prompt", async () => {
+    const out = await fakeProvider.generateText({ system: "s", prompt: "สวัสดี", json: true });
+    expect(JSON.parse(out.text)).toEqual({ answerable: true, answer: "[fake] สวัสดี", sources: [1] });
+  });
+
+  it("says it cannot answer when the tagged part carries the no-answer mark", async () => {
+    expect(FAKE_NO_ANSWER_MARK).toBe("[[no-answer]]");
+    const out = await fakeProvider.generateText({ system: "s", prompt: tagged(`เรื่องอื่น ${FAKE_NO_ANSWER_MARK}`), json: true });
+    expect(JSON.parse(out.text)).toEqual({ answerable: false, answer: "", sources: [] });
+  });
+
   it("gives the same unit vector of 768 numbers for the same text", () => {
     const a = fakeEmbedding("วิธีรีเซ็ตรหัสผ่าน");
     expect(a).toHaveLength(768);

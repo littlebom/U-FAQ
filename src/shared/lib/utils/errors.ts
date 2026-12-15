@@ -40,7 +40,7 @@ function isMalformedId(error: unknown): boolean {
 }
 
 /** Prisma P2025: the row an update or delete needed is gone (deleted meanwhile) — "no such row", like a 404. */
-function isRecordNotFound(error: unknown): boolean {
+export function isRecordNotFound(error: unknown): boolean {
   if (error === null || typeof error !== "object") return false;
   const e = error as { name?: unknown; code?: unknown };
   return e.name === "PrismaClientKnownRequestError" && e.code === "P2025";

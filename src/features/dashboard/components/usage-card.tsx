@@ -13,6 +13,7 @@ const COLOR: Record<AiFeatureName, string> = {
   EMBED_DOCUMENT: "var(--chart-index)",
   EMBED_QUERY: "var(--chart-search)",
   TRANSLATE: "var(--chart-translate)",
+  CHAT: "var(--chart-chat)",
 };
 
 /**

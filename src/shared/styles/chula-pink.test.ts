@@ -35,7 +35,7 @@ describe("chula-pink palette", () => {
     });
 
     it(`${mode}: every chart series reaches 3:1 as a graphic on cards`, () => {
-      for (const series of ["--chart-index", "--chart-search", "--chart-translate"]) {
+      for (const series of ["--chart-index", "--chart-search", "--chart-translate", "--chart-chat"]) {
         expect(contrastRatio(tokens[series], tokens["--isl-surface"]), series).toBeGreaterThanOrEqual(3);
       }
     });
