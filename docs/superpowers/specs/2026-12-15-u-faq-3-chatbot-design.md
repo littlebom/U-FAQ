@@ -73,7 +73,7 @@
 | `user_id` | uuid, null ได้ | FK ไป `users` แบบ `ON DELETE CASCADE` · null คือบทสนทนาของผู้ที่ไม่ login |
 | `token_hash` | char(64), null ได้ | SHA-256 ของรหัสลับของบทสนทนา · มีค่าเฉพาะเมื่อ `user_id` เป็น null |
 | `locale` | `Locale` | ภาษาของ Portal ตอนเริ่มบทสนทนา |
-| `created_at`, `last_message_at` | timestamptz | |
+| `created_at`, `updated_at`, `last_message_at` | timestamptz | |
 
 ดัชนี: `(user_id, last_message_at)` และ `(last_message_at)`
 
@@ -88,7 +88,7 @@
 | `outcome` | enum `ChatOutcome`: `ANSWERED`, `NO_ANSWER`, `ERROR` | |
 | `answer` | text, null ได้ | มีค่าเฉพาะ `ANSWERED` · ข้อความ "ไม่มีข้อมูล" เป็นข้อความของหน้าจอ ไม่ถูกเก็บ |
 | `feedback` | enum `ChatFeedback`: `UP`, `DOWN`, null ได้ | |
-| `created_at` | timestamptz | |
+| `created_at`, `updated_at` | timestamptz | |
 
 ดัชนี: `(conversation_id, created_at)`, `(outcome, created_at)` และ `(created_at)`
 
@@ -99,6 +99,7 @@
 | `turn_id` | uuid | FK แบบ `ON DELETE CASCADE` |
 | `article_id` | uuid | FK ไป `articles` แบบ `ON DELETE CASCADE` |
 | `locale` | `Locale` | ภาษาของคำแปลที่ใช้ตอบ |
+| `title` | varchar(500) | ชื่อบทความตอนที่ถูกอ้าง · ใช้แสดงเมื่อบทความไม่เผยแพร่แล้ว |
 | `position` | smallint | ลำดับที่แสดง เริ่มที่ 1 |
 
 คีย์หลัก `(turn_id, article_id)`
@@ -211,14 +212,14 @@
 
 `turn` มีรูป `{ id, question, outcome, answer, sources: [{ title, url | null }], feedback, createdAt }`
 
-รหัสข้อผิดพลาด: 400 `INVALID_INPUT`, 404 (chatbot ปิด, บทสนทนาไม่มีหรือไม่ใช่ของผู้เรียก), 409 `CONVERSATION_FULL`, 429 `RATE_LIMITED`, 503 `CHAT_BUDGET_REACHED` คำขอที่เขียนข้อมูลผ่านการตรวจ origin แบบเดียวกับ API สาธารณะของฉบับที่ 2
+รหัสข้อผิดพลาด: 422 `VALIDATION_ERROR` (แบบเดียวกับ API อื่นของระบบ), 404 `CHAT_DISABLED` (chatbot ปิด), 404 `NOT_FOUND` (บทสนทนาไม่มีหรือไม่ใช่ของผู้เรียก), 409 `CONVERSATION_FULL`, 409 `NOT_ANSWERED` (ให้คะแนนข้อที่ไม่มีคำตอบ), 429 `RATE_LIMITED`, 503 `LIMIT_UNAVAILABLE` (นับเพดานไม่ได้) และ 503 `CHAT_BUDGET_REACHED` คำขอที่เขียนข้อมูลผ่านการตรวจ origin แบบเดียวกับ API สาธารณะของฉบับที่ 2
 
 ## 12. ข้อผิดพลาดและความปลอดภัย
 
 | เหตุการณ์ | ผล |
 |---|---|
 | embedding ของคำถามล้มเหลว โมเดลล้มเหลว หรือเกิน 30 วินาที | แถวที่ผล `ERROR` ผู้ใช้ลองใหม่ได้ ไม่นับในรายงานคำถามที่ตอบไม่ได้และไม่นับใน 20 คำถาม แต่นับในเพดานและงบ |
-| Redis ล่ม | 429 จากเพดานต่อคน chatbot ใช้ไม่ได้ชั่วคราว |
+| Redis ล่ม | 503 `LIMIT_UNAVAILABLE` จากเพดานต่อคน chatbot ใช้ไม่ได้ชั่วคราว |
 | บันทึกแถวไม่ได้ | 500 ไม่มีคำตอบถูกแสดง |
 | `AI_PROVIDER=fake` | ทำงานครบสำหรับพัฒนาและทดสอบ ด้วยผลคงที่ |
 
@@ -244,7 +245,6 @@ src/features/chat/
     conversation.service.ts  อ่าน รายการ ให้คะแนน ลบ
     report.service.ts รายการและตัวเลขของหลังบ้าน
     sweep.ts          งานลบตามอายุ
-    chat-settings.ts  ค่าตั้งสองคีย์
     validation.ts
   components/portal/  ปุ่มลอย แผง บทสนทนา รายการบทสนทนาของฉัน
   components/admin/   สองแท็บ หน้าบทสนทนา การ์ดภาพรวม
@@ -252,6 +252,7 @@ src/features/chat/
 ```
 
 - `verdict.ts` เป็นที่เดียวที่ตัดสินว่าคำตอบแสดงได้หรือไม่
+- ค่าตั้งสองคีย์อยู่ใน feature `settings` (`chat-settings.ts`) แบบเดียวกับค่าตั้งของระบบคำถาม
 - `chat` ใช้ `search` ผ่าน `search/server.ts` (`searchKnowledge`) และใช้ `settings` ผ่านทางเข้าของมัน feature อื่นใช้ `chat` ผ่าน `index.ts` และ `server.ts` เท่านั้น `src/shared` ไม่ import `chat`
 - ปุ่มลอยถูกใส่ใน layout ของ `/[locale]` โดย layout ส่ง `chatEnabled` ให้ ฟอร์มถามของ `questions` อ่านค่าที่เติมให้จาก `sessionStorage` ด้วยชื่อคีย์ที่ประกาศใน `src/shared` จึงไม่ import `chat`
 - `AiProvider.generateText` รับประเภทของงาน (`TRANSLATE` หรือ `CHAT`) และตัวเลือกให้คืน JSON ทั้งตัวจริงและตัวจำลอง
@@ -260,8 +261,8 @@ src/features/chat/
 
 เขียน test ก่อนโค้ดในทุกส่วนที่เขียนใหม่
 
-- **Unit** `verdict` ครบทุกแถวของตารางข้อ 5, การประกอบ prompt (หมายเลขชิ้น การตัดประวัติ), การตัดสินว่าต้องเรียบเรียงหรือไม่, รหัสลับ (ถูก ผิด ว่าง), ค่าตั้ง (ค่าผิดรูปใช้ค่าเริ่มต้น), การคำนวณเที่ยงคืนเวลาไทย, ความครบของคีย์ข้อความสองภาษา
-- **Integration กับ PostgreSQL และ Redis จริง** ขั้นตอนข้อ 5 ทั้งสามผลด้วย AI จำลอง, การบันทึกแหล่งอ้างอิง, เจ้าของบทสนทนา (บัญชีอื่น รหัสผิด บทสนทนาของบัญชีกับรหัส), เพดานต่อคนและงบรายวัน, 20 คำถามต่อบทสนทนา, การให้คะแนน, การลบโดยเจ้าของ, การลบบัญชี, งาน sweep, สิทธิ์ของทุก API ตามตารางข้อ 2, การที่ API ของหลังบ้านไม่คืน `user_id`, แถว `ai_usage` ประเภท `CHAT`
+- **Unit** `verdict` ครบทุกแถวของตารางข้อ 5, การประกอบ prompt (หมายเลขชิ้น การตัดประวัติ), การตัดสินว่าต้องเรียบเรียงหรือไม่, รหัสลับ (ถูก ผิด ว่าง), ค่าตั้ง (ค่าผิดรูปใช้ค่าเริ่มต้น), ความครบของคีย์ข้อความสองภาษา
+- **Integration กับ PostgreSQL และ Redis จริง** ขั้นตอนข้อ 5 ทั้งสามผลด้วย AI จำลอง, การบันทึกแหล่งอ้างอิง, เจ้าของบทสนทนา (บัญชีอื่น รหัสผิด บทสนทนาของบัญชีกับรหัส), เพดานต่อคนและงบรายวัน (รวมการตัดวันที่เที่ยงคืนเวลาไทย), 20 คำถามต่อบทสนทนา, การให้คะแนน, การลบโดยเจ้าของ, การลบบัญชี, งาน sweep, สิทธิ์ของทุก API ตามตารางข้อ 2, การที่ API ของหลังบ้านไม่คืน `user_id`, แถว `ai_usage` ประเภท `CHAT`
 - **E2E** ด้วย AI จำลอง
   1. ผู้ที่ไม่ login เปิดแผง ถามแล้วได้คำตอบพร้อมลิงก์บทความ ถามต่อ กด 👎 เปลี่ยนหน้าแล้วบทสนทนายังอยู่
   2. ถามเรื่องที่ไม่มีบทความ เห็น "ไม่พบข้อมูล" กดส่งคำถามถึงเจ้าหน้าที่ ฟอร์มถามมีหัวข้อเติมไว้
