@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { clearStoredChat, readStoredChat, writeStoredChat } from "./session";
+
+function memory(seed: Record<string, string> = {}): Storage {
+  const map = new Map(Object.entries(seed));
+  return {
+    get length() {
+      return map.size;
+    },
+    clear: () => map.clear(),
+    getItem: (key) => map.get(key) ?? null,
+    key: (index) => [...map.keys()][index] ?? null,
+    removeItem: (key) => void map.delete(key),
+    setItem: (key, value) => void map.set(key, value),
+  };
+}
+const ID = "0b0f6f0e-0000-4000-8000-000000000001";
+
+describe("the tab's conversation (spec 3 §8)", () => {
+  it("keeps the id and the token, and forgets them", () => {
+    const storage = memory();
+    expect(readStoredChat(storage)).toBeNull();
+    writeStoredChat({ id: ID, token: "t".repeat(43) }, storage);
+    expect(readStoredChat(storage)).toEqual({ id: ID, token: "t".repeat(43) });
+    writeStoredChat({ id: ID, token: null }, storage);
+    expect(readStoredChat(storage)).toEqual({ id: ID, token: null });
+    clearStoredChat(storage);
+    expect(readStoredChat(storage)).toBeNull();
+  });
+
+  it("reads nothing from a value that is not what it wrote", () => {
+    for (const raw of ["", "{", "null", "[]", '{"id":5}', '{"id":"x","token":7}', '{"token":"t"}']) {
+      expect(readStoredChat(memory({ "ufaq.chat": raw })), raw).toBeNull();
+    }
+  });
+
+  it("never throws when the storage refuses", () => {
+    const broken = { ...memory(), getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("full"); }, removeItem: () => { throw new Error("denied"); } } as Storage;
+    expect(readStoredChat(broken)).toBeNull();
+    expect(() => writeStoredChat({ id: ID, token: null }, broken)).not.toThrow();
+    expect(() => clearStoredChat(broken)).not.toThrow();
+  });
+});

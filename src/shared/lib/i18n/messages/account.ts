@@ -20,6 +20,9 @@ export const MESSAGES: Record<string, Message> = {
   "account.questions.title": { th: "คำถามของฉัน", en: "My questions" },
   "account.questions.body": { th: "ดูคำถามที่คุณส่งถึงเจ้าหน้าที่และคำตอบ", en: "See the questions you sent to our staff, and the answers." },
   "account.questions.open": { th: "เปิดคำถามของฉัน", en: "Open my questions" },
+  "account.chat.title": { th: "บทสนทนาของฉัน", en: "My conversations" },
+  "account.chat.body": { th: "ดูและลบบทสนทนากับผู้ช่วยอัตโนมัติของคุณ", en: "See and delete your conversations with the assistant." },
+  "account.chat.open": { th: "เปิดบทสนทนาของฉัน", en: "Open my conversations" },
   "account.delete": { th: "ลบบัญชี", en: "Delete account" },
   "account.delete.warning": {
     th: "การลบบัญชีจะลบข้อมูลบัญชี การเข้าสู่ระบบทั้งหมด และคำถามที่ส่งด้วยบัญชีนี้หรือด้วยอีเมลของบัญชีนี้ทันที",
