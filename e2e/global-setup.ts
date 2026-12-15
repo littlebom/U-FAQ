@@ -1,7 +1,7 @@
 import { execFileSync, execSync, spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
 import { E2E_ENV } from "../playwright.config";
-import { clearQuestionLimits } from "./questions-helpers";
+import { clearChatLimits, clearQuestionLimits } from "./questions-helpers";
 import { E2E_ADMIN, E2E_STAFF, E2E_SUPERVISOR } from "./staff";
 
 const STOP_TIMEOUT_MS = 10_000;
@@ -64,6 +64,11 @@ const WARM_UP_PATHS = [
   "/th/ask",
   "/th/questions/warmup",
   "/api/v1/public/questions/suggest?q=warm",
+  "/th/chat",
+  "/th/chat/00000000-0000-0000-0000-000000000000",
+  "/api/v1/public/chat/status",
+  "/api/v1/public/chat/messages",
+  "/api/v1/account/chat/conversations",
 ];
 
 /** Request each route once, one at a time; the answer and any error are ignored. Playwright starts webServer before globalSetup. */
@@ -100,6 +105,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   }
 
   await clearQuestionLimits(E2E_ENV.REDIS_URL);
+  await clearChatLimits(E2E_ENV.REDIS_URL);
   await warmUpRoutes(E2E_ENV.APP_URL);
 
   const worker = spawn(tsx, ["--conditions=react-server", "worker.ts"], {

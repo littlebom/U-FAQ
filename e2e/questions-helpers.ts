@@ -19,20 +19,19 @@ export async function setMode(browser: Browser, questionMode: "OPEN" | "LOGIN" |
 }
 
 /**
- * The question limits (5 an hour per client, 3 per address, 20 attempts per 10 minutes) outlive a run in Redis, and the
- * E2E server may see every request as one client: a rerun within the hour would be refused. Their counters are removed
- * in the E2E database (db 14) only, and refused for any other: this deletes keys. "rl:" is RATE_LIMIT_KEY_PREFIX
- * (src/shared/lib/infra/rate-limit.ts), spelled here because that module reads the environment on import; every
- * question key starts with "ask-".
+ * The rate-limit counters outlive a run in Redis, and the E2E server may see every request as one client: a rerun within
+ * the hour would be refused. The counters whose key matches `rl:<pattern>` are removed in the E2E database (db 14)
+ * only, and refused for any other: this deletes keys. "rl:" is RATE_LIMIT_KEY_PREFIX (src/shared/lib/infra/rate-limit.ts),
+ * spelled here because that module reads the environment on import.
  */
-export async function clearQuestionLimits(redisUrl = E2E_ENV.REDIS_URL): Promise<void> {
-  if (!/\/14$/.test(redisUrl)) throw new Error("clearQuestionLimits runs only against the E2E Redis database (db 14)");
+export async function clearLimits(pattern: string, redisUrl = E2E_ENV.REDIS_URL): Promise<void> {
+  if (!/\/14$/.test(redisUrl)) throw new Error("clearLimits runs only against the E2E Redis database (db 14)");
   const client = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 1 });
   try {
     await client.connect();
     let cursor = "0";
     do {
-      const [next, keys] = await client.scan(cursor, "MATCH", "rl:ask-*", "COUNT", 500);
+      const [next, keys] = await client.scan(cursor, "MATCH", `rl:${pattern}`, "COUNT", 500);
       cursor = next;
       if (keys.length > 0) await client.del(...keys);
     } while (cursor !== "0");
@@ -40,6 +39,12 @@ export async function clearQuestionLimits(redisUrl = E2E_ENV.REDIS_URL): Promise
     client.disconnect();
   }
 }
+
+/** The question limits (5 an hour per client, 3 per address, 20 attempts per 10 minutes): every key starts with "ask-". */
+export const clearQuestionLimits = (redisUrl = E2E_ENV.REDIS_URL) => clearLimits("ask-*", redisUrl);
+
+/** The chatbot's hourly counters (`chat:ip:…`, `chat:user:…`, `chat:no-trusted-ip`), in the E2E Redis database only. */
+export const clearChatLimits = (redisUrl = E2E_ENV.REDIS_URL) => clearLimits("chat:*", redisUrl);
 
 /**
  * A visitor who is not signed in asks in Thai (mode OPEN) and stops at "check your inbox": the question waits for the
