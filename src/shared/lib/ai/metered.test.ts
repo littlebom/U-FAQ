@@ -3,6 +3,12 @@ import { fakeProvider } from "./fake";
 import { metered, type AiUsageEntry } from "./metered";
 
 describe("metered", () => {
+  it("records generated text under the feature the caller names", async () => {
+    const record = vi.fn(async () => {});
+    await metered(fakeProvider, record).generateText({ system: "s", prompt: "p", feature: "CHAT" });
+    expect(record).toHaveBeenCalledWith({ feature: "CHAT", model: "fake-text", inputTokens: 2, outputTokens: 8 });
+  });
+
   it("records one entry per embed call by kind, and none for an empty list", async () => {
     const entries: AiUsageEntry[] = [];
     const ai = metered(fakeProvider, async (entry) => void entries.push(entry));

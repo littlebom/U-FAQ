@@ -4,7 +4,8 @@
    Brand: Chula pink #DA5F8E. White text on it is only 3.50:1, so text and text-bearing buttons use --brand-deep /
    --brand-ink (spec §9 Theme). Every text pair passes 4.5:1, see chula-pink.test.ts.
    The light page is plain white: white cards read as cards by their border (--isl-line) and a small grey shadow.
-   --chart-*: the three series of the AI usage chart on the admin home (plan 1G); each reaches 3:1 on --isl-surface. */
+   --chart-*: the four series of the AI usage chart on the admin home (plan 1G; the fourth, --chart-chat, is the
+   chatbot of plan 3A); each reaches 3:1 on --isl-surface. */
 [data-palette="chula-pink"]{
   --bg-base:#FFFFFF; --bg-light:#FFFFFF; --bg-deep:#F1D9E3;
   --edge-grad:linear-gradient(135deg, rgba(46,83,207,.55) 0%, rgba(232,131,169,.64) 20%, rgba(218,95,142,.68) 60%, rgba(191,44,100,.72) 100%);
@@ -29,7 +30,7 @@
   --shadow-float:0 1px 2px rgba(15,23,42,.05), 0 10px 28px -14px rgba(15,23,42,.12);
   --ring-focus:0 0 0 3px rgba(218,95,142,.22);
   --heat-0:#F3E8ED; --heat-1:#F3C6D7; --heat-2:#E893B3; --heat-3:#DA5F8E; --heat-4:#A62657;
-  --chart-index:#BF2C64; --chart-search:#DA5F8E; --chart-translate:#6D3F78;
+  --chart-index:#BF2C64; --chart-search:#DA5F8E; --chart-translate:#6D3F78; --chart-chat:#2B7A9B;
 }
 
 [data-palette="chula-pink"].dark,
@@ -57,5 +58,5 @@
   --shadow-float:0 18px 42px -16px rgba(0,0,0,.68);
   --ring-focus:0 0 0 3px rgba(240,141,179,.30);
   --heat-0:rgba(255,255,255,.10); --heat-1:#5A2A40; --heat-2:#8E3A60; --heat-3:#DA5F8E; --heat-4:#F5A8C6;
-  --chart-index:#F5A8C6; --chart-search:#DA5F8E; --chart-translate:#B79AD9;
+  --chart-index:#F5A8C6; --chart-search:#DA5F8E; --chart-translate:#B79AD9; --chart-chat:#6EC1DE;
 }

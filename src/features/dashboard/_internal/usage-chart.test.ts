@@ -4,8 +4,8 @@ import { axisLabelIndexes, busiestDay, dayCalls, fillUsageDays, usageBars, usage
 
 const day = (name: string, index: number, search: number, translate: number, tokens = 0): UsageDay => ({
   day: name,
-  calls: { EMBED_DOCUMENT: index, EMBED_QUERY: search, TRANSLATE: translate },
-  tokens: { EMBED_DOCUMENT: 0, EMBED_QUERY: 0, TRANSLATE: tokens },
+  calls: { EMBED_DOCUMENT: index, EMBED_QUERY: search, TRANSLATE: translate, CHAT: 0 },
+  tokens: { EMBED_DOCUMENT: 0, EMBED_QUERY: 0, TRANSLATE: tokens, CHAT: 0 },
 });
 
 describe("fillUsageDays", () => {
@@ -39,8 +39,8 @@ describe("totals", () => {
   it("adds calls and tokens per feature and overall", () => {
     expect(dayCalls(days[0])).toBe(6);
     expect(usageTotals(days)).toEqual({
-      calls: { EMBED_DOCUMENT: 11, EMBED_QUERY: 2, TRANSLATE: 4 },
-      tokens: { EMBED_DOCUMENT: 0, EMBED_QUERY: 0, TRANSLATE: 150 },
+      calls: { EMBED_DOCUMENT: 11, EMBED_QUERY: 2, TRANSLATE: 4, CHAT: 0 },
+      tokens: { EMBED_DOCUMENT: 0, EMBED_QUERY: 0, TRANSLATE: 150, CHAT: 0 },
       allCalls: 17,
       allTokens: 150,
     });
@@ -67,6 +67,24 @@ describe("usageBars", () => {
       { feature: "TRANSLATE", calls: 1, y: 0, height: 20 },
     ]);
     expect(bars[1].segments).toEqual([{ feature: "EMBED_DOCUMENT", calls: 1, y: 60, height: 20 }]);
+  });
+
+  it("counts chatbot calls and draws them as the top segment", () => {
+    const days = fillUsageDays(
+      ["2026-12-15"],
+      [
+        { day: "2026-12-15", feature: "CHAT", calls: 1, tokens: 900 },
+        { day: "2026-12-15", feature: "EMBED_QUERY", calls: 3, tokens: 0 },
+      ],
+    );
+    expect(days[0].calls).toEqual({ EMBED_DOCUMENT: 0, EMBED_QUERY: 3, TRANSLATE: 0, CHAT: 1 });
+    expect(days[0].tokens.CHAT).toBe(900);
+    expect(usageTotals(days)).toMatchObject({ allCalls: 4, allTokens: 900 });
+    const { bars } = usageBars(days, { width: 100, height: 80, gap: 4 });
+    expect(bars[0].segments).toEqual([
+      { feature: "EMBED_QUERY", calls: 3, y: 20, height: 60 },
+      { feature: "CHAT", calls: 1, y: 0, height: 20 },
+    ]);
   });
 
   it("draws no segment when nothing was called", () => {

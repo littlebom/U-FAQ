@@ -97,6 +97,7 @@ export const MESSAGES: Record<string, Message> = {
   "dash.usage.feature.EMBED_DOCUMENT": { th: "ทำดัชนีเอกสาร", en: "Indexing" },
   "dash.usage.feature.EMBED_QUERY": { th: "ค้นหา", en: "Search" },
   "dash.usage.feature.TRANSLATE": { th: "ร่างคำแปล", en: "Translation drafts" },
+  "dash.usage.feature.CHAT": { th: "Chatbot", en: "Chatbot" },
   "dash.usage.legend": { th: "{label} {calls} ครั้ง", en: "{label}: {calls} calls" },
   "dash.usage.legendTokens": { th: "{label} {calls} ครั้ง · {tokens} โทเค็น", en: "{label}: {calls} calls · {tokens} tokens" },
   "dash.usage.summary": {

@@ -68,6 +68,16 @@ describe("gemini embed", () => {
 });
 
 describe("gemini generateText", () => {
+  it("asks for JSON and uses the caller's time limit when told to", async () => {
+    sdk.generateContent.mockResolvedValue({ text: '{"answerable":false}', usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 4 } });
+    await provider().generateText({ system: "answer", prompt: "คำถาม", json: true, timeoutMs: 25_000, feature: "CHAT" });
+    expect(sdk.generateContent).toHaveBeenLastCalledWith({
+      model: "gemini-test",
+      contents: "คำถาม",
+      config: { systemInstruction: "answer", httpOptions: { timeout: 25_000 }, responseMimeType: "application/json" },
+    });
+  });
+
   it("sends the system instruction to the text model with a 60 s time limit, and returns the trimmed text with its token counts", async () => {
     sdk.generateContent.mockResolvedValue({ text: "  Hello  ", usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 3 } });
     expect(await provider().generateText({ system: "translate", prompt: "สวัสดี" })).toEqual({ text: "Hello", inputTokens: 12, outputTokens: 3 });

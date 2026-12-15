@@ -178,13 +178,13 @@ describe("AI usage (the day is a Bangkok day)", () => {
     const byDay = new Map(result.days.map((day) => [day.day, day]));
     expect(result.days[0].day).toBe("2026-11-11");
     expect(result.days[29].day).toBe("2026-12-10");
-    expect(byDay.get("2026-11-11")!.calls).toEqual({ EMBED_DOCUMENT: 1, EMBED_QUERY: 0, TRANSLATE: 0 });
-    expect(byDay.get("2026-12-09")!.calls).toEqual({ EMBED_DOCUMENT: 0, EMBED_QUERY: 1, TRANSLATE: 0 });
-    expect(byDay.get("2026-12-10")!.calls).toEqual({ EMBED_DOCUMENT: 0, EMBED_QUERY: 1, TRANSLATE: 2 });
+    expect(byDay.get("2026-11-11")!.calls).toEqual({ EMBED_DOCUMENT: 1, EMBED_QUERY: 0, TRANSLATE: 0, CHAT: 0 });
+    expect(byDay.get("2026-12-09")!.calls).toEqual({ EMBED_DOCUMENT: 0, EMBED_QUERY: 1, TRANSLATE: 0, CHAT: 0 });
+    expect(byDay.get("2026-12-10")!.calls).toEqual({ EMBED_DOCUMENT: 0, EMBED_QUERY: 1, TRANSLATE: 2, CHAT: 0 });
     expect(byDay.get("2026-12-10")!.tokens.TRANSLATE).toBe(1000);
     expect(result.totals).toEqual({
-      calls: { EMBED_DOCUMENT: 1, EMBED_QUERY: 2, TRANSLATE: 2 },
-      tokens: { EMBED_DOCUMENT: 0, EMBED_QUERY: 0, TRANSLATE: 1000 },
+      calls: { EMBED_DOCUMENT: 1, EMBED_QUERY: 2, TRANSLATE: 2, CHAT: 0 },
+      tokens: { EMBED_DOCUMENT: 0, EMBED_QUERY: 0, TRANSLATE: 1000, CHAT: 0 },
       allCalls: 5,
       allTokens: 1000,
     });

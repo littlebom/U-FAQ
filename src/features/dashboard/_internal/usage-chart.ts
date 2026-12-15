@@ -2,7 +2,7 @@ import type { AiFeatureName } from "@/shared/lib/ai/metered";
 import type { UsageDay, UsageTotals } from "./types";
 
 /** The features in stacking order (the first is at the bottom of a bar), which is also the order of the legend. */
-export const USAGE_FEATURES: readonly AiFeatureName[] = ["EMBED_DOCUMENT", "EMBED_QUERY", "TRANSLATE"];
+export const USAGE_FEATURES: readonly AiFeatureName[] = ["EMBED_DOCUMENT", "EMBED_QUERY", "TRANSLATE", "CHAT"];
 
 /** One row of the usage query: a Bangkok day, a feature, its calls and tokens. */
 export interface UsageRow {
@@ -12,7 +12,7 @@ export interface UsageRow {
   tokens: number;
 }
 
-const zero = (): Record<AiFeatureName, number> => ({ EMBED_DOCUMENT: 0, EMBED_QUERY: 0, TRANSLATE: 0 });
+const zero = (): Record<AiFeatureName, number> => ({ EMBED_DOCUMENT: 0, EMBED_QUERY: 0, TRANSLATE: 0, CHAT: 0 });
 const isFeature = (value: string): value is AiFeatureName => (USAGE_FEATURES as readonly string[]).includes(value);
 
 /** One entry per day of `days`, in that order; a day without rows is all zeros. Rows of other days or features are dropped. */
