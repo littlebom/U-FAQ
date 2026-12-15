@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { useLocale } from "@/shared/lib/i18n/client";
 import { fetchConversation, postMessage, putFeedback } from "../_internal/client/api";
+import { afterLoad, revertsMark } from "../_internal/client/rules";
 import { clearStoredChat, readStoredChat, writeStoredChat } from "../_internal/client/session";
 import { canRetry, chatReducer, initialChatState, type ChatState } from "../_internal/client/state";
 import type { ChatFeedback, ConversationView } from "../_internal/types";
@@ -47,9 +48,10 @@ export function useChat(initial?: ConversationView): Chat {
     }
     void fetchConversation(stored.id, stored.token).then((outcome) => {
       if (cancelled) return;
-      // Not found (signed in or out since, deleted, expired) or unreadable: forget it and start a new one.
-      if (!outcome.ok && outcome.code !== "NETWORK") clearStoredChat();
-      dispatch({ type: "loaded", view: outcome.ok ? outcome.data : null, token: outcome.ok ? stored.token : null });
+      // Not found (signed in or out since, deleted, expired): forget it. Any other failure keeps it for the next message.
+      const next = afterLoad(stored, outcome, locale);
+      if (next.clear) clearStoredChat();
+      dispatch({ type: "loaded", view: next.view, token: next.token });
     });
     return () => {
       cancelled = true;
@@ -91,8 +93,10 @@ export function useChat(initial?: ConversationView): Chat {
     const before = latest.current.turns.find((turn) => turn.id === turnId)?.feedback ?? null;
     dispatch({ type: "feedback", turnId, feedback });
     void putFeedback(turnId, feedback, latest.current.token).then((outcome) => {
-      // The mark did not reach the server: show what the server has.
-      if (!outcome.ok) dispatch({ type: "feedback", turnId, feedback: before });
+      if (outcome.ok) return;
+      // The mark did not reach the server: show what the server has, unless a newer choice has replaced it since.
+      const now = latest.current.turns.find((turn) => turn.id === turnId)?.feedback ?? null;
+      if (revertsMark(now, feedback)) dispatch({ type: "feedback", turnId, feedback: before });
     });
   }, []);
 

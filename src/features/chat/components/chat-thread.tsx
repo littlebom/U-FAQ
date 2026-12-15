@@ -6,6 +6,7 @@ import { SendHorizontal, ThumbsDown, ThumbsUp } from "lucide-react";
 import { BTN_PRIMARY, BTN_SECONDARY, FOCUS_RING } from "@/shared/components/ui";
 import { putAskTitle } from "@/shared/lib/ask-handoff";
 import { useLocale, useT } from "@/shared/lib/i18n/client";
+import { focusOnReady } from "../_internal/client/rules";
 import { canRetry } from "../_internal/client/state";
 import { MESSAGE_MAX_CHARS } from "../_internal/constants";
 import type { ConversationView, TurnView } from "../_internal/types";
@@ -98,6 +99,9 @@ export function ChatThreadView({ chat, askAllowed, variant }: { chat: Chat; askA
   const countId = useId();
   const [draft, setDraft] = useState("");
   const end = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const phaseBefore = useRef(chat.state.phase);
   const { state } = chat;
   const count = Array.from(draft).length;
   const tooLong = count > MESSAGE_MAX_CHARS;
@@ -107,6 +111,17 @@ export function ChatThreadView({ chat, askAllowed, variant }: { chat: Chat; askA
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
   }, [state.turns.length, state.pending, state.problem]);
+
+  // The message box takes the focus when something can be typed again (see focusOnReady), but never from a link or
+  // a mark button the person moved to inside the thread. A box in a closed (hidden) panel cannot take it.
+  useEffect(() => {
+    const before = phaseBefore.current;
+    phaseBefore.current = state.phase;
+    if (!focusOnReady(variant, before, state.phase)) return;
+    const active = document.activeElement;
+    if (active && active !== input.current && root.current?.contains(active)) return;
+    input.current?.focus();
+  }, [state.phase, variant]);
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
@@ -120,7 +135,7 @@ export function ChatThreadView({ chat, askAllowed, variant }: { chat: Chat; askA
   };
 
   return (
-    <div className={`flex min-h-0 flex-col ${variant === "panel" ? "h-full" : "min-h-[28rem] rounded-[16px] border border-line bg-surface"}`} data-testid="chat-thread">
+    <div className={`flex min-h-0 flex-col ${variant === "panel" ? "h-full" : "min-h-[28rem] rounded-[16px] border border-line bg-surface"}`} data-testid="chat-thread" ref={root}>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4" role="log" aria-live="polite" aria-label={t("chat.log")}>
         <p className="text-note text-ink-muted">
           {t("chat.notice")}{" "}
@@ -191,6 +206,7 @@ export function ChatThreadView({ chat, askAllowed, variant }: { chat: Chat; askA
             </label>
             <textarea
               id={inputId}
+              ref={input}
               className="input max-h-40 min-h-10 w-full resize-none py-2"
               rows={2}
               value={draft}

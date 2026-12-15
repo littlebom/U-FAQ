@@ -23,6 +23,10 @@ export function ChatLauncher({ askAllowed }: { askAllowed: boolean }) {
   const pathname = usePathname();
   const titleId = useId();
   const [open, setOpen] = useState(false);
+  // The panel is mounted at the first open and then stays (hidden while closed), so a message on its way survives
+  // closing it; before the first open a page makes no chat request at all.
+  const [opened, setOpened] = useState(false);
+  const wasOpen = useRef(false);
   const opener = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
 
@@ -33,14 +37,21 @@ export function ChatLauncher({ askAllowed }: { askAllowed: boolean }) {
     if (event.target instanceof Element && event.target.closest("a[href]")) setOpen(false);
   };
 
+  // After the panel closed (Escape, the close button, a link), the focus goes back to the round button. This runs
+  // after the re-render, so the button is visible again also below 640px.
+  useEffect(() => {
+    if (wasOpen.current && !open) opener.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
-    panel.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus();
+    // Opening again a panel whose conversation is already loaded: the box can take the focus at once. On the first
+    // open the box is still disabled while it loads, and the thread itself focuses it once it is ready.
+    panel.current?.querySelector<HTMLTextAreaElement>("textarea:not(:disabled)")?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        opener.current?.focus();
-      }
+      // Escape also cancels a Thai (or other) composition: that one is not for the panel.
+      if (event.key === "Escape" && !event.isComposing) setOpen(false);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -50,9 +61,10 @@ export function ChatLauncher({ askAllowed }: { askAllowed: boolean }) {
 
   return (
     <>
-      {open ? (
+      {opened ? (
         <div
           ref={panel}
+          hidden={!open}
           role="dialog"
           aria-labelledby={titleId}
           onClick={closeOnLink}
@@ -71,10 +83,7 @@ export function ChatLauncher({ askAllowed }: { askAllowed: boolean }) {
                 type="button"
                 className={ICON_BUTTON}
                 aria-label={t("chat.close")}
-                onClick={() => {
-                  setOpen(false);
-                  opener.current?.focus();
-                }}
+                onClick={() => setOpen(false)}
               >
                 <X aria-hidden className="size-4" />
               </button>
@@ -91,7 +100,10 @@ export function ChatLauncher({ askAllowed }: { askAllowed: boolean }) {
         className={`fixed bottom-6 right-6 z-40 inline-flex size-14 items-center justify-center rounded-full bg-brand-deep text-on-brand shadow-[var(--shadow-float)] hover:brightness-110 ${FOCUS_RING} ${open ? "max-sm:hidden" : ""}`}
         aria-label={open ? t("chat.close") : t("chat.open")}
         aria-expanded={open}
-        onClick={() => setOpen((now) => !now)}
+        onClick={() => {
+          setOpened(true);
+          setOpen((now) => !now);
+        }}
         data-testid="chat-launcher"
       >
         {open ? <X aria-hidden className="size-6" /> : <MessageCircle aria-hidden className="size-6" />}
