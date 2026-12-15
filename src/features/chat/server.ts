@@ -22,6 +22,6 @@ export type {
   TurnView,
   UnansweredRow,
 } from "./_internal/types";
-export { ADMIN_CHAT_PAGE_SIZE, CHAT_FLAGS, conversationsQuery, dayRange, unansweredQuery, type ChatFlag } from "./_internal/admin-query";
+export { ADMIN_CHAT_PAGE_SIZE, CHAT_FLAGS, conversationsQuery, dayRange, pageBeyondLast, unansweredQuery, type ChatFlag } from "./_internal/admin-query";
 export { getConversationForStaff, listConversations, listUnanswered } from "./_internal/admin.service";
 export { StaffTurn } from "./components/admin/staff-turn";

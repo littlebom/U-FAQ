@@ -11,9 +11,10 @@ const FEEDBACK_TONE: Record<NonNullable<StaffTurnView["feedback"]>, string> = { 
 /**
  * One question of a conversation as a supervisor reads it (spec 3 §9): the person's words, what was searched, the
  * outcome, the answer as plain text, the cited articles and the mark. Read-only. Everything here is text a visitor or
- * the model wrote: it is never rendered as HTML.
+ * the model wrote: it is never rendered as HTML. `locale` is the page's language (labels, chips); `conversationLocale`
+ * marks what the person and the model wrote.
  */
-export function StaffTurn({ turn, locale, when }: { turn: StaffTurnView; locale: Locale; when: string }) {
+export function StaffTurn({ turn, locale, conversationLocale, when }: { turn: StaffTurnView; locale: Locale; conversationLocale: Locale; when: string }) {
   const t = makeT(locale);
   return (
     <li className="flex flex-col gap-3 rounded-[12px] border border-line bg-surface p-4" data-testid={`achat-turn-${turn.id}`}>
@@ -25,18 +26,24 @@ export function StaffTurn({ turn, locale, when }: { turn: StaffTurnView; locale:
       <dl className="flex flex-col gap-2 text-body">
         <div>
           <dt className="text-note font-semibold text-ink-muted">{t("achat.turn.question")}</dt>
-          <dd className="whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">{turn.question}</dd>
+          <dd lang={conversationLocale} className="whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">
+            {turn.question}
+          </dd>
         </div>
         {turn.standaloneQuery && turn.standaloneQuery !== turn.question ? (
           <div>
             <dt className="text-note font-semibold text-ink-muted">{t("achat.turn.searched")}</dt>
-            <dd className="text-ink-2 [overflow-wrap:anywhere]">{turn.standaloneQuery}</dd>
+            <dd lang={conversationLocale} className="text-ink-2 [overflow-wrap:anywhere]">
+              {turn.standaloneQuery}
+            </dd>
           </div>
         ) : null}
         {turn.answer ? (
           <div>
             <dt className="text-note font-semibold text-ink-muted">{t("achat.turn.answer")}</dt>
-            <dd className="whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">{turn.answer}</dd>
+            <dd lang={conversationLocale} className="whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">
+              {turn.answer}
+            </dd>
           </div>
         ) : null}
         {turn.sources.length > 0 ? (
@@ -47,12 +54,12 @@ export function StaffTurn({ turn, locale, when }: { turn: StaffTurnView; locale:
                 {turn.sources.map((source, index) => (
                   <li key={index}>
                     {source.url ? (
-                      <Link href={source.url} className={`font-semibold text-brand-ink hover:underline ${FOCUS_RING}`}>
+                      <Link href={source.url} lang={conversationLocale} className={`font-semibold text-brand-ink hover:underline ${FOCUS_RING}`}>
                         {source.title}
                       </Link>
                     ) : (
                       <span className="text-ink-muted">
-                        {source.title} {t("achat.turn.source.gone")}
+                        <span lang={conversationLocale}>{source.title}</span> {t("achat.turn.source.gone")}
                       </span>
                     )}
                   </li>

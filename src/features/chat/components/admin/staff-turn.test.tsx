@@ -14,7 +14,7 @@ const turn = (data: Partial<StaffTurnView> = {}): StaffTurnView => ({
   createdAt: "2026-12-12T01:00:00.000Z",
   ...data,
 });
-const render = (view: StaffTurnView) => renderToStaticMarkup(<StaffTurn turn={view} locale="en" when="12 Dec 2026, 08:00" />);
+const render = (view: StaffTurnView) => renderToStaticMarkup(<StaffTurn turn={view} locale="en" conversationLocale="th" when="12 Dec 2026, 08:00" />);
 
 describe("one turn as staff read it (spec 3 §9)", () => {
   it("shows an answer as text: markup in it is escaped", () => {
@@ -27,7 +27,7 @@ describe("one turn as staff read it (spec 3 §9)", () => {
     const html = render(turn({ sources: [{ title: "Registration", url: "/en/articles/registration" }, { title: "Parking", url: null }] }));
     expect(html).toContain('href="/en/articles/registration"');
     expect(html.match(/<a /g)).toHaveLength(1);
-    expect(html).toContain("Parking (no longer published)");
+    expect(html).toContain('<span lang="th">Parking</span> (no longer published)');
     expect(render(turn({ sources: [{ title: "Parking", url: null }] }))).not.toContain("<a");
   });
 
@@ -44,5 +44,17 @@ describe("one turn as staff read it (spec 3 §9)", () => {
     expect(html).toContain("No answer");
     expect(html).toContain("Marked 👎");
     expect(html).not.toContain(">Answer<");
+  });
+
+  it("marks what the person and the model wrote with the conversation's language, and leaves the staff labels in the page's", () => {
+    const html = render(turn({ sources: [{ title: "การลงทะเบียน", url: "/th/articles/registration" }, { title: "ที่จอดรถ", url: null }] }));
+    expect(html).toContain('<dd lang="th" class="whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">ลงทะเบียนอย่างไร</dd>');
+    expect(html).toContain('lang="th" class="text-ink-2 [overflow-wrap:anywhere]">ลงทะเบียนเรียนอย่างไร</dd>');
+    expect(html).toContain('<dd lang="th" class="whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">ทำที่เว็บทะเบียน</dd>');
+    expect(html).toMatch(/<a lang="th"[^>]*>การลงทะเบียน<\/a>/);
+    expect(html).toContain('<span lang="th">ที่จอดรถ</span> (no longer published)');
+    expect(html.match(/lang="th"/g)).toHaveLength(5);
+    expect(html).toMatch(/<span class="st ok">Answered<\/span>/);
+    expect(html).toMatch(/<dt[^>]*>Question<\/dt>/);
   });
 });

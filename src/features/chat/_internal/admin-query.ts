@@ -8,10 +8,13 @@ export const CHAT_FLAGS = ["down", "noAnswer", "error"] as const;
 export type ChatFlag = (typeof CHAT_FLAGS)[number];
 
 const page = z.coerce.number().int().min(1).max(10_000).catch(1);
-/** A calendar day `YYYY-MM-DD` that exists; anything else is ignored (a hand-typed URL never breaks the page). */
+/**
+ * A calendar day `YYYY-MM-DD` that exists, in the years 2000 to 2099; anything else is ignored (a hand-typed URL never
+ * breaks the page, and a year such as 0000 or 9999 never reaches the database as an instant it may refuse).
+ */
 const day = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .regex(/^20\d{2}-\d{2}-\d{2}$/)
   .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00+07:00`)) && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value))
   .optional()
   .catch(undefined);
@@ -31,4 +34,13 @@ export function dayRange(from?: string, to?: string): { gte?: Date; lt?: Date } 
     ...(from ? { gte: new Date(`${from}T00:00:00+07:00`) } : {}),
     ...(to ? { lt: new Date(new Date(`${to}T00:00:00+07:00`).getTime() + DAY_MS) } : {}),
   };
+}
+
+/**
+ * The page a hand-typed `?page=` beyond the last should go to: the last page that exists, 1 when the list is empty;
+ * null when the page exists. For the pages only: the API routes answer an empty page.
+ */
+export function pageBeyondLast(meta: { page: number; totalPages: number }): number | null {
+  const last = Math.max(meta.totalPages, 1);
+  return meta.page > last ? last : null;
 }

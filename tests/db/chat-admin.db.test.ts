@@ -127,6 +127,31 @@ describe("GET /api/v1/admin/chat/* (spec 3 §2, §11)", () => {
     }
   });
 
+  it("never fails on a hand-typed query string: a far year, a repeated page, an array flag, from after to", async () => {
+    const c = await conversation();
+    const t = await turn(c.id, { outcome: "NO_ANSWER", answer: null, createdAt: at("2026-12-05T03:00:00Z") });
+    const { cookie } = await signedIn("SUPERVISOR");
+    const unanswered = (query: string) => unansweredRoute(apiRequest("GET", `${BASE_API}/unanswered?${query}`, { cookie }));
+    const conversations = (query: string) => conversationsRoute(apiRequest("GET", `${BASE_API}/conversations?${query}`, { cookie }));
+
+    // A year outside 2000 to 2099 is ignored: the unfiltered list.
+    const far = await unanswered("from=0000-01-01&to=9999-12-31");
+    expect(far.status).toBe(200);
+    expect((await body<Array<{ turnId: string }>>(far)).data.map((row) => row.turnId)).toEqual([t.id]);
+    // The last of a repeated page wins; beyond the last page the API answers an empty page.
+    const repeated = await unanswered("page=1&page=2");
+    expect(repeated.status).toBe(200);
+    expect(await body<unknown[]>(repeated)).toMatchObject({ data: [], meta: { page: 2, total: 1 } });
+    // A day range that ends before it starts has nothing in it.
+    const backwards = await unanswered("from=2026-12-10&to=2026-12-01");
+    expect(backwards.status).toBe(200);
+    expect((await body<unknown[]>(backwards)).data).toEqual([]);
+    // `flag[]` is not `flag`: the unfiltered list.
+    const array = await conversations("flag[]=down");
+    expect(array.status).toBe(200);
+    expect((await body<Array<{ id: string }>>(array)).data.map((row) => row.id)).toEqual([c.id]);
+  });
+
   it("answers 404 for a conversation that does not exist, also to an ADMIN, never cached", async () => {
     const { cookie } = await signedIn("ADMIN");
     const res = await conversationRoute(apiRequest("GET", `${BASE_API}/conversations/${MISSING}`, { cookie }), ctx({ id: MISSING }));

@@ -31,9 +31,9 @@ export default async function AdminConversationPage({ params }: Props) {
           {t("achat.one.meta", { started: when.format(new Date(view.createdAt)), last: when.format(new Date(view.lastMessageAt)), count: view.turns.length })}
         </p>
       </div>
-      <ol className="flex max-w-[900px] flex-col gap-3" lang={view.locale}>
+      <ol className="flex max-w-[900px] flex-col gap-3">
         {view.turns.map((turn) => (
-          <StaffTurn key={turn.id} turn={turn} locale={locale} when={when.format(new Date(turn.createdAt))} />
+          <StaffTurn key={turn.id} turn={turn} locale={locale} conversationLocale={view.locale} when={when.format(new Date(turn.createdAt))} />
         ))}
       </ol>
     </section>

@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { cleanQuery } from "@/features/articles/server";
 import { requireManagerPage } from "@/features/auth/server";
-import { CHAT_FLAGS, conversationsQuery, listConversations, listUnanswered, unansweredQuery, type ChatFlag } from "@/features/chat/server";
+import { CHAT_FLAGS, conversationsQuery, listConversations, listUnanswered, pageBeyondLast, unansweredQuery, type ChatFlag } from "@/features/chat/server";
 import { FOCUS_RING } from "@/shared/components/ui";
 import { getCookieLocale } from "@/shared/lib/i18n/server";
 import { makeT } from "@/shared/lib/i18n/translate";
@@ -39,6 +40,9 @@ export default async function AdminChatPage({ searchParams }: Props) {
     for (const [key, value] of Object.entries({ ...current, ...changes })) if (value !== undefined && value !== "" && !(key === "page" && value === 1)) params.set(key, String(value));
     return `/admin/chat?${params.toString()}`;
   };
+  // A page beyond the last (a hand-typed URL, or rows gone since): the last page that exists, with the tab and its filters.
+  const target = pageBeyondLast(meta);
+  if (target !== null) redirect(href({ page: target }));
 
   return (
     <section className="flex flex-col gap-6">
@@ -129,11 +133,11 @@ export default async function AdminChatPage({ searchParams }: Props) {
         <>
           {/* The flag filter uses the tab look: Liyon's .chip has no "selected" state. */}
           <nav className="tabs" aria-label={t("achat.flags.label")}>
-            <Link href="/admin/chat?tab=conversations" className={`${conversations.flag ? "tab" : "tab on"} ${FOCUS_RING}`} aria-current={conversations.flag ? undefined : "true"}>
+            <Link href="/admin/chat?tab=conversations" className={`${conversations.flag ? "tab" : "tab on"} ${FOCUS_RING}`} aria-current={conversations.flag ? undefined : "page"}>
               {t("achat.flag.all")}
             </Link>
             {CHAT_FLAGS.map((flag) => (
-              <Link key={flag} href={`/admin/chat?tab=conversations&flag=${flag}`} className={`${conversations.flag === flag ? "tab on" : "tab"} ${FOCUS_RING}`} aria-current={conversations.flag === flag ? "true" : undefined}>
+              <Link key={flag} href={`/admin/chat?tab=conversations&flag=${flag}`} className={`${conversations.flag === flag ? "tab on" : "tab"} ${FOCUS_RING}`} aria-current={conversations.flag === flag ? "page" : undefined}>
                 {t(`achat.flag.${flag}`)}
               </Link>
             ))}
