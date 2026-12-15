@@ -19,12 +19,24 @@ export function clip(text: string, max: number): string {
   return chars.length <= max ? text : chars.slice(0, max).join("");
 }
 
-/** A person's text without the focus tags, so that it cannot close the tag it is put in. */
+/**
+ * A person's text without the focus tags and without any `<` or `>`, so that it cannot open or close the tag it is put in.
+ * The tags are removed until none is left (a nested `<ques<question>tion>` cannot rebuild one), then every bracket goes.
+ */
 export function plain(text: string): string {
-  return text.replace(/<\/?question>/gi, "").trim();
+  let current = text;
+  for (;;) {
+    const next = current.replace(/<\/?question>/gi, "");
+    if (next === current) break;
+    current = next;
+  }
+  return current.replace(/[<>]/g, "").trim();
 }
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+
+/** Staff text with look-alike brackets: still readable, but it cannot form a tag. */
+const noTags = (text: string) => text.replace(/</g, "‹").replace(/>/g, "›");
 
 /** Spec 3 §5 step 2: a follow-up needs the conversation to be understood, and the search takes 200 characters. */
 export function needsRewrite(message: string, historyLength: number): boolean {
@@ -41,8 +53,8 @@ export const REWRITE_SYSTEM = [
 
 export function rewritePrompt(history: HistoryTurn[], message: string): string {
   const earlier = history.flatMap((turn) => [
-    `User: ${clip(plain(turn.question), MESSAGE_MAX_CHARS)}`,
-    `Assistant: ${turn.answer ? clip(turn.answer, HISTORY_ANSWER_CHARS) : "(no information found)"}`,
+    `User: ${clip(oneLine(plain(turn.question)), MESSAGE_MAX_CHARS)}`,
+    `Assistant: ${turn.answer ? clip(oneLine(plain(turn.answer)), HISTORY_ANSWER_CHARS) : "(no information found)"}`,
   ]);
   return ["Earlier messages:", ...earlier, "", "Last message:", `${FOCUS_OPEN}${plain(message)}${FOCUS_CLOSE}`].join("\n");
 }
@@ -66,6 +78,6 @@ export const ANSWER_SYSTEM = [
 ].join("\n");
 
 export function answerPrompt(passages: Passage[], question: string): string {
-  const blocks = passages.flatMap((passage, index) => [`[${index + 1}] ${passage.title}\n${passage.text}`, ""]);
+  const blocks = passages.flatMap((passage, index) => [`[${index + 1}] ${noTags(passage.title)}\n${noTags(passage.text)}`, ""]);
   return ["Passages:", ...blocks, "Question:", `${FOCUS_OPEN}${plain(question)}${FOCUS_CLOSE}`].join("\n");
 }
