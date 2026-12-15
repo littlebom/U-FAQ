@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clearStoredChat, readStoredChat, writeStoredChat } from "./session";
+import { CHAT_DELETED_EVENT, clearStoredChat, forgetDeletedChat, readStoredChat, writeStoredChat } from "./session";
 
 function memory(seed: Record<string, string> = {}): Storage {
   const map = new Map(Object.entries(seed));
@@ -43,5 +43,34 @@ describe("the tab's conversation (spec 3 §8)", () => {
     expect(readStoredChat(broken)).toBeNull();
     expect(() => writeStoredChat({ id: ID, token: null }, broken)).not.toThrow();
     expect(() => clearStoredChat(broken)).not.toThrow();
+  });
+});
+
+describe("a deleted conversation", () => {
+  const OTHER = "0b0f6f0e-0000-4000-8000-000000000002";
+  const listen = (target: EventTarget) => {
+    const heard: unknown[] = [];
+    target.addEventListener(CHAT_DELETED_EVENT, (event) => heard.push((event as CustomEvent<{ id: string }>).detail.id));
+    return heard;
+  };
+
+  it("is forgotten when it is the tab's, and announced, so a thread showing it starts over", () => {
+    const storage = memory();
+    const target = new EventTarget();
+    const heard = listen(target);
+    writeStoredChat({ id: ID, token: null }, storage);
+    forgetDeletedChat(ID, storage, target);
+    expect(readStoredChat(storage)).toBeNull();
+    expect(heard).toEqual([ID]);
+  });
+
+  it("leaves the tab's conversation alone when another one was deleted, and still announces it", () => {
+    const storage = memory();
+    const target = new EventTarget();
+    const heard = listen(target);
+    writeStoredChat({ id: ID, token: null }, storage);
+    forgetDeletedChat(OTHER, storage, target);
+    expect(readStoredChat(storage)).toEqual({ id: ID, token: null });
+    expect(heard).toEqual([OTHER]);
   });
 });

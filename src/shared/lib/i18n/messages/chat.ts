@@ -61,6 +61,7 @@ export const MESSAGES: Record<string, Message> = {
   "chat.mine.sub": { th: "บทสนทนาถูกลบอัตโนมัติหลัง 90 วันนับจากข้อความล่าสุด", en: "A conversation is deleted automatically 90 days after its last message." },
   "chat.mine.empty": { th: "ยังไม่มีบทสนทนา", en: "No conversations yet." },
   "chat.mine.turns": { th: "{count} คำถาม", en: "{count} questions" },
+  "chat.mine.untitled": { th: "บทสนทนา", en: "Conversation" },
   "chat.mine.delete": { th: "ลบ", en: "Delete" },
   "chat.mine.delete.of": { th: "ลบบทสนทนา: {title}", en: "Delete the conversation: {title}" },
   "chat.mine.delete.ask": { th: "ลบบทสนทนานี้ถาวร?", en: "Delete this conversation for good?" },

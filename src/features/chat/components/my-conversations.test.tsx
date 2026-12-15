@@ -43,4 +43,15 @@ describe("the list of My conversations (spec 3 §8)", () => {
     expect(last).not.toContain("ถัดไป");
     expect(render([item(1)], 41, 2)).toContain('href="/th/chat"');
   });
+
+  it("names a conversation without a first question by a fallback, in the link and in the delete button", () => {
+    const html = render([item(1, "")]);
+    expect(html).toMatch(/<a [^>]*href="\/th\/chat\/[^"]+"[^>]*>บทสนทนา<\/a>/);
+    expect(html).toContain('aria-label="ลบบทสนทนา: บทสนทนา"');
+    expect(render([item(1, "")], 1, 1, "en")).toContain('aria-label="Delete the conversation: Conversation"');
+  });
+
+  it("lets the heading take the focus after a delete", () => {
+    expect(render([item(1)])).toMatch(/<h2 [^>]*tabindex="-1"/);
+  });
 });

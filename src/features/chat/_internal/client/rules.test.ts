@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterLoad, closesOnKey, focusOnReady, isTypingField, revertsMark } from "./rules";
+import { afterLoad, closesOnKey, focusOnReady, isTypingField, revertsMark, scrollsPage } from "./rules";
 
 const ID = "0b0f6f0e-0000-4000-8000-000000000001";
 const view = { id: ID, locale: "th" as const, turns: [], full: true };
@@ -78,5 +78,18 @@ describe("Escape closes the panel", () => {
 
   it("never on another key", () => {
     expect(closesOnKey({ key: "Enter", isComposing: false, keyCode: 13 })).toBe(false);
+  });
+});
+
+describe("the chat page scrolls to the newest message", () => {
+  it("after a send and when its answer or refusal arrives", () => {
+    expect(scrollsPage("ready", "sending")).toBe(true);
+    expect(scrollsPage("sending", "ready")).toBe(true);
+  });
+
+  it("never when the page opens or loads its conversation, nor without a change", () => {
+    expect(scrollsPage("loading", "ready")).toBe(false);
+    expect(scrollsPage("loading", "loading")).toBe(false);
+    expect(scrollsPage("ready", "ready")).toBe(false);
   });
 });

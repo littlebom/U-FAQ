@@ -48,3 +48,11 @@ export function isTypingField(element: { tagName: string; isContentEditable?: bo
 export function closesOnKey(event: { key: string; isComposing: boolean; keyCode: number }): boolean {
   return event.key === "Escape" && !event.isComposing && event.keyCode !== 229;
 }
+
+/**
+ * Whether the chat page scrolls to the newest message when the phase changes: after a send and when its answer or
+ * refusal arrives, never when the page opens (so its header is not cut off).
+ */
+export function scrollsPage(before: ChatState["phase"], now: ChatState["phase"]): boolean {
+  return before !== now && (now === "sending" || before === "sending");
+}

@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { z } from "zod";
 import { getCurrentUser } from "@/features/auth/server";
-import { ChatThread, MyConversations } from "@/features/chat";
+import { ChatPageThread, ChatThread, MyConversations } from "@/features/chat";
 import { listMyConversations } from "@/features/chat/server";
 import { getChatSettings, getQuestionSettings, getSettings, siteNameOf } from "@/features/settings/server";
 import { PortalFooter } from "@/shared/components/portal-footer";
@@ -58,7 +58,8 @@ export default async function ChatPage({ params, searchParams }: Props) {
           <p className="sec-sub text-body">{t("chat.page.sub")}</p>
         </div>
         <div className="mt-6 max-w-[800px]">
-          <ChatThread askAllowed={questionMode !== "CLOSED"} variant="page" />
+          {/* Signed in: the list under the thread follows each answer. */}
+          {mine ? <ChatPageThread askAllowed={questionMode !== "CLOSED"} /> : <ChatThread askAllowed={questionMode !== "CLOSED"} variant="page" />}
         </div>
         {mine ? (
           <div className="mt-10 max-w-[800px]">

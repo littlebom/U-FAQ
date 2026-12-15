@@ -4,7 +4,7 @@ import { useCallback, useEffect, useReducer, useRef } from "react";
 import { useLocale } from "@/shared/lib/i18n/client";
 import { fetchConversation, postMessage, putFeedback } from "../_internal/client/api";
 import { afterLoad, revertsMark } from "../_internal/client/rules";
-import { clearStoredChat, readStoredChat, writeStoredChat } from "../_internal/client/session";
+import { CHAT_DELETED_EVENT, clearStoredChat, readStoredChat, writeStoredChat } from "../_internal/client/session";
 import { canRetry, chatReducer, initialChatState, type ChatState } from "../_internal/client/state";
 import type { ChatFeedback, ConversationView } from "../_internal/types";
 
@@ -20,8 +20,9 @@ export interface Chat {
  * The tab's conversation with the chatbot (spec 3 §8). Without `initial` it finds the conversation of the tab in
  * sessionStorage and loads it from the server; with `initial` (a signed-in person's conversation, rendered by the
  * server) it takes that one and makes it the tab's. The panel and the full page both use this, so they agree.
+ * `onTurn` runs after each answer the server gave a turn for (the chat page refreshes its list of conversations).
  */
-export function useChat(initial?: ConversationView): Chat {
+export function useChat(initial?: ConversationView, onTurn?: () => void): Chat {
   const locale = useLocale();
   const [state, dispatch] = useReducer(chatReducer, initialChatState);
   // The latest state for callbacks that must not be re-created on every change.
@@ -33,6 +34,10 @@ export function useChat(initial?: ConversationView): Chat {
   // one in flight, so its result touches neither the screen nor the tab's storage.
   const lastRequestId = useRef(0);
   const inFlight = useRef<number | null>(null);
+  const turnDone = useRef(onTurn);
+  useEffect(() => {
+    turnDone.current = onTurn;
+  }, [onTurn]);
 
   useEffect(() => {
     let cancelled = false;
@@ -77,8 +82,10 @@ export function useChat(initial?: ConversationView): Chat {
           else if (outcome.code === "NOT_FOUND") clearStoredChat();
         }
         // The reducer ignores a result that is not the one in flight.
-        if (outcome.ok) dispatch({ type: "sent", requestId, result: outcome.data });
-        else dispatch({ type: "refused", requestId, code: outcome.code, retryAfterSec: outcome.retryAfterSec });
+        if (outcome.ok) {
+          dispatch({ type: "sent", requestId, result: outcome.data });
+          if (current) turnDone.current?.();
+        } else dispatch({ type: "refused", requestId, code: outcome.code, retryAfterSec: outcome.retryAfterSec });
       });
     },
     [locale],
@@ -104,6 +111,19 @@ export function useChat(initial?: ConversationView): Chat {
     inFlight.current = null;
     clearStoredChat();
     dispatch({ type: "reset" });
+  }, []);
+
+  // The conversation shown here was deleted (the list of My conversations): start over. The stored one is already
+  // forgotten; a request still on its way is forgotten too.
+  useEffect(() => {
+    const onDeleted = (event: Event) => {
+      const id = (event as CustomEvent<{ id?: unknown }>).detail?.id;
+      if (typeof id !== "string" || id !== latest.current.conversationId) return;
+      inFlight.current = null;
+      dispatch({ type: "reset" });
+    };
+    window.addEventListener(CHAT_DELETED_EVENT, onDeleted);
+    return () => window.removeEventListener(CHAT_DELETED_EVENT, onDeleted);
   }, []);
 
   return { state, send, retry, mark, startOver };

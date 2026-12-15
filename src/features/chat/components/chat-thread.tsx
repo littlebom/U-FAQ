@@ -6,7 +6,7 @@ import { SendHorizontal, ThumbsDown, ThumbsUp } from "lucide-react";
 import { BTN_PRIMARY, BTN_SECONDARY, FOCUS_RING } from "@/shared/components/ui";
 import { putAskTitle } from "@/shared/lib/ask-handoff";
 import { useLocale, useT } from "@/shared/lib/i18n/client";
-import { focusOnReady, isTypingField } from "../_internal/client/rules";
+import { focusOnReady, isTypingField, scrollsPage } from "../_internal/client/rules";
 import { canRetry } from "../_internal/client/state";
 import { MESSAGE_MAX_CHARS } from "../_internal/constants";
 import type { ConversationView, TurnView } from "../_internal/types";
@@ -100,6 +100,8 @@ export function ChatThreadView({ chat, askAllowed, variant }: { chat: Chat; askA
   const [draft, setDraft] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
+  const log = useRef<HTMLDivElement>(null);
+  const scrollPhase = useRef(chat.state.phase);
   const input = useRef<HTMLTextAreaElement>(null);
   const phaseBefore = useRef(chat.state.phase);
   const { state } = chat;
@@ -107,10 +109,17 @@ export function ChatThreadView({ chat, askAllowed, variant }: { chat: Chat; askA
   const tooLong = count > MESSAGE_MAX_CHARS;
   const closed = state.full || state.problem?.kind === "disabled" || state.problem?.kind === "budget";
 
-  // Keep the newest message in view.
+  // Keep the newest message in view. The panel scrolls its own log (never the page under it), also once loaded. The
+  // page scrolls only after a send and when its answer arrives (see scrollsPage), so it opens at its top.
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" });
-  }, [state.turns.length, state.pending, state.problem]);
+    if (variant === "panel") {
+      if (log.current) log.current.scrollTop = log.current.scrollHeight;
+      return;
+    }
+    const before = scrollPhase.current;
+    scrollPhase.current = state.phase;
+    if (scrollsPage(before, state.phase)) end.current?.scrollIntoView({ block: "end" });
+  }, [state.turns.length, state.pending, state.problem, state.phase, variant]);
 
   // The message box takes the focus when something can be typed again (see focusOnReady), but never from a link or
   // a mark button the person moved to inside the thread, nor from a field of the page they are typing in (the panel is
@@ -137,7 +146,7 @@ export function ChatThreadView({ chat, askAllowed, variant }: { chat: Chat; askA
 
   return (
     <div className={`flex min-h-0 flex-col ${variant === "panel" ? "h-full" : "min-h-[28rem] rounded-[16px] border border-line bg-surface"}`} data-testid="chat-thread" ref={root}>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4" role="log" aria-live="polite" aria-label={t("chat.log")}>
+      <div ref={log} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4" role="log" aria-live="polite" aria-label={t("chat.log")}>
         <p className="text-note text-ink-muted">
           {t("chat.notice")}{" "}
           <Link href={`/${locale}/privacy`} className={LINK}>
@@ -234,8 +243,11 @@ export function ChatThreadView({ chat, askAllowed, variant }: { chat: Chat; askA
   );
 }
 
-/** A conversation with the chatbot (spec 3 §8): the same component in the floating panel and on the full page. */
-export function ChatThread({ askAllowed, variant, initial }: { askAllowed: boolean; variant: "panel" | "page"; initial?: ConversationView }) {
-  const chat = useChat(initial);
+/**
+ * A conversation with the chatbot (spec 3 §8): the same component in the floating panel and on the full page.
+ * `onTurn`: runs after each answer the server gave a turn for.
+ */
+export function ChatThread({ askAllowed, variant, initial, onTurn }: { askAllowed: boolean; variant: "panel" | "page"; initial?: ConversationView; onTurn?: () => void }) {
+  const chat = useChat(initial, onTurn);
   return <ChatThreadView chat={chat} askAllowed={askAllowed} variant={variant} />;
 }

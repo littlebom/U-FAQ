@@ -47,3 +47,19 @@ export function clearStoredChat(storage: Storage | undefined = tabStorage()): vo
     // Nothing to forget.
   }
 }
+
+/** The window event a deleted conversation is announced by; its detail is `{ id }`. A thread showing it starts over. */
+export const CHAT_DELETED_EVENT = "ufaq:chat-deleted";
+
+/**
+ * After a conversation was deleted: forget it if it is the tab's, and announce it, so the thread on this page (and the
+ * panel, which stays mounted) does not keep showing its turns.
+ */
+export function forgetDeletedChat(
+  id: string,
+  storage: Storage | undefined = tabStorage(),
+  target: EventTarget | undefined = typeof window === "undefined" ? undefined : window,
+): void {
+  if (readStoredChat(storage)?.id === id) clearStoredChat(storage);
+  target?.dispatchEvent(new CustomEvent<{ id: string }>(CHAT_DELETED_EVENT, { detail: { id } }));
+}

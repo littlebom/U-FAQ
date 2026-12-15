@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { z } from "zod";
 import { ArrowLeft } from "lucide-react";
 import { getCurrentUser } from "@/features/auth/server";
 import { ChatThread } from "@/features/chat";
@@ -30,6 +31,8 @@ export default async function ConversationPage({ params }: Props) {
   if (!isLocale(locale)) notFound();
   const [{ chatEnabled }, { questionMode }, settings] = await Promise.all([getChatSettings(), getQuestionSettings(), getSettings()]);
   if (!chatEnabled) notFound();
+  // A malformed id is the same 404, before the sign-in redirect: the callbackURL only ever carries a uuid.
+  if (!z.uuid().safeParse(id).success) notFound();
   const user = await getCurrentUser();
   if (!user) redirect(`/${locale}/login?callbackURL=${encodeURIComponent(`/${locale}/chat/${id}`)}`);
   const view = await getConversation(id, { userId: user.id, token: null });
