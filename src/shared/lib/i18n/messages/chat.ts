@@ -14,7 +14,7 @@ export const MESSAGES: Record<string, Message> = {
     th: "รวมทุกคนทั้งระบบ เมื่อถึงจำนวนนี้ chatbot ปิดชั่วคราวจนถึงเที่ยงคืน (1 ถึง 100,000)",
     en: "For the whole site. At this number the chatbot closes until midnight, Bangkok time (1 to 100,000).",
   },
-  "cset.save": { th: "บันทึก", en: "Save" },
+  "cset.save": { th: "บันทึกการตั้งค่า Chatbot", en: "Save chatbot settings" },
   "cset.saving": { th: "กำลังบันทึก…", en: "Saving…" },
   "cset.saved": { th: "บันทึกแล้ว", en: "Saved" },
   "cset.error.limit": { th: "จำนวนต้องเป็นเลขจำนวนเต็มตั้งแต่ 1 ถึง 100,000", en: "Enter a whole number from 1 to 100,000." },
