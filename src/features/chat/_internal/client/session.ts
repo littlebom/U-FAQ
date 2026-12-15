@@ -25,7 +25,7 @@ export function readStoredChat(storage: Storage | undefined = tabStorage()): Sto
     if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
     const { id, token } = value as { id?: unknown; token?: unknown };
     if (typeof id !== "string" || id === "") return null;
-    if (token !== null && typeof token !== "string") return null;
+    if (token !== null && (typeof token !== "string" || token === "")) return null;
     return { id, token };
   } catch {
     return null;

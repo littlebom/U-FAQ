@@ -34,6 +34,10 @@ describe("the tab's conversation (spec 3 §8)", () => {
     }
   });
 
+  it("reads nothing from an empty token", () => {
+    expect(readStoredChat(memory({ "ufaq.chat": JSON.stringify({ id: ID, token: "" }) }))).toBeNull();
+  });
+
   it("never throws when the storage refuses", () => {
     const broken = { ...memory(), getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("full"); }, removeItem: () => { throw new Error("denied"); } } as Storage;
     expect(readStoredChat(broken)).toBeNull();
