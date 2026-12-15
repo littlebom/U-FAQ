@@ -21,6 +21,7 @@ async function main() {
   const { startIndexSweep, startIndexWorker } = await import("@/features/search/worker");
   const { startTranslateWorker } = await import("@/features/translation/worker");
   const { registerAnswerEmailStatus, startQuestionSweep } = await import("@/features/questions/worker");
+  const { startChatSweep } = await import("@/features/chat/worker");
 
   registerAnswerEmailStatus();
   startEmailWorker();
@@ -29,6 +30,7 @@ async function main() {
   startIndexSweep();
   startTranslateWorker();
   startQuestionSweep();
+  startChatSweep();
   logger.info("worker ready", { component: "worker" });
 
   let stopping = false;
