@@ -109,11 +109,10 @@ test.describe.serial("the chatbot in the Portal", () => {
     expect((await marked).ok()).toBe(true);
     await expect(useful).toHaveAttribute("aria-pressed", "true");
 
-    // A link in the panel goes to its page and closes the panel (hidden, not unmounted). Soft: the test still fails
-    // when it stays open, and the rest of the flow is still checked.
+    // A link in the panel goes to its page and closes the panel (hidden, not unmounted).
     await source.click();
     await expect(page).toHaveURL(new RegExp(`/th/a/${encodeURIComponent(article.th.slug)}$`));
-    await expect.soft(panel).toBeHidden();
+    await expect(panel).toBeHidden();
 
     // A fresh load of a Portal page: the conversation and the mark come back from the server.
     await page.reload();
@@ -131,7 +130,7 @@ test.describe.serial("the chatbot in the Portal", () => {
     await none.getByRole("link", { name: "ส่งคำถามถึงเจ้าหน้าที่" }).click();
     await expect(page).toHaveURL(/\/th\/ask$/);
     await expect(page.getByLabel("หัวข้อคำถาม")).toHaveValue(nonsense);
-    await expect.soft(page.getByTestId("chat-panel")).toBeHidden();
+    await expect(page.getByTestId("chat-panel")).toBeHidden();
 
     // The full page shows the same conversation and has no floating button; nor has the sign-in page.
     await page.goto("/th/chat");
