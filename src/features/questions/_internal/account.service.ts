@@ -69,6 +69,11 @@ export async function listMyQuestions(
   };
 }
 
+/** How many of the account's questions are answered: what "คำถามของฉัน" shows with the "answered" chip. */
+export async function countMyAnsweredQuestions(userId: string): Promise<number> {
+  return prisma.question.count({ where: { userId, status: "ANSWERED" } });
+}
+
 /** True when the question exists and is bound to this account. A malformed id is never sent to Postgres. */
 async function owns(userId: string, id: string): Promise<boolean> {
   if (!UUID.test(id)) return false;

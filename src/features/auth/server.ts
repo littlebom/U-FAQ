@@ -18,6 +18,7 @@ export { addStaff, listUsers, updateUser } from "./_internal/users.service";
 export { ADMIN_ROLES, authorize, QUESTION_MANAGER_ROLES, STAFF_ROLES, type Authorization, type CurrentUser } from "./_internal/authorize";
 export { getCurrentUser, requireRole } from "./_internal/session";
 export { requireAdminPage, requireManagerPage, requireStaffPage } from "./_internal/page-guard";
-export { profileInput, updateProfile, type ProfileInput } from "./_internal/account.service";
+export { memberSince, profileInput, updateProfile, type ProfileInput } from "./_internal/account.service";
 export { createAdmin } from "./_internal/admin-create";
 export { loginErrorKey, safeCallbackPath } from "./_internal/login-helpers";
+export { AccountIdentityCard, AccountInfoCard, type AccountStat } from "./components/account/account-profile";

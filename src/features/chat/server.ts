@@ -27,3 +27,4 @@ export { ADMIN_CHAT_PAGE_SIZE, CHAT_FLAGS, conversationsQuery, dayRange, pageBey
 export { getChatDraftSource, getChatOverview, getConversationForStaff, listConversations, listUnanswered } from "./_internal/admin.service";
 export { ChatOverviewCard } from "./components/admin/chat-overview-card";
 export { StaffTurn } from "./components/admin/staff-turn";
+export { RecentConversations } from "./components/recent-conversations";

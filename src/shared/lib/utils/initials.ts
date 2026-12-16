@@ -15,3 +15,17 @@ export function initialsOf(name: string): string {
   const picked = words.length === 1 ? letters(words[0]).slice(0, 2) : [letters(words[0])[0], letters(words[1])[0]];
   return picked.join("").toUpperCase();
 }
+
+/**
+ * One character for the account page's circle: the first letter of the name, in capitals (a Thai name gives its first
+ * consonant, so no vowel stands alone), else the first letter of the email, else "?".
+ */
+export function initialOf(name: string, email: string): string {
+  for (const text of [name, email]) {
+    const thai = text.trim().split(/\s+/)[0]?.match(THAI_CONSONANT);
+    const first = [...text].find((ch) => LETTER.test(ch));
+    if (thai && first && /[฀-๿]/.test(first)) return thai[0];
+    if (first) return first.toUpperCase();
+  }
+  return "?";
+}

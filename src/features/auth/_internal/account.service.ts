@@ -20,3 +20,9 @@ export async function updateProfile(userId: string, input: ProfileInput): Promis
     select: { name: true, locale: true },
   });
 }
+
+/** When the account was made ("member since" on the account page); null when the id is not an account. */
+export async function memberSince(userId: string): Promise<Date | null> {
+  const row = await prisma.user.findUnique({ where: { id: userId }, select: { createdAt: true } });
+  return row?.createdAt ?? null;
+}

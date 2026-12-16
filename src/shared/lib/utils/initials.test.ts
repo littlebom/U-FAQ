@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialsOf } from "./initials";
+import { initialOf, initialsOf } from "./initials";
 
 describe("initialsOf", () => {
   it("gives the first two consonants of a Thai first name", () => {
@@ -27,5 +27,19 @@ describe("initialsOf", () => {
     expect(initialsOf("-- x")).toBe("X");
     expect(initialsOf("   ")).toBe("?");
     expect(initialsOf("")).toBe("?");
+  });
+});
+
+describe("initialOf", () => {
+  it("gives the first letter of a name, in capitals; for Thai, its first consonant", () => {
+    expect(initialOf("somchai jaidee", "x@example.com")).toBe("S");
+    expect(initialOf("สมชาย ใจดี", "x@example.com")).toBe("ส");
+    expect(initialOf("เอกชัย", "x@example.com")).toBe("อ");
+  });
+
+  it("falls back to the email's first letter when the name has none", () => {
+    expect(initialOf("", "jane@example.com")).toBe("J");
+    expect(initialOf("  -- ", "9lives@example.com")).toBe("9");
+    expect(initialOf("", "")).toBe("?");
   });
 });
