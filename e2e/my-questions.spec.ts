@@ -12,9 +12,27 @@ import {
   signInByEmailLink,
   staffContext,
 } from "./questions-helpers";
-import { E2E_STAFF, E2E_SUPERVISOR, lowerStaffAccount, makeSupervisor, signIn, signInAsAdmin } from "./staff";
+import { adminApi, E2E_STAFF, E2E_SUPERVISOR, lowerStaffAccount, makeSupervisor, signIn, signInAsAdmin } from "./staff";
 
 test.describe.configure({ mode: "serial" });
+
+const CHAT_SETTINGS = "/api/v1/admin/settings/chat";
+type ChatSettings = { chatEnabled: boolean; chatDailyLimit: number };
+
+/** Reads the chatbot's settings, or saves them, as the admin in a browser context of its own. */
+async function chatSettings(browser: Browser, save?: ChatSettings): Promise<ChatSettings> {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await signInAsAdmin(page, "/admin/settings");
+    if (save) return await adminApi<ChatSettings>(page, "put", CHAT_SETTINGS, save);
+    const response = await page.request.get(CHAT_SETTINGS);
+    if (!response.ok()) throw new Error(`GET ${CHAT_SETTINGS} answered ${response.status()}`);
+    return ((await response.json()) as { data: ChatSettings }).data;
+  } finally {
+    await context.close();
+  }
+}
 
 test.beforeAll(async ({ browser }) => {
   await clearQuestionLimits();
@@ -95,10 +113,11 @@ test("LOGIN mode, review before sending: the person follows the question in thei
   await approve(page);
   await expect(deskStatus(page)).toHaveText("ตอบแล้ว");
 
-  // The person: the card on the account page, the list, the corrected answer.
+  // The person: the recent questions on the account page, the list, the corrected answer.
   await clearQuestionLimits();
   await personPage.goto("/th/account");
-  await expect(personPage.getByRole("heading", { name: "คำถามของฉัน" })).toBeVisible();
+  const recent = personPage.getByRole("region", { name: "คำถามล่าสุด" });
+  await expect(recent.getByRole("listitem").filter({ hasText: title })).toContainText("ตอบแล้ว");
   await personPage.getByTestId("account-questions").click();
   await expect(personPage).toHaveURL(/\/th\/account\/questions$/);
   const row = personPage.getByTestId("myq-list").getByRole("row").filter({ hasText: title });
@@ -150,4 +169,102 @@ test("an older question is claimed: asked signed out, listed once the address si
   await expect(other.page.getByTestId("qtrack")).toHaveCount(0);
   await expect(other.page.getByText(title)).toHaveCount(0);
   await other.context.close();
+});
+
+test("the account page: section tabs, the identity card, a recent question, and the conversations card only while the chatbot is on", async ({ page, browser }) => {
+  const stamp = Date.now();
+  const email = `e2e-user-account-${stamp}@example.com`;
+  const name = `สมหญิง ทดสอบ ${stamp}`;
+  const title = `ขอใบรับรองการเป็นนิสิต ${stamp}`;
+  let before: ChatSettings | null = null;
+  let closed = false;
+  const visitor = await browser.newContext();
+  try {
+    await setMode(browser, "LOGIN", false);
+    before = await chatSettings(browser);
+    await chatSettings(browser, { ...before, chatEnabled: false });
+    await clearQuestionLimits();
+    await signInByEmailLink(page, email);
+    await page.goto("/th/account");
+
+    // Chatbot off: two tabs, no conversations card, no conversations figure.
+    const tabs = page.getByRole("navigation", { name: "ส่วนของบัญชี" });
+    await expect(tabs.getByRole("link")).toHaveText(["บัญชีของฉัน", "คำถามของฉัน"]);
+    await expect(tabs.getByRole("link", { name: "บัญชีของฉัน" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("region", { name: "บทสนทนาล่าสุด" })).toHaveCount(0);
+    await expect(page.getByTestId("account-questions-empty")).toBeVisible();
+    await expect(page.getByTestId("account-email")).toHaveText(email);
+
+    // The name saved in Personal details is the identity card's at once, with its first letter in the circle, and the
+    // "saved" status stays: no reload.
+    const identity = page.getByTestId("account-identity");
+    await expect(identity.locator("span[aria-hidden]").first()).toHaveText("E");
+    await page.getByLabel("ชื่อที่แสดง").fill(name);
+    await page.getByRole("button", { name: "บันทึก", exact: true }).click();
+    await expect(identity.getByTestId("account-name")).toHaveText(name);
+    await expect(page.getByText("บันทึกแล้ว")).toBeVisible();
+    await expect(identity.locator("span[aria-hidden]").first()).toHaveText("ส");
+    await expect(identity).toContainText("ผู้ใช้ทั่วไป");
+    await expect(identity).toContainText("สมาชิกตั้งแต่");
+
+    // A question asked from the account is the newest on the account page.
+    await page.goto("/th/ask");
+    await page.getByLabel("หัวข้อคำถาม").fill(title);
+    await page.getByLabel("รายละเอียด").fill("ต้องใช้เอกสารอะไรบ้างครับ");
+    await page.getByRole("button", { name: "ส่งคำถาม" }).click();
+    await page.waitForURL(ACCOUNT_QUESTION);
+    await page.goto("/th/account");
+    const recent = page.getByRole("region", { name: "คำถามล่าสุด" });
+    const row = recent.getByRole("listitem").filter({ hasText: title });
+    await expect(row).toContainText("เจ้าหน้าที่ได้รับแล้ว");
+    await expect(row.getByRole("link", { name: title })).toHaveAttribute("href", ACCOUNT_QUESTION);
+    // The first figure is the questions asked.
+    await expect(page.getByTestId("account-identity").getByRole("definition").first()).toHaveText("1");
+
+    // My questions has the ask button above a list with a question; it leads to the ask page.
+    await page.goto("/th/account/questions");
+    await expect(page.getByTestId("myq-list").getByRole("link", { name: title })).toBeVisible();
+    await page.getByTestId("myq-ask").click();
+    await expect(page).toHaveURL(/\/th\/ask$/);
+    await page.goto("/th/account");
+
+    // Chatbot on: the third tab and the conversations card with its empty state.
+    await chatSettings(browser, { ...before, chatEnabled: true });
+    await page.reload();
+    await expect(tabs.getByRole("link")).toHaveText(["บัญชีของฉัน", "คำถามของฉัน", "บทสนทนาของฉัน"]);
+    await expect(page.getByRole("region", { name: "บทสนทนาล่าสุด" }).getByTestId("account-chat-empty")).toBeVisible();
+
+    // The tabs move between the three pages, each marking itself.
+    await tabs.getByRole("link", { name: "คำถามของฉัน" }).click();
+    await expect(page).toHaveURL(/\/th\/account\/questions$/);
+    await expect(tabs.getByRole("link", { name: "คำถามของฉัน" })).toHaveAttribute("aria-current", "page");
+    await tabs.getByRole("link", { name: "บทสนทนาของฉัน" }).click();
+    await expect(page).toHaveURL(/\/th\/chat$/);
+    await expect(tabs.getByRole("link", { name: "บทสนทนาของฉัน" })).toHaveAttribute("aria-current", "page");
+    await tabs.getByRole("link", { name: "บัญชีของฉัน" }).click();
+    await expect(page).toHaveURL(/\/th\/account$/);
+
+    // An anonymous visitor of the chat page has no account tabs.
+    const visitorPage = await visitor.newPage();
+    await visitorPage.goto("/th/chat");
+    await expect(visitorPage.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(visitorPage.getByRole("navigation", { name: "ส่วนของบัญชี" })).toHaveCount(0);
+
+    // While asking is closed My questions has no ask button.
+    closed = true;
+    await setMode(browser, "CLOSED", false);
+    await page.goto("/th/account/questions");
+    await expect(page.getByTestId("myq-list").getByRole("link", { name: title })).toBeVisible();
+    await expect(page.getByTestId("myq-ask")).toHaveCount(0);
+
+    // On a 390px-wide screen the page is one column and the document does not scroll sideways.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/th/account");
+    await expect(page.getByTestId("account-identity")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  } finally {
+    await visitor.close();
+    if (before) await chatSettings(browser, before);
+    if (closed) await setMode(browser, "LOGIN", false);
+  }
 });

@@ -5,7 +5,8 @@ import { ArrowLeft } from "lucide-react";
 import { getCurrentUser } from "@/features/auth/server";
 import { VerifyButton } from "@/features/questions";
 import { AskerQuestionView, getMyQuestion, getMyQuestionRef } from "@/features/questions/server";
-import { getSettings, siteNameOf } from "@/features/settings/server";
+import { getChatSettings, getSettings, siteNameOf } from "@/features/settings/server";
+import { AccountTabs } from "@/shared/components/account-tabs";
 import { PortalFooter } from "@/shared/components/portal-footer";
 import { PortalHeader } from "@/shared/components/portal-header";
 import { isLocale } from "@/shared/lib/i18n/config";
@@ -40,13 +41,14 @@ export default async function MyQuestionPage({ params }: Props) {
   if (!question) notFound();
   const ref = question.status === "PENDING_VERIFY" ? await getMyQuestionRef(user.id, question.id) : null;
   const t = makeT(locale);
-  const settings = await getSettings();
+  const [settings, { chatEnabled }] = await Promise.all([getSettings(), getChatSettings()]);
 
   return (
     <>
       <PortalHeader locale={locale} />
       <main className="page pb-16">
-        <div className="page-head">
+        <AccountTabs locale={locale} current="questions" chat={chatEnabled} here="section" />
+        <div className="page-head mt-6">
           <Link href={`/${locale}/account/questions`} className="back">
             <ArrowLeft aria-hidden />
             {t("myq.back")}

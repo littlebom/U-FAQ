@@ -16,7 +16,14 @@ const FILES = [
   "src/features/questions/components/portal/my-questions-list.tsx",
   "src/app/[locale]/account/questions/page.tsx",
   "src/app/[locale]/account/questions/[id]/page.tsx",
-  "src/features/auth/components/account-panel.tsx",
+  "src/features/questions/components/portal/recent-questions.tsx",
+  "src/features/questions/components/portal/my-questions-head.tsx",
+  "src/app/[locale]/account/page.tsx",
+  "src/features/auth/components/account/account-profile.tsx",
+  "src/features/auth/components/account/account-details.tsx",
+  "src/features/auth/components/account/account-access.tsx",
+  "src/features/chat/components/recent-conversations.tsx",
+  "src/shared/components/account-tabs.tsx",
 ];
 
 /** `t("key")`, `translate(locale, "key")`, `setProblem("key")` and the quoted values of a key map ("ask.error.x"). */
@@ -38,9 +45,9 @@ describe("the Portal pages of the question system", () => {
 
   it("have every My questions key the new pages use, in Thai and English", () => {
     const used = new Set(
-      FILES.flatMap((file) => [...readFileSync(join(ROOT, file), "utf8").matchAll(/"((?:myq|account\.questions)\.[\w.]+)"/g)].map((match) => match[1])),
+      FILES.flatMap((file) => [...readFileSync(join(ROOT, file), "utf8").matchAll(/"((?:myq|account\.questions|account\.recentQuestions)\.[\w.]+)"/g)].map((match) => match[1])),
     );
-    for (const key of ["myq.title", "myq.empty", "myq.back", "myq.pager.at", "account.questions.title", "account.questions.body", "account.questions.open"]) {
+    for (const key of ["myq.title", "myq.empty", "myq.back", "myq.pager.at", "account.questions.title", "account.recentQuestions.title"]) {
       expect(used).toContain(key);
     }
     for (const key of used) {

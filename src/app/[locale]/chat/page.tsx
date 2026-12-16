@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/features/auth/server";
 import { ChatPageThread, ChatThread, MyConversations } from "@/features/chat";
 import { listMyConversations } from "@/features/chat/server";
 import { getChatSettings, getQuestionSettings, getSettings, siteNameOf } from "@/features/settings/server";
+import { AccountTabs } from "@/shared/components/account-tabs";
 import { PortalFooter } from "@/shared/components/portal-footer";
 import { PortalHeader } from "@/shared/components/portal-header";
 import { isLocale } from "@/shared/lib/i18n/config";
@@ -50,7 +51,9 @@ export default async function ChatPage({ params, searchParams }: Props) {
     <>
       <PortalHeader locale={locale} />
       <main className="page pb-16">
-        <div className="page-head">
+        {/* A signed-in person's section tabs: an anonymous visitor of the chat page has no account. */}
+        {user ? <AccountTabs locale={locale} current="chat" chat /> : null}
+        <div className={user ? "page-head mt-6" : "page-head"}>
           <Link href={`/${locale}`} className="back">
             <ArrowLeft aria-hidden />
             {t("portal.back.home")}

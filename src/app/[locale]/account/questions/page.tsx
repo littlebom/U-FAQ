@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { z } from "zod";
 import { getCurrentUser } from "@/features/auth/server";
 import { myQuestionsView } from "@/features/questions";
-import { claimQuestions, listMyQuestions, MyQuestionsList } from "@/features/questions/server";
-import { getQuestionSettings, getSettings, siteNameOf } from "@/features/settings/server";
+import { claimQuestions, listMyQuestions, MyQuestionsEmpty, MyQuestionsHead, MyQuestionsList } from "@/features/questions/server";
+import { getChatSettings, getQuestionSettings, getSettings, siteNameOf } from "@/features/settings/server";
+import { AccountTabs } from "@/shared/components/account-tabs";
 import { PortalFooter } from "@/shared/components/portal-footer";
 import { PortalHeader } from "@/shared/components/portal-header";
 import { FOCUS_RING } from "@/shared/components/ui";
@@ -55,7 +55,12 @@ export default async function MyQuestionsPage({ params, searchParams }: Props) {
   const t = makeT(locale);
   const raw = (await searchParams).page;
   const page = pageParam.parse(Array.isArray(raw) ? raw[0] : raw);
-  const [{ data, meta }, settings, { questionMode }] = await Promise.all([listMyQuestions(user.id, page), getSettings(), getQuestionSettings()]);
+  const [{ data, meta }, settings, { questionMode }, { chatEnabled }] = await Promise.all([
+    listMyQuestions(user.id, page),
+    getSettings(),
+    getQuestionSettings(),
+    getChatSettings(),
+  ]);
   const pageHref = (to: number) => (to > 1 ? `/${locale}/account/questions?page=${to}` : `/${locale}/account/questions`);
   const view = myQuestionsView(meta);
   if (view.redirectTo !== null) redirect(pageHref(view.redirectTo));
@@ -64,31 +69,10 @@ export default async function MyQuestionsPage({ params, searchParams }: Props) {
     <>
       <PortalHeader locale={locale} />
       <main className="page pb-16">
-        <div className="page-head">
-          <Link href={`/${locale}/account`} className="back">
-            <ArrowLeft aria-hidden />
-            {t("myq.backAccount")}
-          </Link>
-          <div className="head-row">
-            <h1>{t("myq.title")}</h1>
-          </div>
-          <p className="sec-sub text-body">{t("myq.sub")}</p>
-        </div>
+        <AccountTabs locale={locale} current="questions" chat={chatEnabled} />
+        <MyQuestionsHead locale={locale} askAllowed={questionMode !== "CLOSED"} />
         <div className="mt-6 flex flex-col gap-6">
-          {!view.empty ? (
-            <MyQuestionsList rows={data} locale={locale} />
-          ) : (
-            <div className="flex flex-col gap-2 text-body text-ink-2" data-testid="myq-empty">
-              <p>{t("myq.empty")}</p>
-              {questionMode !== "CLOSED" ? (
-                <p>
-                  <Link href={`/${locale}/ask`} className={`font-semibold text-brand-ink hover:underline ${FOCUS_RING}`}>
-                    {t("myq.ask")}
-                  </Link>
-                </p>
-              ) : null}
-            </div>
-          )}
+          {!view.empty ? <MyQuestionsList rows={data} locale={locale} /> : <MyQuestionsEmpty locale={locale} />}
           {meta.totalPages > 1 ? (
             <nav className="pager" aria-label={t("myq.pager.label")}>
               {meta.page > 1 ? (
