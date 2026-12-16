@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { AuthCard } from "@/shared/components/auth-card";
+import { FOCUS_RING } from "@/shared/components/ui";
 import { useT } from "@/shared/lib/i18n/client";
-import { loginErrorKey, withoutErrorParam } from "../_internal/login-helpers";
+import { LOGIN_TABS, loginErrorKey, tabForKey, withoutErrorParam, type LoginTab } from "../_internal/login-helpers";
 import { MagicLinkForm } from "./magic-link-form";
 import { MicrosoftButton } from "./microsoft-button";
 import { PasswordForm } from "./password-form";
@@ -15,10 +16,18 @@ export interface LoginCardProps {
   initialError: string | null;
 }
 
-/** Spec §9: the Microsoft 365 button and the email-link form; the password form is folded away for the backup admin. */
+/**
+ * Spec §9: the Microsoft 365 button (when configured), then two tabs: the password (accounts made by an administrator)
+ * and the email link. Both panels stay mounted, so what was typed in one tab, and a sent-link confirmation, survive a switch.
+ */
 export function LoginCard({ microsoftEnabled, callbackPath, initialError }: LoginCardProps) {
   const t = useT();
   const [error, setError] = useState<string | null>(initialError);
+  const [tab, setTab] = useState<LoginTab>("password");
+  const tabRefs = useRef<Partial<Record<LoginTab, HTMLButtonElement | null>>>({});
+  const idBase = useId();
+  const tabId = (name: LoginTab) => `${idBase}-tab-${name}`;
+  const panelId = (name: LoginTab) => `${idBase}-panel-${name}`;
   const message = error ? t(error === "too_many" ? "auth.error.tooMany" : loginErrorKey(error)) : null;
 
   /** A new attempt starts: clear the message, and take `?error=` out of the address so a reload does not show it again. */
@@ -26,6 +35,26 @@ export function LoginCard({ microsoftEnabled, callbackPath, initialError }: Logi
     setError(null);
     const search = withoutErrorParam(window.location.search);
     if (search !== window.location.search) window.history.replaceState(null, "", window.location.pathname + search);
+  };
+
+  const select = (name: LoginTab) => {
+    if (name === tab) return;
+    clearError();
+    setTab(name);
+  };
+
+  /** WAI-ARIA tabs: the arrows, Home and End move the focus and select the tab they land on. */
+  const onTabKey = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const next = tabForKey(tab, event.key);
+    if (!next) return;
+    event.preventDefault();
+    select(next);
+    tabRefs.current[next]?.focus();
+  };
+
+  const forms: Record<LoginTab, ReactNode> = {
+    password: <PasswordForm callbackPath={callbackPath} onError={setError} onStart={clearError} />,
+    emailLink: <MagicLinkForm callbackPath={callbackPath} onError={setError} onStart={clearError} />,
   };
 
   return (
@@ -48,8 +77,33 @@ export function LoginCard({ microsoftEnabled, callbackPath, initialError }: Logi
         </>
       ) : null}
 
-      <MagicLinkForm callbackPath={callbackPath} onError={setError} onStart={clearError} />
-      <PasswordForm callbackPath={callbackPath} onError={setError} onStart={clearError} />
+      <div className="tabs mb-0" role="tablist" aria-label={t("auth.tabs.label")}>
+        {LOGIN_TABS.map((name) => (
+          <button
+            key={name}
+            ref={(element) => {
+              tabRefs.current[name] = element;
+            }}
+            type="button"
+            role="tab"
+            id={tabId(name)}
+            aria-selected={tab === name}
+            aria-controls={panelId(name)}
+            tabIndex={tab === name ? 0 : -1}
+            className={`tab ${tab === name ? "on" : ""} ${FOCUS_RING}`}
+            onClick={() => select(name)}
+            onKeyDown={onTabKey}
+          >
+            {t(`auth.tab.${name}`)}
+          </button>
+        ))}
+      </div>
+
+      {LOGIN_TABS.map((name) => (
+        <div key={name} role="tabpanel" id={panelId(name)} aria-labelledby={tabId(name)} hidden={tab !== name} data-testid={`login-panel-${name}`}>
+          {forms[name]}
+        </div>
+      ))}
     </AuthCard>
   );
 }

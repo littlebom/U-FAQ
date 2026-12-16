@@ -38,3 +38,18 @@ export function withoutErrorParam(search: string): string {
   const rest = params.toString();
   return rest ? `?${rest}` : "";
 }
+
+/** The sign-in card's tabs, in order: the password first, the email link second. */
+export const LOGIN_TABS = ["password", "emailLink"] as const;
+export type LoginTab = (typeof LOGIN_TABS)[number];
+
+/** The tab a key moves to from `current` (ArrowLeft/ArrowRight wrap, Home/End jump), or null for any other key. */
+export function tabForKey(current: LoginTab, key: string): LoginTab | null {
+  const at = LOGIN_TABS.indexOf(current);
+  const last = LOGIN_TABS.length - 1;
+  if (key === "ArrowRight") return LOGIN_TABS[at === last ? 0 : at + 1];
+  if (key === "ArrowLeft") return LOGIN_TABS[at === 0 ? last : at - 1];
+  if (key === "Home") return LOGIN_TABS[0];
+  if (key === "End") return LOGIN_TABS[last];
+  return null;
+}

@@ -92,7 +92,8 @@ export const questionIdOf = (link: string): string => /\/questions\/([0-9a-f-]{3
  */
 export async function signInByEmailLink(page: Page, email: string): Promise<void> {
   if (!new URL(page.url(), "http://x").pathname.endsWith("/login")) await page.goto("/th/login");
-  // Two "อีเมล" fields on the page (email link, and the password form inside <details>): the email-link form's.
+  // The email-link form is the card's second tab; the password tab (selected on arrival) has its own "อีเมล" field.
+  await page.getByRole("tab", { name: "ลิงก์ทางอีเมล" }).click();
   const form = page.locator("form").filter({ has: page.getByRole("button", { name: "ส่งลิงก์เข้าสู่ระบบ" }) });
   await form.getByLabel("อีเมล").fill(email);
   await form.getByRole("button", { name: "ส่งลิงก์เข้าสู่ระบบ" }).click();

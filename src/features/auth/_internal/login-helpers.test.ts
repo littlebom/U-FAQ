@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loginErrorKey, safeCallbackPath, withoutErrorParam } from "./login-helpers";
+import { LOGIN_TABS, loginErrorKey, safeCallbackPath, tabForKey, withoutErrorParam } from "./login-helpers";
 
 describe("safeCallbackPath", () => {
   it("keeps an internal path", () => {
@@ -43,5 +43,29 @@ describe("withoutErrorParam", () => {
   it("returns a query without error unchanged", () => {
     expect(withoutErrorParam("?callbackURL=%2Fadmin")).toBe("?callbackURL=%2Fadmin");
     expect(withoutErrorParam("")).toBe("");
+  });
+});
+
+describe("tabForKey (the sign-in card's tabs, WAI-ARIA tabs pattern)", () => {
+  it("puts the password tab first and the email link second", () => {
+    expect(LOGIN_TABS).toEqual(["password", "emailLink"]);
+  });
+
+  it("moves right and left, wrapping at either end", () => {
+    expect(tabForKey("password", "ArrowRight")).toBe("emailLink");
+    expect(tabForKey("emailLink", "ArrowRight")).toBe("password");
+    expect(tabForKey("emailLink", "ArrowLeft")).toBe("password");
+    expect(tabForKey("password", "ArrowLeft")).toBe("emailLink");
+  });
+
+  it("goes to the first tab on Home and the last on End", () => {
+    expect(tabForKey("emailLink", "Home")).toBe("password");
+    expect(tabForKey("password", "End")).toBe("emailLink");
+  });
+
+  it("ignores every other key", () => {
+    expect(tabForKey("password", "Enter")).toBeNull();
+    expect(tabForKey("password", "ArrowDown")).toBeNull();
+    expect(tabForKey("emailLink", "a")).toBeNull();
   });
 });
