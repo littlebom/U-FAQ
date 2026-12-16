@@ -14,6 +14,9 @@ describe("UI_MESSAGES", () => {
     for (const key of ["art.seed.notice", "art.seed.chat"]) {
       expect(UI_MESSAGES[key].th, key).toContain("ข้อมูลส่วนบุคคล");
       expect(UI_MESSAGES[key].en, key).toContain("personal data");
+      // Both first saves are drafts (the convert route, and the create route with ?fromChat=): the notice says so.
+      expect(UI_MESSAGES[key].th, key).toContain("ฉบับร่าง");
+      expect(UI_MESSAGES[key].en, key).toContain("draft");
     }
   });
 });

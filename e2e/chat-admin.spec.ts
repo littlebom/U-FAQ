@@ -131,7 +131,21 @@ test.describe.serial("the chatbot's admin side", () => {
     await page.getByRole("link", { name: `เขียนบทความจากคำถาม: ${question}`, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/admin/articles/new\\?fromChat=${asked.turn.id}$`));
     await expect(page.getByTestId("article-seed-notice")).toContainText("chatbot ตอบไม่ได้");
-    await expect(page.getByTestId("panel-th").getByLabel("ชื่อเรื่อง")).toHaveValue(question);
+    const th = page.getByTestId("panel-th");
+    await expect(th.getByLabel("ชื่อเรื่อง")).toHaveValue(question);
+    // The asker's words are saved as a draft first: the form does not offer to publish before that save.
+    const status = th.getByLabel("สถานะ");
+    await expect(status).toHaveValue("DRAFT");
+    await expect(status.locator('option[value="PUBLISHED"]')).toBeDisabled();
+    await th.getByRole("textbox", { name: "เนื้อหา (ภาษาไทย)" }).fill("ร่างคำตอบ");
+    await page.getByRole("button", { name: "บันทึก", exact: true }).click();
+    await page.waitForURL(/\/admin\/articles\/[0-9a-f-]{36}$/);
+    // Saved: an ordinary draft, which the editor publishes the usual way.
+    await expect(th.getByLabel("ชื่อเรื่อง")).toHaveValue(question);
+    await expect(status).toHaveValue("DRAFT");
+    await expect(status.locator("option:checked")).toHaveText("ร่าง");
+    await expect(status.locator('option[value="PUBLISHED"]')).toBeEnabled();
+    await expect(page.getByTestId("article-seed-notice")).toHaveCount(0);
 
     await page.goto("/admin/chat?tab=conversations&flag=noAnswer");
     await expect(page.getByTestId("achat-conversations").getByRole("link", { name: question, exact: true })).toBeVisible();

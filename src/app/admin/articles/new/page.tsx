@@ -14,10 +14,10 @@ type Props = { searchParams: Promise<{ [key: string]: string | string[] | undefi
  * convert is 403, one that is not ANSWERED or already has its article sends them back to the question.
  *
  * With `?fromChat=<turnId>` (plan 3C decision 5, SUPERVISOR and ADMIN only) the form starts from a question the chatbot
- * could not answer: its words, on one line, as the Thai title (plain text, never HTML), no content. It starts as a draft
- * and saves through the ordinary create route, where the editor chooses the status (unlike the convert route, which
- * always makes a draft): the notice asking to check the title for personal data is the safeguard. The role is checked
- * before the turn is read, so STAFF learns nothing about it; a turn that does not exist or was answered is 404.
+ * could not answer: its words, on one line, as the Thai title (plain text, never HTML), no content. Its first save goes
+ * to POST /api/v1/admin/articles?fromChat=<turnId>, which checks the role and the turn again and saves every language as
+ * a draft, like the convert route; afterwards it is an ordinary draft. Nothing links the article to the turn. The role is
+ * checked before the turn is read, so STAFF learns nothing about it; a turn that does not exist or was answered is 404.
  */
 export default async function AdminNewArticlePage({ searchParams }: Props) {
   const user = await requireStaffPage("/admin/articles/new");
@@ -52,7 +52,7 @@ export default async function AdminNewArticlePage({ searchParams }: Props) {
       <ArticleForm
         article={null}
         categories={categories}
-        seed={{ title: draft.title, content: "", categoryId: null, createPath: "/api/v1/admin/articles", noticeKey: "art.seed.chat" }}
+        seed={{ title: draft.title, content: "", categoryId: null, createPath: `/api/v1/admin/articles?fromChat=${draft.turnId}`, noticeKey: "art.seed.chat" }}
       />
     );
   }

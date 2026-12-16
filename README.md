@@ -280,9 +280,11 @@ Who reads it: `/admin/chat`, the menu entry "Chatbot", for SUPERVISOR and ADMIN 
 
 - "คำถามที่ตอบไม่ได้": the questions the chatbot found nothing for, newest first, 50 a page, with the searched text,
   the language and the time, filtered by date. Each row opens its conversation, and "เขียนบทความ" opens
-  `/admin/articles/new?fromChat=<turnId>`: a new article with the question as its Thai title and a notice. The form
-  starts as a draft and saves through the ordinary create route, where the editor chooses the status: the title is the
-  asker's own words, so check it for personal data before saving or publishing.
+  `/admin/articles/new?fromChat=<turnId>`: a new article with the question as its Thai title and a notice. The title
+  is the asker's own words: check it for personal data before saving. The first save
+  (`POST /api/v1/admin/articles?fromChat=<turnId>`, SUPERVISOR and ADMIN only; 404 for a turn that is gone or was
+  answered) stores every language as a draft whatever the form says, as "แปลงเป็น FAQ" does; afterwards it is an
+  ordinary draft, published the usual way. Nothing links the article to the conversation.
 - "บทสนทนา": every conversation, newest first, with its first question, its size, the language, the last message and
   its flags; filter by 👎, no answer or error. A conversation opens read-only with every question, outcome, answer,
   cited article and mark.

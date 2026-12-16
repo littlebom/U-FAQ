@@ -7,11 +7,13 @@ vi.mock("better-auth/next-js", async (importOriginal) => ({
 
 import { GET as conversationRoute } from "@/app/api/v1/admin/chat/conversations/[id]/route";
 import { GET as conversationsRoute } from "@/app/api/v1/admin/chat/conversations/route";
+import { POST as createArticleRoute } from "@/app/api/v1/admin/articles/route";
 import { GET as unansweredRoute } from "@/app/api/v1/admin/chat/unanswered/route";
 import { getChatDraftSource, getChatOverview, getConversationForStaff, listConversations, listUnanswered } from "@/features/chat/server";
 import { saveChatSettings } from "@/features/settings/server";
 import { prisma } from "@/shared/lib/infra/prisma";
 import { apiRequest, ctx, resetContent, signedIn } from "./content-helpers";
+import { clearIndexQueue, queuedTranslationIds } from "./search-helpers";
 
 const BASE_API = "/api/v1/admin/chat";
 const MISSING = "0b0f6f0e-0000-4000-8000-00000000dead";
@@ -234,5 +236,74 @@ describe("getChatOverview (spec 3 §9)", () => {
 
   it("reads zeros when nothing was asked, with the default budget while the chatbot is off", async () => {
     expect(await getChatOverview()).toEqual({ enabled: false, today: 0, dailyLimit: 2000, week: { total: 0, answered: 0, noAnswer: 0, from: firstDay() } });
+  });
+});
+
+describe("POST /api/v1/admin/articles?fromChat=<turnId>: an article started from a chatbot question is a draft first", () => {
+  const PUBLISHED = { th: { title: "หอพักเปิดเมื่อไร", content: "<p>ก</p>", status: "PUBLISHED" }, en: { title: "Dorms", content: "<p>e</p>", status: "PUBLISHED" } };
+  const create = (cookie: string, turnId?: string) =>
+    createArticleRoute(apiRequest("POST", turnId === undefined ? "/api/v1/admin/articles" : `/api/v1/admin/articles?fromChat=${turnId}`, { cookie, body: PUBLISHED }));
+  const statuses = async (articleId: string) =>
+    (await prisma.articleTranslation.findMany({ where: { articleId }, select: { locale: true, status: true, publishedAt: true } }))
+      .map((row) => [row.locale, row.status, row.publishedAt])
+      .sort((x, y) => String(x[0]).localeCompare(String(y[0])));
+
+  beforeEach(async () => {
+    await clearIndexQueue();
+  });
+  afterAll(async () => {
+    await clearIndexQueue();
+  });
+
+  it("stores every language as DRAFT whatever the body says, queues no index job, and keeps no link to the turn", async () => {
+    const c = await conversation();
+    const t = await turn(c.id, { outcome: "NO_ANSWER", answer: null, question: "หอพักเปิดเมื่อไร" });
+    for (const role of ["SUPERVISOR", "ADMIN"] as const) {
+      const res = await create((await signedIn(role)).cookie, t.id);
+      expect(res.status, role).toBe(201);
+      const { data } = (await res.json()) as { data: { id: string } };
+      expect(await statuses(data.id), role).toEqual([
+        ["en", "DRAFT", null],
+        ["th", "DRAFT", null],
+      ]);
+      const row = await prisma.article.findUniqueOrThrow({ where: { id: data.id }, include: { translations: true } });
+      expect(JSON.stringify(row), role).not.toContain(t.id);
+      expect(JSON.stringify(row), role).not.toContain(c.id);
+    }
+    expect(await queuedTranslationIds()).toEqual([]);
+  });
+
+  it("refuses STAFF with 403 before the turn is read: the same answer for a turn that exists and one that does not", async () => {
+    const c = await conversation();
+    const t = await turn(c.id, { outcome: "NO_ANSWER", answer: null });
+    const { cookie } = await signedIn("STAFF");
+    for (const id of [t.id, MISSING, "not-an-id"]) {
+      const res = await create(cookie, id);
+      expect(res.status, id).toBe(403);
+      expect(((await res.json()) as { error: { code: string } }).error.code, id).toBe("FORBIDDEN");
+    }
+    expect(await prisma.article.count()).toBe(0);
+  });
+
+  it("answers 404, as the page does, for an answered, missing or malformed turn, and creates nothing", async () => {
+    const c = await conversation();
+    const answered = await turn(c.id);
+    const { cookie } = await signedIn("ADMIN");
+    for (const id of [answered.id, MISSING, "not-an-id", ""]) {
+      const res = await create(cookie, id);
+      expect(res.status, id).toBe(404);
+    }
+    expect(await prisma.article.count()).toBe(0);
+  });
+
+  it("publishes as before when the request carries no fromChat", async () => {
+    const res = await create((await signedIn("STAFF")).cookie);
+    expect(res.status).toBe(201);
+    const { data } = (await res.json()) as { data: { id: string } };
+    expect((await statuses(data.id)).map(([locale, status]) => [locale, status])).toEqual([
+      ["en", "PUBLISHED"],
+      ["th", "PUBLISHED"],
+    ]);
+    expect(await queuedTranslationIds()).toHaveLength(2);
   });
 });
