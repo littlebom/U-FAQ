@@ -87,6 +87,18 @@ describe("loadAccountOverview (the account page's numbers and lists)", () => {
     expect(overview.questions).toMatchObject({ ok: true, value: { asked: 1, answered: 1, recent: [{ title: "asked before signing in" }] } });
   });
 
+  it("binds an address that differs only in case, and nothing for an account whose email is not verified", async () => {
+    // The account's address in capitals; a question's address is stored lowercase.
+    const me = await person("Me@Example.COM");
+    await question(null, "asked in capitals", "OPEN", "me@example.com");
+    expect((await loadAccountOverview(me, { chat: false })).questions).toMatchObject({ ok: true, value: { asked: 1 } });
+
+    const unverified = await prisma.user.create({ data: { email: "new@example.com", name: "new", emailVerified: false } });
+    await question(null, "not proven", "OPEN", "new@example.com");
+    expect(await loadAccountOverview(unverified, { chat: false })).toEqual({ questions: { ok: true, value: { asked: 0, answered: 0, recent: [] } }, conversations: null });
+    expect(await prisma.question.count({ where: { userId: unverified.id } })).toBe(0);
+  });
+
   it("does not read conversations while the chatbot is off", async () => {
     const me = await person("me@example.com");
     await conversation(me.id, "c1");

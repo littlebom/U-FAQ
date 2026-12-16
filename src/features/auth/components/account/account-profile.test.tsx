@@ -20,6 +20,17 @@ describe("AccountIdentityCard", () => {
     expect(html).toContain(">4<");
     expect(html).toContain(">2<");
     expect(html).not.toContain("บทสนทนา");
+    // The figures are a named group; the bare list carries no name of its own.
+    expect(html).toContain('role="group" aria-label="สรุปการใช้งาน"');
+    expect(html).not.toMatch(/<dl[^>]*aria-label/);
+  });
+
+  it("lets a long label wrap inside its tile ('Conversations' in the 320px aside)", () => {
+    const html = renderToStaticMarkup(
+      <AccountIdentityCard locale="en" user={{ name: "Jane", email: "jane@example.com", role: "USER" }} memberSince={null} stats={[...stats, { label: "account.stats.chats", value: 3 }]} />,
+    );
+    expect(html).toMatch(/<dt class="[^"]*\[overflow-wrap:anywhere\][^"]*"[^>]*>Conversations<\/dt>/);
+    expect(html).toMatch(/<dt class="[^"]*min-w-0/);
   });
 
   it("uses the email's first letter when the name is empty, and shows the email instead of a name", () => {

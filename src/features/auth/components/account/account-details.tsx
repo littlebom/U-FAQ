@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { LOCALES, type Locale } from "@/shared/lib/i18n/config";
 import { useT } from "@/shared/lib/i18n/client";
@@ -25,6 +26,7 @@ async function patchAccount(body: { name?: string; locale?: Locale }): Promise<b
 /** Spec §9, the "Personal details" card of the account page: the name and the language. */
 export function AccountDetails({ user }: { user: { name: string; locale: Locale } }) {
   const t = useT();
+  const router = useRouter();
   const [name, setName] = useState(user.name);
   const [nameState, setNameState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const [languageState, setLanguageState] = useState<"idle" | "saving" | "failed">("idle");
@@ -32,7 +34,10 @@ export function AccountDetails({ user }: { user: { name: string; locale: Locale 
   const saveName = async (event: FormEvent) => {
     event.preventDefault();
     setNameState("saving");
-    setNameState((await patchAccount({ name })) ? "saved" : "failed");
+    const saved = await patchAccount({ name });
+    setNameState(saved ? "saved" : "failed");
+    // The identity card is server-rendered: refetch it. Client state (this form, the "saved" status) is kept.
+    if (saved) router.refresh();
   };
 
   const changeLanguage = async (next: Locale) => {

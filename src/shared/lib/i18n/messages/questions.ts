@@ -254,7 +254,6 @@ export const MESSAGES: Record<string, Message> = {
   "myq.col.status": { th: "สถานะ", en: "Status" },
   "myq.col.asked": { th: "ส่งเมื่อ", en: "Sent" },
   "myq.back": { th: "กลับไปคำถามของฉัน", en: "Back to my questions" },
-  "myq.backAccount": { th: "กลับไปหน้าบัญชี", en: "Back to my account" },
   "myq.pager.label": { th: "หน้าของรายการคำถามของฉัน", en: "Pages of my questions" },
   "myq.pager.prev": { th: "ก่อนหน้า", en: "Previous" },
   "myq.pager.next": { th: "ถัดไป", en: "Next" },

@@ -44,7 +44,7 @@ export default async function ConversationPage({ params }: Props) {
     <>
       <PortalHeader locale={locale} />
       <main className="page pb-16">
-        <AccountTabs locale={locale} current="chat" chat />
+        <AccountTabs locale={locale} current="chat" chat here="section" />
         <div className="page-head mt-6">
           <Link href={`/${locale}/chat`} className="back">
             <ArrowLeft aria-hidden />

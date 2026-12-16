@@ -27,6 +27,15 @@ describe("AccountTabs", () => {
     expect(chat).toContain("My conversations");
   });
 
+  it("marks the section, not the page, on a page inside it (a question's or a conversation's own page)", () => {
+    const html = renderToStaticMarkup(<AccountTabs locale="th" current="questions" chat here="section" />);
+    expect(html).toContain('aria-current="true"');
+    expect(html).not.toContain('aria-current="page"');
+    expect(links(renderToStaticMarkup(<AccountTabs locale="th" current="chat" chat here="section" />)).filter((l) => l.current)).toEqual([]);
+    const chat = renderToStaticMarkup(<AccountTabs locale="th" current="chat" chat here="section" />);
+    expect([...chat.matchAll(/<a [^>]*>/g)].filter((m) => m[0].includes('aria-current="true"')).map((m) => /href="([^"]+)"/.exec(m[0])![1])).toEqual(["/th/chat"]);
+  });
+
   it("has no conversations tab while the chatbot is off", () => {
     const html = renderToStaticMarkup(<AccountTabs locale="th" current="questions" chat={false} />);
     expect(links(html).map((l) => l.href)).toEqual(["/th/account", "/th/account/questions"]);

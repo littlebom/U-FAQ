@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { z } from "zod";
 import { getCurrentUser } from "@/features/auth/server";
 import { myQuestionsView } from "@/features/questions";
@@ -72,10 +71,6 @@ export default async function MyQuestionsPage({ params, searchParams }: Props) {
       <main className="page pb-16">
         <AccountTabs locale={locale} current="questions" chat={chatEnabled} />
         <div className="page-head mt-6">
-          <Link href={`/${locale}/account`} className="back">
-            <ArrowLeft aria-hidden />
-            {t("myq.backAccount")}
-          </Link>
           <div className="head-row">
             <h1>{t("myq.title")}</h1>
           </div>

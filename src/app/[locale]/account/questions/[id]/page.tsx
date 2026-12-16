@@ -47,7 +47,7 @@ export default async function MyQuestionPage({ params }: Props) {
     <>
       <PortalHeader locale={locale} />
       <main className="page pb-16">
-        <AccountTabs locale={locale} current="questions" chat={chatEnabled} />
+        <AccountTabs locale={locale} current="questions" chat={chatEnabled} here="section" />
         <div className="page-head mt-6">
           <Link href={`/${locale}/account/questions`} className="back">
             <ArrowLeft aria-hidden />

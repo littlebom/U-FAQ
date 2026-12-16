@@ -40,10 +40,11 @@ export function AccountIdentityCard({
         <p className="text-body font-semibold text-brand-ink">{t(`account.role.${user.role}`)}</p>
         {memberSince ? <p className="text-note text-ink-muted">{t("account.memberSince", { date: memberSince })}</p> : null}
       </div>
-      <dl aria-label={t("account.stats.label")} className={`grid w-full gap-2 ${stats.length > 2 ? "grid-cols-3" : "grid-cols-2"}`}>
+      <div role="group" aria-label={t("account.stats.label")} className="w-full">
+        <dl className={`grid w-full gap-2 ${stats.length > 2 ? "grid-cols-3" : "grid-cols-2"}`}>
         {stats.map((stat) => (
-          <div key={stat.label} className="flex flex-col-reverse gap-1 rounded-[12px] bg-soft px-2 py-3">
-            <dt className="text-tag text-ink-2">{t(stat.label)}</dt>
+          <div key={stat.label} className="flex min-w-0 flex-col-reverse gap-1 rounded-[12px] bg-soft px-1.5 py-3">
+            <dt className="min-w-0 text-tag leading-snug text-ink-2 [overflow-wrap:anywhere]">{t(stat.label)}</dt>
             <dd className="text-section font-bold text-ink">
               {stat.value ?? (
                 <>
@@ -54,7 +55,8 @@ export function AccountIdentityCard({
             </dd>
           </div>
         ))}
-      </dl>
+        </dl>
+      </div>
     </section>
   );
 }

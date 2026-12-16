@@ -172,13 +172,15 @@ test("an older question is claimed: asked signed out, listed once the address si
 });
 
 test("the account page: section tabs, the identity card, a recent question, and the conversations card only while the chatbot is on", async ({ page, browser }) => {
-  await setMode(browser, "LOGIN", false);
-  const before = await chatSettings(browser);
   const stamp = Date.now();
   const email = `e2e-user-account-${stamp}@example.com`;
   const name = `สมหญิง ทดสอบ ${stamp}`;
   const title = `ขอใบรับรองการเป็นนิสิต ${stamp}`;
+  let before: ChatSettings | null = null;
+  const visitor = await browser.newContext();
   try {
+    await setMode(browser, "LOGIN", false);
+    before = await chatSettings(browser);
     await chatSettings(browser, { ...before, chatEnabled: false });
     await clearQuestionLimits();
     await signInByEmailLink(page, email);
@@ -192,13 +194,14 @@ test("the account page: section tabs, the identity card, a recent question, and 
     await expect(page.getByTestId("account-questions-empty")).toBeVisible();
     await expect(page.getByTestId("account-email")).toHaveText(email);
 
-    // The name saved in Personal details is the identity card's after a reload, with its first letter in the circle.
+    // The name saved in Personal details is the identity card's at once, with its first letter in the circle, and the
+    // "saved" status stays: no reload.
+    const identity = page.getByTestId("account-identity");
+    await expect(identity.locator("span[aria-hidden]").first()).toHaveText("E");
     await page.getByLabel("ชื่อที่แสดง").fill(name);
     await page.getByRole("button", { name: "บันทึก", exact: true }).click();
-    await expect(page.getByText("บันทึกแล้ว")).toBeVisible();
-    await page.reload();
-    const identity = page.getByTestId("account-identity");
     await expect(identity.getByTestId("account-name")).toHaveText(name);
+    await expect(page.getByText("บันทึกแล้ว")).toBeVisible();
     await expect(identity.locator("span[aria-hidden]").first()).toHaveText("ส");
     await expect(identity).toContainText("ผู้ใช้ทั่วไป");
     await expect(identity).toContainText("สมาชิกตั้งแต่");
@@ -234,12 +237,10 @@ test("the account page: section tabs, the identity card, a recent question, and 
     await expect(page).toHaveURL(/\/th\/account$/);
 
     // An anonymous visitor of the chat page has no account tabs.
-    const visitor = await browser.newContext();
     const visitorPage = await visitor.newPage();
     await visitorPage.goto("/th/chat");
     await expect(visitorPage.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(visitorPage.getByRole("navigation", { name: "ส่วนของบัญชี" })).toHaveCount(0);
-    await visitor.close();
 
     // On a 390px-wide screen the page is one column and the document does not scroll sideways.
     await page.setViewportSize({ width: 390, height: 844 });
@@ -247,6 +248,7 @@ test("the account page: section tabs, the identity card, a recent question, and 
     await expect(page.getByTestId("account-identity")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   } finally {
-    await chatSettings(browser, before);
+    await visitor.close();
+    if (before) await chatSettings(browser, before);
   }
 });
