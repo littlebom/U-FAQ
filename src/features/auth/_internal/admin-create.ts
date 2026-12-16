@@ -6,7 +6,7 @@ import { deleteEmailLinks } from "./email-links";
 
 const input = z.object({
   email: z.email({ message: "a valid email is required" }).transform((value) => value.trim().toLowerCase()),
-  password: z.string().min(12, "the password must be at least 12 characters").max(128),
+  password: z.string().min(8, "the password must be at least 8 characters").max(128),
   name: z.string().trim().min(1).max(100).optional(),
 });
 

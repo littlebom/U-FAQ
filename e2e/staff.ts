@@ -29,11 +29,10 @@ export const E2E_SUPERVISOR = {
   name: "E2E Supervisor",
 };
 
-/** Signs in through the password form of the login page and lands on `callback`. */
+/** Signs in through the password tab of the login page (the tab selected on arrival) and lands on `callback`. */
 export async function signIn(page: Page, account: { email: string; password: string }, callback = "/admin"): Promise<void> {
   await page.goto(`/th/login?callbackURL=${encodeURIComponent(callback)}`);
   const form = page.getByTestId("password-login");
-  await form.locator("summary").click();
   await form.getByLabel("อีเมล").fill(account.email);
   await form.getByLabel("รหัสผ่าน").fill(account.password);
   await form.getByRole("button", { name: "เข้าสู่ระบบ", exact: true }).click();
