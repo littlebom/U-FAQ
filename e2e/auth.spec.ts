@@ -55,14 +55,29 @@ test("the language switch moves to the same page in English", async ({ page }) =
   await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeVisible();
 });
 
-test("the login page keeps the return path across languages and drops ?error= on a retry", async ({ page }) => {
+test("a failed link opens the email-link tab; the page keeps the return path across languages and drops ?error= on a new attempt", async ({
+  page,
+}) => {
   await page.goto("/th/login?error=invalid_token&callbackURL=%2Fth%2Faccount");
   await expect(page.getByText("ลิงก์นี้ใช้ไปแล้วหรือหมดอายุ กรุณาขอลิงก์ใหม่")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "ลิงก์ทางอีเมล" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: "ส่งลิงก์เข้าสู่ระบบ" })).toBeVisible();
 
   await page.getByRole("button", { name: "English" }).click();
   await expect(page).toHaveURL(/\/en\/login\?error=invalid_token&callbackURL=%2Fen%2Faccount$/);
-
+  // By its text: Next's route announcer is a role="alert" too.
+  const linkError = page.getByText("This link was already used or has expired. Please ask for a new one.");
+  await expect(linkError).toBeVisible();
+  // The person can ask for a new link right away.
+  await expect(page.getByRole("tab", { name: "Email link" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeVisible();
   const passwordForm = page.getByTestId("password-login");
+  await expect(passwordForm).toBeHidden();
+
+  // A switch of tab is a new attempt: the old message goes, and so does ?error= in the address.
+  await page.getByRole("tab", { name: "Password" }).click();
+  await expect(linkError).toHaveCount(0);
+  await expect(page).toHaveURL(/\/en\/login\?callbackURL=%2Fen%2Faccount$/);
   await passwordForm.getByLabel("Email").fill("nobody@example.com");
   await passwordForm.getByLabel("Password").fill("not-the-password-123");
   await passwordForm.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -71,10 +86,7 @@ test("the login page keeps the return path across languages and drops ?error= on
 });
 
 test("the login card opens on the password tab; the arrows switch tabs and what was typed stays", async ({ page }) => {
-  await page.goto("/th/login?error=invalid_token");
-  // By its text: Next's route announcer is a role="alert" too.
-  const linkError = page.getByText("ลิงก์นี้ใช้ไปแล้วหรือหมดอายุ กรุณาขอลิงก์ใหม่");
-  await expect(linkError).toBeVisible();
+  await page.goto("/th/login");
 
   const passwordTab = page.getByRole("tab", { name: "รหัสผ่าน" });
   const linkTab = page.getByRole("tab", { name: "ลิงก์ทางอีเมล" });
@@ -94,9 +106,6 @@ test("the login card opens on the password tab; the arrows switch tabs and what 
   await expect(linkButton).toBeVisible();
   await expect(passwordForm).toBeHidden();
   await expect(page.locator("form").filter({ has: linkButton }).getByLabel("อีเมล")).toHaveValue("");
-  // A switch is a new attempt: the old message goes, and so does ?error= in the address.
-  await expect(linkError).toHaveCount(0);
-  await expect(page).toHaveURL(/\/th\/login$/);
 
   await page.keyboard.press("Home");
   await expect(passwordTab).toBeFocused();

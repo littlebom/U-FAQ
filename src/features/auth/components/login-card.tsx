@@ -4,7 +4,7 @@ import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "rea
 import { AuthCard } from "@/shared/components/auth-card";
 import { FOCUS_RING } from "@/shared/components/ui";
 import { useT } from "@/shared/lib/i18n/client";
-import { LOGIN_TABS, loginErrorKey, tabForKey, withoutErrorParam, type LoginTab } from "../_internal/login-helpers";
+import { initialLoginTab, LOGIN_TABS, loginErrorKey, tabForKey, withoutErrorParam, type LoginTab } from "../_internal/login-helpers";
 import { MagicLinkForm } from "./magic-link-form";
 import { MicrosoftButton } from "./microsoft-button";
 import { PasswordForm } from "./password-form";
@@ -18,12 +18,12 @@ export interface LoginCardProps {
 
 /**
  * Spec §9: the Microsoft 365 button (when configured), then two tabs: the password (accounts made by an administrator)
- * and the email link. Both panels stay mounted, so what was typed in one tab, and a sent-link confirmation, survive a switch.
+ * and the email link; a failed email link opens on the email-link tab. Both panels stay mounted, so what was typed in one tab, and a sent-link confirmation, survive a switch.
  */
 export function LoginCard({ microsoftEnabled, callbackPath, initialError }: LoginCardProps) {
   const t = useT();
   const [error, setError] = useState<string | null>(initialError);
-  const [tab, setTab] = useState<LoginTab>("password");
+  const [tab, setTab] = useState<LoginTab>(() => initialLoginTab(initialError));
   const tabRefs = useRef<Partial<Record<LoginTab, HTMLButtonElement | null>>>({});
   const idBase = useId();
   const tabId = (name: LoginTab) => `${idBase}-tab-${name}`;

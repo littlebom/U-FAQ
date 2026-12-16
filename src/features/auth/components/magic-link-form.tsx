@@ -3,11 +3,10 @@
 import { useState, type FormEvent } from "react";
 import { useLocale, useT } from "@/shared/lib/i18n/client";
 import { authClient } from "../auth-client";
+import { AUTH_SUBMIT } from "./form-classes";
 
 const FIELD =
   "h-11 w-full rounded-[10px] border border-transparent bg-soft px-3.5 text-field text-ink outline-none focus:border-brand focus:bg-surface";
-const SUBMIT =
-  "flex h-12 items-center justify-center rounded-[12px] bg-brand-deep px-6 text-body font-bold text-on-brand shadow-[var(--shadow-btn)] hover:brightness-110 disabled:opacity-60";
 
 export function MagicLinkForm({ callbackPath, onError, onStart }: { callbackPath: string; onError: (code: string) => void; onStart: () => void }) {
   const t = useT();
@@ -65,7 +64,7 @@ export function MagicLinkForm({ callbackPath, onError, onStart }: { callbackPath
         />
       </label>
       <p className="text-note text-ink-muted">{t("auth.email.hint")}</p>
-      <button type="submit" disabled={state === "sending"} className={SUBMIT}>
+      <button type="submit" disabled={state === "sending"} className={AUTH_SUBMIT}>
         {state === "sending" ? t("auth.email.sending") : t("auth.email.submit")}
       </button>
     </form>

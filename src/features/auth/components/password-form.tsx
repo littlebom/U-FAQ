@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useT } from "@/shared/lib/i18n/client";
 import { authClient } from "../auth-client";
+import { AUTH_SUBMIT } from "./form-classes";
 
 const FIELD =
   "h-11 w-full rounded-[10px] border border-transparent bg-soft px-3.5 text-field text-ink outline-none focus:border-brand focus:bg-surface";
@@ -56,11 +57,7 @@ export function PasswordForm({ callbackPath, onError, onStart }: { callbackPath:
           {t("auth.password.invalid")}
         </p>
       ) : null}
-      <button
-        type="submit"
-        disabled={busy}
-        className="flex h-11 items-center justify-center rounded-[12px] bg-ink px-5 text-body font-bold text-surface hover:brightness-110 disabled:opacity-60"
-      >
+      <button type="submit" disabled={busy} className={AUTH_SUBMIT}>
         {t("auth.password.submit")}
       </button>
       <p className="text-note text-ink-muted">{t("auth.password.note")}</p>

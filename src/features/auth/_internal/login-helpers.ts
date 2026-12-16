@@ -53,3 +53,11 @@ export function tabForKey(current: LoginTab, key: string): LoginTab | null {
   if (key === "End") return LOGIN_TABS[last];
   return null;
 }
+
+/** The `?error=` codes of a failed or expired email link: the card then opens on the email-link tab, to ask for a new one. */
+const LINK_ERRORS = new Set(["invalid_token", "expired_token"]);
+
+/** The tab the sign-in card opens on: the email link after a failed link, the password otherwise. */
+export function initialLoginTab(error: string | null): LoginTab {
+  return error && LINK_ERRORS.has(error.toLowerCase()) ? "emailLink" : "password";
+}

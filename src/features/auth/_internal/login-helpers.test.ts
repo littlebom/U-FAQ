@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LOGIN_TABS, loginErrorKey, safeCallbackPath, tabForKey, withoutErrorParam } from "./login-helpers";
+import { initialLoginTab, LOGIN_TABS, loginErrorKey, safeCallbackPath, tabForKey, withoutErrorParam } from "./login-helpers";
 
 describe("safeCallbackPath", () => {
   it("keeps an internal path", () => {
@@ -67,5 +67,31 @@ describe("tabForKey (the sign-in card's tabs, WAI-ARIA tabs pattern)", () => {
     expect(tabForKey("password", "Enter")).toBeNull();
     expect(tabForKey("password", "ArrowDown")).toBeNull();
     expect(tabForKey("emailLink", "a")).toBeNull();
+  });
+});
+
+describe("initialLoginTab (the tab the sign-in card opens on)", () => {
+  it("opens on the password tab with no error", () => {
+    expect(initialLoginTab(null)).toBe("password");
+  });
+
+  it("opens on the email-link tab after a failed or expired link, in either case, so a new link is one click away", () => {
+    expect(initialLoginTab("invalid_token")).toBe("emailLink");
+    expect(initialLoginTab("INVALID_TOKEN")).toBe("emailLink");
+    expect(initialLoginTab("expired_token")).toBe("emailLink");
+  });
+
+  it("opens on the password tab after too many attempts", () => {
+    expect(initialLoginTab("too_many")).toBe("password");
+  });
+
+  it("opens on the password tab after a Microsoft or account error", () => {
+    expect(initialLoginTab("account_not_linked")).toBe("password");
+    expect(initialLoginTab("email_not_found")).toBe("password");
+    expect(initialLoginTab("account_disabled")).toBe("password");
+  });
+
+  it("opens on the password tab after an unknown error", () => {
+    expect(initialLoginTab("something_new")).toBe("password");
   });
 });

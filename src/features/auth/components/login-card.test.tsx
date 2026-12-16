@@ -83,6 +83,25 @@ describe("the sign-in card's tabs", () => {
     expect(on.indexOf("หรือ")).toBeLessThan(on.indexOf('role="tablist"'));
   });
 
+  it("opens on the email-link tab after a failed link, where a new link can be asked for", () => {
+    const html = render({ initialError: "invalid_token" });
+    const tabs = [...html.matchAll(/<button[^>]*role="tab"[^>]*>([^<]*)<\/button>/g)];
+    expect(tabs[0][0]).toContain('aria-selected="false"');
+    expect(tabs[1][1]).toBe("ลิงก์ทางอีเมล");
+    expect(tabs[1][0]).toContain('aria-selected="true"');
+    expect(tagWith(html, 'data-testid="login-panel-emailLink"')).not.toContain("hidden");
+    expect(tagWith(html, 'data-testid="login-panel-password"')).toContain('hidden=""');
+  });
+
+  it("gives both tabs' submit buttons the same primary look", () => {
+    const html = render();
+    const passwordSubmit = /<button type="submit"[^>]*>เข้าสู่ระบบ<\/button>/.exec(html)![0];
+    const linkSubmit = /<button type="submit"[^>]*>ส่งลิงก์เข้าสู่ระบบ<\/button>/.exec(html)![0];
+    const classOf = (tag: string) => /class="([^"]+)"/.exec(tag)![1];
+    expect(classOf(passwordSubmit)).toBe(classOf(linkSubmit));
+    expect(classOf(passwordSubmit)).toContain("bg-brand-deep");
+  });
+
   it("still shows the error of a redirect", () => {
     const html = render({ initialError: "invalid_token" });
     expect(html).toContain('role="alert"');
