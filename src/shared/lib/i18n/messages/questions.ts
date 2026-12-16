@@ -249,6 +249,7 @@ export const MESSAGES: Record<string, Message> = {
   "myq.sub": { th: "คำถามที่คุณส่งถึงเจ้าหน้าที่ด้วยบัญชีนี้ หรือด้วยอีเมลของบัญชีนี้", en: "Questions you sent to our staff with this account, or with this account's email address." },
   "myq.empty": { th: "คุณยังไม่เคยส่งคำถาม", en: "You have not sent a question yet." },
   "myq.ask": { th: "ถามเจ้าหน้าที่", en: "Ask our staff" },
+  "myq.askNew": { th: "ส่งคำถามใหม่", en: "Ask a new question" },
   "myq.col.number": { th: "เลขอ้างอิง", en: "Ref." },
   "myq.col.title": { th: "หัวข้อ", en: "Subject" },
   "myq.col.status": { th: "สถานะ", en: "Status" },

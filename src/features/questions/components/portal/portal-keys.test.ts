@@ -17,6 +17,7 @@ const FILES = [
   "src/app/[locale]/account/questions/page.tsx",
   "src/app/[locale]/account/questions/[id]/page.tsx",
   "src/features/questions/components/portal/recent-questions.tsx",
+  "src/features/questions/components/portal/my-questions-head.tsx",
   "src/app/[locale]/account/page.tsx",
   "src/features/auth/components/account/account-profile.tsx",
   "src/features/auth/components/account/account-details.tsx",

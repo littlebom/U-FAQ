@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { getCurrentUser } from "@/features/auth/server";
 import { myQuestionsView } from "@/features/questions";
-import { claimQuestions, listMyQuestions, MyQuestionsList } from "@/features/questions/server";
+import { claimQuestions, listMyQuestions, MyQuestionsEmpty, MyQuestionsHead, MyQuestionsList } from "@/features/questions/server";
 import { getChatSettings, getQuestionSettings, getSettings, siteNameOf } from "@/features/settings/server";
 import { AccountTabs } from "@/shared/components/account-tabs";
 import { PortalFooter } from "@/shared/components/portal-footer";
@@ -70,27 +70,9 @@ export default async function MyQuestionsPage({ params, searchParams }: Props) {
       <PortalHeader locale={locale} />
       <main className="page pb-16">
         <AccountTabs locale={locale} current="questions" chat={chatEnabled} />
-        <div className="page-head mt-6">
-          <div className="head-row">
-            <h1>{t("myq.title")}</h1>
-          </div>
-          <p className="sec-sub text-body">{t("myq.sub")}</p>
-        </div>
+        <MyQuestionsHead locale={locale} askAllowed={questionMode !== "CLOSED"} />
         <div className="mt-6 flex flex-col gap-6">
-          {!view.empty ? (
-            <MyQuestionsList rows={data} locale={locale} />
-          ) : (
-            <div className="flex flex-col gap-2 text-body text-ink-2" data-testid="myq-empty">
-              <p>{t("myq.empty")}</p>
-              {questionMode !== "CLOSED" ? (
-                <p>
-                  <Link href={`/${locale}/ask`} className={`font-semibold text-brand-ink hover:underline ${FOCUS_RING}`}>
-                    {t("myq.ask")}
-                  </Link>
-                </p>
-              ) : null}
-            </div>
-          )}
+          {!view.empty ? <MyQuestionsList rows={data} locale={locale} /> : <MyQuestionsEmpty locale={locale} />}
           {meta.totalPages > 1 ? (
             <nav className="pager" aria-label={t("myq.pager.label")}>
               {meta.page > 1 ? (

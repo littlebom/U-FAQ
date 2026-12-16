@@ -177,6 +177,7 @@ test("the account page: section tabs, the identity card, a recent question, and 
   const name = `สมหญิง ทดสอบ ${stamp}`;
   const title = `ขอใบรับรองการเป็นนิสิต ${stamp}`;
   let before: ChatSettings | null = null;
+  let closed = false;
   const visitor = await browser.newContext();
   try {
     await setMode(browser, "LOGIN", false);
@@ -220,6 +221,13 @@ test("the account page: section tabs, the identity card, a recent question, and 
     // The first figure is the questions asked.
     await expect(page.getByTestId("account-identity").getByRole("definition").first()).toHaveText("1");
 
+    // My questions has the ask button above a list with a question; it leads to the ask page.
+    await page.goto("/th/account/questions");
+    await expect(page.getByTestId("myq-list").getByRole("link", { name: title })).toBeVisible();
+    await page.getByTestId("myq-ask").click();
+    await expect(page).toHaveURL(/\/th\/ask$/);
+    await page.goto("/th/account");
+
     // Chatbot on: the third tab and the conversations card with its empty state.
     await chatSettings(browser, { ...before, chatEnabled: true });
     await page.reload();
@@ -242,13 +250,21 @@ test("the account page: section tabs, the identity card, a recent question, and 
     await expect(visitorPage.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(visitorPage.getByRole("navigation", { name: "ส่วนของบัญชี" })).toHaveCount(0);
 
+    // While asking is closed My questions has no ask button.
+    closed = true;
+    await setMode(browser, "CLOSED", false);
+    await page.goto("/th/account/questions");
+    await expect(page.getByTestId("myq-list").getByRole("link", { name: title })).toBeVisible();
+    await expect(page.getByTestId("myq-ask")).toHaveCount(0);
+
     // On a 390px-wide screen the page is one column and the document does not scroll sideways.
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.reload();
+    await page.goto("/th/account");
     await expect(page.getByTestId("account-identity")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   } finally {
     await visitor.close();
     if (before) await chatSettings(browser, before);
+    if (closed) await setMode(browser, "LOGIN", false);
   }
 });

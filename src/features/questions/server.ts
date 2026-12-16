@@ -44,4 +44,5 @@ export { recordAnswerEmail, registerAnswerEmailStatus } from "./_internal/email-
 export { AskEntry } from "./components/portal/ask-entry";
 export { AskerQuestionView } from "./components/portal/asker-question-view";
 export { MyQuestionsList } from "./components/portal/my-questions-list";
+export { MyQuestionsEmpty, MyQuestionsHead } from "./components/portal/my-questions-head";
 export { RecentQuestions } from "./components/portal/recent-questions";
