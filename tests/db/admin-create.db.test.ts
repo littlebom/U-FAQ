@@ -73,8 +73,8 @@ describe("createAdmin", () => {
     expect(await prisma.verification.count()).toBe(0);
   });
 
-  it("refuses a password shorter than 12 characters and a bad email", async () => {
-    await expect(createAdmin({ email: "a@example.com", password: "short" })).rejects.toThrow(/12/);
+  it("refuses a password shorter than 8 characters and a bad email", async () => {
+    await expect(createAdmin({ email: "a@example.com", password: "7-chars" })).rejects.toThrow(/at least 8/);
     await expect(createAdmin({ email: "not-an-email", password: "a-very-long-password" })).rejects.toThrow(/email/i);
     expect(await prisma.user.count()).toBe(0);
   });
