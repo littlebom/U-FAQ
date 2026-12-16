@@ -6,7 +6,8 @@ import { z } from "zod";
 import { getCurrentUser } from "@/features/auth/server";
 import { myQuestionsView } from "@/features/questions";
 import { claimQuestions, listMyQuestions, MyQuestionsList } from "@/features/questions/server";
-import { getQuestionSettings, getSettings, siteNameOf } from "@/features/settings/server";
+import { getChatSettings, getQuestionSettings, getSettings, siteNameOf } from "@/features/settings/server";
+import { AccountTabs } from "@/shared/components/account-tabs";
 import { PortalFooter } from "@/shared/components/portal-footer";
 import { PortalHeader } from "@/shared/components/portal-header";
 import { FOCUS_RING } from "@/shared/components/ui";
@@ -55,7 +56,12 @@ export default async function MyQuestionsPage({ params, searchParams }: Props) {
   const t = makeT(locale);
   const raw = (await searchParams).page;
   const page = pageParam.parse(Array.isArray(raw) ? raw[0] : raw);
-  const [{ data, meta }, settings, { questionMode }] = await Promise.all([listMyQuestions(user.id, page), getSettings(), getQuestionSettings()]);
+  const [{ data, meta }, settings, { questionMode }, { chatEnabled }] = await Promise.all([
+    listMyQuestions(user.id, page),
+    getSettings(),
+    getQuestionSettings(),
+    getChatSettings(),
+  ]);
   const pageHref = (to: number) => (to > 1 ? `/${locale}/account/questions?page=${to}` : `/${locale}/account/questions`);
   const view = myQuestionsView(meta);
   if (view.redirectTo !== null) redirect(pageHref(view.redirectTo));
@@ -64,7 +70,8 @@ export default async function MyQuestionsPage({ params, searchParams }: Props) {
     <>
       <PortalHeader locale={locale} />
       <main className="page pb-16">
-        <div className="page-head">
+        <AccountTabs locale={locale} current="questions" chat={chatEnabled} />
+        <div className="page-head mt-6">
           <Link href={`/${locale}/account`} className="back">
             <ArrowLeft aria-hidden />
             {t("myq.backAccount")}

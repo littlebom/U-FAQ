@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/features/auth/server";
 import { ChatConversationThread } from "@/features/chat";
 import { getConversation } from "@/features/chat/server";
 import { getChatSettings, getQuestionSettings, getSettings, siteNameOf } from "@/features/settings/server";
+import { AccountTabs } from "@/shared/components/account-tabs";
 import { PortalFooter } from "@/shared/components/portal-footer";
 import { PortalHeader } from "@/shared/components/portal-header";
 import { isLocale } from "@/shared/lib/i18n/config";
@@ -43,7 +44,8 @@ export default async function ConversationPage({ params }: Props) {
     <>
       <PortalHeader locale={locale} />
       <main className="page pb-16">
-        <div className="page-head">
+        <AccountTabs locale={locale} current="chat" chat />
+        <div className="page-head mt-6">
           <Link href={`/${locale}/chat`} className="back">
             <ArrowLeft aria-hidden />
             {t("chat.mine.back")}
