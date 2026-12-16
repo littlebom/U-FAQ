@@ -25,7 +25,7 @@ describe("ADMIN_NAV", () => {
   it("lists the pages in the order of the approved design: overview, content, administration", () => {
     expect(ADMIN_NAV_GROUPS.map((group) => [group.id, group.items.map((item) => item.href)])).toEqual([
       ["overview", ["/admin"]],
-      ["content", ["/admin/articles", "/admin/questions", "/admin/categories"]],
+      ["content", ["/admin/articles", "/admin/questions", "/admin/chat", "/admin/categories"]],
       ["admin", ["/admin/users", "/admin/settings"]],
     ]);
   });
@@ -66,6 +66,14 @@ describe("navFor", () => {
     expect(navFor("STAFF", items)).toEqual([{ href: "/admin", key: "admin.nav.home", icon: "overview" }]);
   });
 
+  it("shows the manager-only entries to a SUPERVISOR and an ADMIN, not to STAFF or a USER", () => {
+    const managed: AdminNavItem[] = [...items, { href: "/admin/chat", key: "admin.nav.chat", icon: "chat", managerOnly: true }];
+    expect(navFor("ADMIN", managed).map((item) => item.href)).toEqual(["/admin", "/admin/users", "/admin/chat"]);
+    expect(navFor("SUPERVISOR", managed).map((item) => item.href)).toEqual(["/admin", "/admin/chat"]);
+    expect(navFor("STAFF", managed).map((item) => item.href)).toEqual(["/admin"]);
+    expect(navFor("USER", managed).map((item) => item.href)).toEqual(["/admin"]);
+  });
+
   it("uses ADMIN_NAV by default", () => {
     expect(navFor("ADMIN")).toEqual([...ADMIN_NAV]);
   });
@@ -86,8 +94,17 @@ describe("navGroupsFor", () => {
     expect(navGroupsFor("STAFF").flatMap((group) => group.items).map((item) => item.href)).toContain("/admin/questions");
   });
 
-  it("gives a SUPERVISOR the same groups as STAFF", () => {
-    expect(navGroupsFor("SUPERVISOR")).toEqual(navGroupsFor("STAFF"));
+  it("gives a SUPERVISOR the groups of STAFF, with the chatbot between questions and categories", () => {
+    const hrefs = (role: "STAFF" | "SUPERVISOR" | "ADMIN") => navGroupsFor(role).map((group) => [group.id, group.items.map((item) => item.href)]);
+    expect(hrefs("STAFF")).toEqual([
+      ["overview", ["/admin"]],
+      ["content", ["/admin/articles", "/admin/questions", "/admin/categories"]],
+    ]);
+    expect(hrefs("SUPERVISOR")).toEqual([
+      ["overview", ["/admin"]],
+      ["content", ["/admin/articles", "/admin/questions", "/admin/chat", "/admin/categories"]],
+    ]);
+    expect(hrefs("ADMIN")[1]).toEqual(["content", ["/admin/articles", "/admin/questions", "/admin/chat", "/admin/categories"]]);
   });
 });
 

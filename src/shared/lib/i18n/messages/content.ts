@@ -95,6 +95,10 @@ export const MESSAGES: Record<string, Message> = {
     th: "ฟอร์มนี้เติมจากคำถามที่ตอบแล้ว: ก่อนบันทึก โปรดตรวจว่าชื่อเรื่องและเนื้อหาไม่มีข้อมูลส่วนบุคคลของผู้ถาม บทความจะถูกบันทึกเป็นฉบับร่าง",
     en: "This form was filled from an answered question. Before saving, check that the title and the content hold no personal data of the asker. The article is saved as a draft.",
   },
+  "art.seed.chat": {
+    th: "ชื่อบทความนี้มาจากคำถามที่ chatbot ตอบไม่ได้ และเป็นถ้อยคำของผู้ถามเอง ก่อนบันทึก โปรดตรวจว่าชื่อไม่มีข้อมูลส่วนบุคคลของผู้ถาม แล้วแก้ชื่อและเขียนเนื้อหา บทความจะถูกบันทึกเป็นฉบับร่างก่อน แล้วจึงเผยแพร่ได้ตามปกติ",
+    en: "This title comes from a question the chatbot could not answer, in the asker's own words. Before saving, check that it holds no personal data of the asker, then edit the title and write the content. The article is saved as a draft first, then published the usual way.",
+  },
   "art.editTitle": { th: "แก้ไขบทความ", en: "Edit article" },
   "art.back": { th: "กลับไปรายการบทความ", en: "Back to the article list" },
   "art.filter.label": { th: "กรองบทความ", en: "Filter articles" },

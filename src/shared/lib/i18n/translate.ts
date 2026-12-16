@@ -34,7 +34,8 @@ export function translate(locale: Locale, key: string, params?: TParams): string
   let out = entry ? (entry[locale] ?? entry.th ?? key) : key;
   if (params) {
     for (const [name, value] of Object.entries(params)) {
-      out = out.replaceAll(`{${name}}`, String(value));
+      // A function, not a string: a value is put in as it is, also one holding `$&`, `$$`, `$'` or `$`` (what a visitor typed).
+      out = out.replaceAll(`{${name}}`, () => String(value));
     }
   }
   return out;

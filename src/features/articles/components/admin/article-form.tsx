@@ -34,8 +34,9 @@ const RichTextEditor = dynamic(() => import("./rich-text-editor").then((m) => m.
 const API = "/api/v1/admin/articles";
 
 /**
- * A new article filled from elsewhere (an answered question): what the form starts with, where its first save goes
- * instead of POST /api/v1/admin/articles, and the message key of the notice shown above the fields until it is saved.
+ * A new article filled from elsewhere (an answered question, a question the chatbot could not answer): what the form
+ * starts with, where its first save goes instead of POST /api/v1/admin/articles, and the message key of the notice shown
+ * above the fields until it is saved. That first save is always a draft.
  */
 export interface ArticleFormSeed {
   title: string;
@@ -130,12 +131,15 @@ export function ArticleForm({
 
   // Spec §6 step 5: an AI draft is published only after a staff save, so "published" waits for that save.
   const aiDraft = saved?.en?.aiDrafted === true;
+  // A form filled from what a person wrote (a question, a chatbot question) is saved as a draft first: its create route
+  // forces DRAFT, so the form does not offer to publish before that save.
+  const seededDraft = seed !== undefined && saved === null;
   const statusOptions = (locale: Locale) => [
     { value: "DRAFT", label: t("art.status.DRAFT") },
     {
       value: "PUBLISHED",
       label: t("art.status.PUBLISHED"),
-      disabled: locale === "en" && (state.th.status !== "PUBLISHED" || aiDraft),
+      disabled: seededDraft || (locale === "en" && (state.th.status !== "PUBLISHED" || aiDraft)),
     },
   ];
 

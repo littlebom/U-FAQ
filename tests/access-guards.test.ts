@@ -8,11 +8,15 @@ const ROOT = join(import.meta.dirname, "..");
 const ADMIN_ONLY_PAGES = "src/app/admin/(admin-only)/";
 /** Handlers under these folders are for ADMIN only. */
 const ADMIN_ONLY_ROUTES = ["src/app/api/v1/admin/users/", "src/app/api/v1/admin/settings/"];
+/** Pages and handlers under these folders are for SUPERVISOR and ADMIN only (the chatbot's conversations, plan 3C). */
+const MANAGER_ONLY = ["src/app/admin/chat/", "src/app/api/v1/admin/chat/"];
 
 const STAFF_PAGE = "await requireStaffPage(";
 const ADMIN_PAGE = "await requireAdminPage(";
 const STAFF_ROLE = "requireRole(STAFF_ROLES, request.headers)";
 const ADMIN_ROLE = "requireRole(ADMIN_ROLES, request.headers)";
+const MANAGER_PAGE = "await requireManagerPage(";
+const MANAGER_ROLE = "requireRole(QUESTION_MANAGER_ROLES, request.headers)";
 
 /** Every file called `name` under `dir`, as paths relative to the repository root with `/` separators. */
 function find(dir: string, name: string): string[] {
@@ -31,6 +35,9 @@ export function pageProblems(file: string, text: string): string[] {
   if (file.startsWith(ADMIN_ONLY_PAGES)) {
     return text.includes(ADMIN_PAGE) ? [] : [`${file}: an admin-only page must call requireAdminPage itself`];
   }
+  if (MANAGER_ONLY.some((prefix) => file.startsWith(prefix))) {
+    return text.includes(MANAGER_PAGE) ? [] : [`${file}: a manager-only page must call requireManagerPage itself`];
+  }
   return text.includes(STAFF_PAGE) || text.includes(ADMIN_PAGE) ? [] : [`${file}: the page must call requireStaffPage itself`];
 }
 
@@ -38,6 +45,7 @@ export function pageProblems(file: string, text: string): string[] {
 export function routeProblems(file: string, text: string): string[] {
   const problems: string[] = [];
   const adminOnly = ADMIN_ONLY_ROUTES.some((prefix) => file.startsWith(prefix));
+  const managerOnly = MANAGER_ONLY.some((prefix) => file.startsWith(prefix));
   // The split below finds only `export async function`: a handler written as a constant would be skipped unseen.
   const constant = /export const (GET|POST|PATCH|PUT|DELETE)\b/.exec(text);
   if (constant) problems.push(`${file} ${constant[1]}: write the handler as "export async function ${constant[1]}"`);
@@ -48,9 +56,10 @@ export function routeProblems(file: string, text: string): string[] {
     const method = /^[A-Z]+/.exec(handler)![0];
     const admin = handler.indexOf(ADMIN_ROLE);
     const staff = handler.indexOf(STAFF_ROLE);
-    const role = adminOnly ? admin : admin >= 0 ? admin : staff;
+    const manager = handler.indexOf(MANAGER_ROLE);
+    const role = adminOnly ? admin : managerOnly ? manager : admin >= 0 ? admin : staff;
     const origin = handler.indexOf("assertSameOrigin(request,");
-    if (role < 0) problems.push(`${file} ${method}: no ${adminOnly ? ADMIN_ROLE : STAFF_ROLE}`);
+    if (role < 0) problems.push(`${file} ${method}: no ${adminOnly ? ADMIN_ROLE : managerOnly ? MANAGER_ROLE : STAFF_ROLE}`);
     // Without the right guard there is nothing to be "before": report the missing guard alone.
     else if (method !== "GET" && (origin < 0 || origin > role)) problems.push(`${file} ${method}: no assertSameOrigin before requireRole`);
   }
@@ -72,6 +81,16 @@ describe("the rules themselves", () => {
     ]);
     expect(routeProblems("src/app/api/v1/admin/settings/route.ts", handler(STAFF_ROLE))).toHaveLength(1);
     expect(routeProblems("src/app/api/v1/admin/users/[id]/route.ts", handler(ADMIN_ROLE))).toEqual([]);
+  });
+
+  it("refuses a chatbot page or handler that lets STAFF in (plan 3C)", () => {
+    expect(routeProblems("src/app/api/v1/admin/chat/unanswered/route.ts", handler(STAFF_ROLE))).toEqual([
+      `src/app/api/v1/admin/chat/unanswered/route.ts POST: no ${MANAGER_ROLE}`,
+    ]);
+    expect(routeProblems("src/app/api/v1/admin/chat/unanswered/route.ts", handler(MANAGER_ROLE))).toEqual([]);
+    const page = (guard: string) => `export default async function Page() {\n  await ${guard}"/admin/chat");\n}\n`;
+    expect(pageProblems("src/app/admin/chat/page.tsx", page("requireStaffPage("))).toHaveLength(1);
+    expect(pageProblems("src/app/admin/chat/[id]/page.tsx", page("requireManagerPage("))).toEqual([]);
   });
 
   it("refuses a handler that changes data without the Origin check first", () => {

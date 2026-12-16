@@ -22,6 +22,7 @@ const BTN_OUTLINE = `inline-flex h-10 items-center justify-center gap-2 rounded-
 /**
  * The /admin home (plan 1G): greeting, quick actions, figures, then the cards in the order of the approved design.
  * `questions`: the question desk's card (plan 2D decision 9), drawn by the questions feature and passed in by the page.
+ * `chat`: the chatbot's card (plan 3C), drawn by the chat feature and passed in by the page.
  * `waitingQuestions`: how many questions wait for this person on the desk, also from the page, so the greeting does not
  * say "nothing needs action" above a card of waiting questions.
  */
@@ -30,12 +31,14 @@ export function DashboardView({
   locale,
   userName,
   questions,
+  chat,
   waitingQuestions = 0,
 }: {
   data: DashboardData;
   locale: Locale;
   userName: string;
   questions?: ReactNode;
+  chat?: ReactNode;
   waitingQuestions?: number;
 }) {
   const t = makeT(locale);
@@ -74,6 +77,7 @@ export function DashboardView({
 
       <KpiCards data={data} locale={locale} />
       {questions}
+      {chat}
       <NeedsCard
         rows={needRows(locale, data.needs.items, now)}
         counts={data.needs.counts}

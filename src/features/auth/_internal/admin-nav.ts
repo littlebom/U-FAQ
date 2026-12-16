@@ -1,7 +1,7 @@
 import type { Role } from "./policies";
 
 /** The icon of an entry; the menu component maps each name to a drawing. */
-export type AdminNavIcon = "overview" | "articles" | "questions" | "categories" | "users" | "settings";
+export type AdminNavIcon = "overview" | "articles" | "questions" | "chat" | "categories" | "users" | "settings";
 
 export interface AdminNavItem {
   href: string;
@@ -9,6 +9,8 @@ export interface AdminNavItem {
   icon: AdminNavIcon;
   /** true: only an ADMIN sees the entry (the page itself checks with requireAdminPage) */
   adminOnly?: boolean;
+  /** true: only a SUPERVISOR or an ADMIN sees the entry (the page itself checks with requireManagerPage) */
+  managerOnly?: boolean;
   /**
    * which count shows at the end of the row; "aiDrafts": AI translation drafts no person has saved yet; "questions":
    * the questions waiting for this person (countDeskWork)
@@ -32,6 +34,7 @@ export const ADMIN_NAV_GROUPS: ReadonlyArray<AdminNavGroup> = [
     items: [
       { href: "/admin/articles", key: "admin.nav.articles", icon: "articles", badge: "aiDrafts" },
       { href: "/admin/questions", key: "admin.nav.questions", icon: "questions", badge: "questions" },
+      { href: "/admin/chat", key: "admin.nav.chat", icon: "chat", managerOnly: true },
       { href: "/admin/categories", key: "admin.nav.categories", icon: "categories" },
     ],
   },
@@ -50,7 +53,7 @@ export const ADMIN_NAV: ReadonlyArray<AdminNavItem> = ADMIN_NAV_GROUPS.flatMap((
 
 /** The entries this role sees. */
 export function navFor(role: Role, items: ReadonlyArray<AdminNavItem> = ADMIN_NAV): AdminNavItem[] {
-  return items.filter((item) => !item.adminOnly || role === "ADMIN");
+  return items.filter((item) => (!item.adminOnly || role === "ADMIN") && (!item.managerOnly || role === "ADMIN" || role === "SUPERVISOR"));
 }
 
 /** The groups this role sees; a group left without an entry is dropped with its label. */

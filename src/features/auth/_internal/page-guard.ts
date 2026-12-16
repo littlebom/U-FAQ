@@ -1,6 +1,6 @@
 import "server-only";
 import { getCookieLocale } from "@/shared/lib/i18n/server";
-import { ADMIN_ROLES, authorize, STAFF_ROLES, type CurrentUser } from "./authorize";
+import { ADMIN_ROLES, authorize, QUESTION_MANAGER_ROLES, STAFF_ROLES, type CurrentUser } from "./authorize";
 import type { Role } from "./policies";
 import { getCurrentUser } from "./session";
 
@@ -34,4 +34,9 @@ export async function requireStaffPage(returnTo: string): Promise<CurrentUser> {
 /** The first statement of every page under src/app/admin/(admin-only): users and settings (spec §5). */
 export async function requireAdminPage(returnTo: string): Promise<CurrentUser> {
   return requirePage(ADMIN_ROLES, returnTo);
+}
+
+/** The first statement of a page for supervisors and admins only: the chatbot's conversations (spec 3 §2). */
+export async function requireManagerPage(returnTo: string): Promise<CurrentUser> {
+  return requirePage(QUESTION_MANAGER_ROLES, returnTo);
 }

@@ -24,3 +24,7 @@ export const CHAT_LIMITS = { perIp: { limit: 20, windowSec: 3600 }, perUser: { l
 export const MY_CONVERSATIONS_PAGE_SIZE = 20;
 /** The request header that carries the token of a conversation of someone who is not signed in. */
 export const CHAT_TOKEN_HEADER = "x-chat-token";
+/** A conversation is deleted this many days after its last message (spec 3 §10). */
+export const RETENTION_DAYS = 90;
+/** How often the worker deletes old conversations. */
+export const SWEEP_CHAT_EVERY_MS = 24 * 60 * 60_000;
